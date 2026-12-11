@@ -135,11 +135,22 @@ pub fn run(
             return 1;
         }
     };
-    let r = tools::call(&v, access, &name, &Value::Object(map), now, today);
+    let r = tools::call(
+        &v,
+        std::path::Path::new(&path),
+        access,
+        &name,
+        &Value::Object(map),
+        now,
+        today,
+    );
     let (ok, summary) = match &r {
         Ok((_, s)) => (true, s.clone()),
         Err(e) => (false, e.clone()),
     };
+    if ok && tools::TOOLS.iter().any(|t| t.name == name && t.writes) {
+        super::commit_step(&config, config_dir, &path, &summary, now);
+    }
     record(
         config_dir,
         &Activity {

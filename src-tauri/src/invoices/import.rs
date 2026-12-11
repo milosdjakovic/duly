@@ -42,6 +42,8 @@ pub struct ImportRow {
 #[derive(Debug, Clone, Default)]
 struct Row {
     line: u32,
+    /// Values past the header's last column: a comma in a value without quotes.
+    extra: bool,
     client: String,
     number: String,
     price: String,
@@ -131,6 +133,7 @@ fn rows(text: &str) -> std::result::Result<Vec<Row>, String> {
         .filter(|(_, r)| !get(r, Some(client)).is_empty())
         .map(|(line, r)| Row {
             line,
+            extra: r.iter().skip(header.len()).any(|v| !v.trim().is_empty()),
             client: get(&r, Some(client)),
             number: get(&r, Some(number)),
             price: get(&r, Some(price)),
@@ -191,10 +194,20 @@ fn read(vault: &Vault, text: &str) -> Result<Vec<(Row, ImportRow)>> {
         message,
     })?;
     let clients = crate::clients::list(vault)?;
-    let existing: Vec<String> = super::list(vault, NaiveDate::MIN)?
-        .into_iter()
-        .filter_map(|c| c.number)
-        .collect();
+    let cards = super::list(vault, NaiveDate::MIN)?;
+    let existing: Vec<String> = cards.iter().filter_map(|c| c.number.clone()).collect();
+    // A row without a number that matches an invoice already in the vault (its client, day,
+    // amount and currency): most likely the same one, imported before.
+    let twin = |client: &str, date: NaiveDate, amount: i64, currency: &str| {
+        cards.iter().find(|c| {
+            c.number.is_some()
+                && c.kind.as_deref() != Some("credit_note")
+                && c.client.as_deref() == Some(client)
+                && c.issue_date.as_deref() == Some(compute::iso(date).as_str())
+                && c.total == amount
+                && c.currency.as_deref() == Some(currency)
+        })
+    };
     let mut out: Vec<(Row, ImportRow)> = rows
         .into_iter()
         .map(|r| {
@@ -203,7 +216,9 @@ fn read(vault: &Vault, text: &str) -> Result<Vec<(Row, ImportRow)>> {
                 .find(|c| c.name.trim().eq_ignore_ascii_case(&r.client) || c.slug == r.client);
             let date = day(&r.issue_date);
             let amount = minor(&r.price, &r.currency);
-            let problem = if found.is_none() {
+            let problem = if r.extra {
+                Some("This row has more values than the file has columns: a value with a comma in it needs quotes, like \"Support, April\".".to_owned())
+            } else if found.is_none() {
                 Some(format!(
                     "No client called \"{}\": add them first.",
                     r.client
@@ -219,6 +234,14 @@ fn read(vault: &Vault, text: &str) -> Result<Vec<(Row, ImportRow)>> {
                 Some(format!("\"{}\" isn't an amount like 300.00.", r.price))
             } else if existing.iter().any(|n| n.eq_ignore_ascii_case(&r.number)) {
                 Some(format!("{} is in the vault already.", r.number))
+            } else if let (true, Some(c), Some(d), Some(a)) =
+                (r.number.is_empty(), found, date, amount)
+                && let Some(t) = twin(&c.slug, d, a, &r.currency)
+            {
+                Some(format!(
+                    "Looks like {}, in the vault already: same client, day and amount. Give it a number to import it anyway.",
+                    t.number.as_deref().unwrap_or_default()
+                ))
             } else {
                 None
             };

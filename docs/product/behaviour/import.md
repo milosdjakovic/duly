@@ -36,3 +36,29 @@ Then it gets the next number in that client's series
 Given my vault has EX-01/26 to EX-03/26 and a row numbered EX-07/26
 When I import it
 Then it is refused, saying it would be EX-04/26, and nothing is numbered
+
+### IMP-07 An agent is told how to import, and checks without changing anything · auto
+Given a spreadsheet or another app's export, and an agent connected to the app
+When it reads the import guide and checks its CSV
+Then it learns the columns and the steps (clients first, a mapping script, the check, totals
+reconciled with the source, my go-ahead), and the check shows each row's number or problem and the
+totals per currency that would come in, with nothing in my vault or its history changed
+
+### IMP-08 An agent imports only where files may be edited, each step in the history · auto
+Given a vault agents may prepare drafts in
+When an agent adds a client and imports invoices
+Then the client is added, the import is refused until I allow "Read, drafts and edit files", and
+then the invoices come in; the vault's history has one entry per step, "Agent: Added client …",
+"Agent: Imported 3 invoices from …"
+
+### IMP-09 The same file imported again brings nothing in twice · auto
+Given invoices imported from a file
+When the same file is imported again
+Then rows with numbers are in the vault already, and a row without one that matches an invoice
+(same client, day, amount and currency) is skipped as "Looks like EX-03/26"; another amount comes in
+
+### IMP-10 A comma without quotes is refused, not cut · auto
+Given a row whose description has a comma but no quotes, like Support, April
+When I check or import the file
+Then that row is refused, saying a value with a comma needs quotes; empty values past the last
+column are fine

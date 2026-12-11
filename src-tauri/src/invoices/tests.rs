@@ -1449,6 +1449,50 @@ mod importing {
         assert_eq!(f.preview_number(&next).as_deref(), Some("EX-04/26"));
     }
 
+    // scenario: IMP-10
+    #[test]
+    fn a_comma_without_quotes_is_refused_not_cut() {
+        let f = Fixture::per_client();
+        let csv = "Client,Invoice,Price,Currency,Issue Date,Description\n\
+            example-tech,,850.50,EUR,2026-04-01,Support, April\n\
+            example-tech,,99.00,EUR,2026-04-15,\"Licence, one seat\",,\n";
+        let rows = import::check(f.dir.path(), csv, "x.csv", NOW).unwrap();
+        assert!(
+            rows[0]
+                .problem
+                .as_deref()
+                .unwrap_or_default()
+                .contains("needs quotes"),
+            "{rows:?}"
+        );
+        assert!(
+            rows[1].problem.is_none(),
+            "empty values past the end are fine: {rows:?}"
+        );
+        assert_eq!(rows[1].description, "Licence, one seat");
+    }
+
+    // scenario: IMP-09
+    #[test]
+    fn importing_the_same_file_again_brings_nothing_in_twice() {
+        let f = Fixture::per_client();
+        run(&f, CSV);
+        let again = run(&f, CSV);
+        let problems: Vec<&str> = again.iter().filter_map(|r| r.problem.as_deref()).collect();
+        assert_eq!(problems.len(), 3, "{again:?}");
+        assert!(
+            problems.iter().any(|p| p.starts_with(
+                "Looks like EX-03/26, in the vault already: same client, day and amount."
+            )),
+            "{problems:?}"
+        );
+        // Another amount on the same day is another invoice.
+        let other =
+            "Client,Invoice,Price,Currency,Issue Date\nexample-tech,,99.00,EUR,16/01/2026\n";
+        let rows = run(&f, other);
+        assert!(rows[0].problem.is_none(), "{rows:?}");
+    }
+
     // scenario: IMP-02
     #[test]
     fn paid_ones_come_in_paid() {

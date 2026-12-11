@@ -488,7 +488,7 @@
       "id": "F045",
       "area": "agents",
       "title": "Import with an agent: instructions and a deterministic check for turning any sheet into the import format, import over MCP, each step committed to the vault history",
-      "status": "todo",
+      "status": "passes",
       "verify": ["Agent instructions and check", "Import tools over MCP", "History commit per step"],
       "spec": "work/features/F045-agent-import/spec.md",
       "note": "User asked 2026-12-11."

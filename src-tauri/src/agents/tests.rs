@@ -130,7 +130,11 @@ fn no_tool_sends_numbers_or_locks() {
             "list_schedules",
             "invoices_csv",
             "create_draft",
-            "bill_schedule"
+            "bill_schedule",
+            "import_guide",
+            "check_import",
+            "import_invoices",
+            "create_client"
         ]
     );
     let writes: Vec<&str> = tools::TOOLS
@@ -138,7 +142,17 @@ fn no_tool_sends_numbers_or_locks() {
         .filter(|t| t.writes)
         .map(|t| t.name)
         .collect();
-    assert_eq!(writes, ["create_draft", "bill_schedule"]);
+    // The one that numbers and marks sent: past invoices, sent elsewhere already, kept as they
+    // were; only where files may be edited (IMP-08, decision 0030). Nothing sends an email.
+    assert_eq!(
+        writes,
+        [
+            "create_draft",
+            "bill_schedule",
+            "import_invoices",
+            "create_client"
+        ]
+    );
 }
 
 // scenario: AGENT-03
@@ -387,5 +401,162 @@ fn agents_are_told_to_use_the_tools_and_not_edit_vault_files() {
         "create_draft",
     ] {
         assert!(text.contains(said), "{said}: {text}");
+    }
+}
+
+mod import {
+    use super::*;
+    use crate::config::HistoryConfig;
+
+    const CSV: &str = "Client,Invoice,Price,Currency,Issue Date,Paid,Description\n\
+        EXAMPLE TECHNOLOGIES LTD,,1200.50,EUR,2026-10-01,2026-10-20,October\n\
+        example-tech,,300,EUR,2026-11-01,,November\n\
+        Nobody Ltd,,10,EUR,2026-11-02,,Lost\n";
+
+    /// Agents on for `vault` with `access`, its history kept on this computer.
+    fn setup(
+        access: &str,
+    ) -> (
+        tempfile::TempDir,
+        Vault,
+        tempfile::TempDir,
+        std::path::PathBuf,
+    ) {
+        let (dir, vault) = sample();
+        let cfg = tempfile::tempdir().unwrap();
+        config(cfg.path(), dir.path(), true, access);
+        let mut c = load_config(cfg.path());
+        c.history = vec![HistoryConfig {
+            path: dir.path().display().to_string(),
+            ..Default::default()
+        }];
+        ConfigStore::new(cfg.path()).save(&c).unwrap();
+        let git = crate::history::git_dir(cfg.path(), dir.path());
+        crate::history::start(&git, dir.path(), NOW).unwrap();
+        (dir, vault, cfg, git)
+    }
+
+    fn tool(cfg: &Path, name: &str, args: Value) -> (bool, String) {
+        let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": { "name": name, "arguments": args } });
+        let r = mcp::answer(&call, cfg, None, NOW, day("2026-12-09")).unwrap();
+        let text = r["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        (!r["result"]["isError"].as_bool().unwrap(), text)
+    }
+
+    fn invoices(vault: &Vault) -> usize {
+        invoices::list(vault, day("2026-12-09")).unwrap().len()
+    }
+
+    // scenario: IMP-07
+    #[test]
+    fn an_agent_is_told_how_to_import_and_checks_without_changing_anything() {
+        let (_dir, vault, cfg, git) = setup("read");
+        let (ok, guide) = tool(cfg.path(), "import_guide", json!({}));
+        assert!(ok);
+        for want in ["| Client |", "check_import", "Reconcile", "Ask the user"] {
+            assert!(guide.contains(want), "{want} in the guide");
+        }
+        let before = invoices(&vault);
+        let (ok, text) = tool(cfg.path(), "check_import", json!({ "csv": CSV }));
+        assert!(ok, "{text}");
+        let v: Value = serde_json::from_str(&text).unwrap();
+        let s = &v["summary"];
+        assert_eq!(s["rows"], 3);
+        assert_eq!(s["invoices"], 2);
+        assert_eq!(s["paid"], 1);
+        assert_eq!(
+            s["totals"],
+            json!([{ "currency": "EUR", "total": "1500.50", "invoices": 2 }])
+        );
+        assert_eq!(s["numbers"], json!(["AS-38/2026", "AS-39/2026"]));
+        assert_eq!(s["left_out"][0]["line"], 4);
+        assert!(
+            s["left_out"][0]["problem"]
+                .as_str()
+                .unwrap()
+                .contains("Nobody Ltd")
+        );
+        assert_eq!(invoices(&vault), before, "a check changes nothing");
+        assert_eq!(
+            crate::history::log(&git, 10).unwrap().len(),
+            1,
+            "no step recorded"
+        );
+
+        // From a file too, named by it.
+        let file = cfg.path().join("Old app export.csv");
+        fs::write(&file, CSV).unwrap(); // allow-direct-write
+        let (ok, _) = tool(
+            cfg.path(),
+            "check_import",
+            json!({ "file": file.display().to_string() }),
+        );
+        assert!(ok);
+    }
+
+    // scenario: IMP-08
+    #[test]
+    fn an_agent_imports_only_where_files_may_be_edited_and_each_step_is_in_the_history() {
+        let (dir, vault, cfg, git) = setup("drafts");
+        let before = invoices(&vault);
+        let (ok, text) = tool(cfg.path(), "import_invoices", json!({ "csv": CSV }));
+        assert!(
+            !ok && text.contains("Read, drafts and edit files"),
+            "{text}"
+        );
+        assert_eq!(invoices(&vault), before);
+
+        // A client may be added where drafts are allowed: one step.
+        let (ok, text) = tool(
+            cfg.path(),
+            "create_client",
+            json!({ "name": "Nobody Ltd", "country": "gb", "currency": "eur", "email": ["a@example.com"], "prefix": "nb" }),
+        );
+        assert!(ok, "{text}");
+        let saved = fs::read_to_string(dir.path().join("clients/nobody-ltd.toml")).unwrap();
+        assert!(
+            saved.contains("country = \"GB\"") && saved.contains("a@example.com"),
+            "{saved}"
+        );
+        let (ok, text) = tool(cfg.path(), "create_client", json!({ "name": "nobody ltd" }));
+        assert!(!ok && text.contains("already"), "{text}");
+
+        config(cfg.path(), dir.path(), true, "files");
+        let mut c = load_config(cfg.path());
+        c.history = vec![HistoryConfig {
+            path: dir.path().display().to_string(),
+            ..Default::default()
+        }];
+        ConfigStore::new(cfg.path()).save(&c).unwrap();
+        let (ok, text) = tool(
+            cfg.path(),
+            "import_invoices",
+            json!({ "csv": CSV, "source": "Invoices 2026.xlsx" }),
+        );
+        assert!(ok, "{text}");
+        let v: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(v["summary"]["invoices"], 3);
+        assert_eq!(invoices(&vault), before + 3);
+
+        let log = crate::history::log(&git, 10).unwrap();
+        let messages: Vec<&str> = log.iter().map(|c| c.message.as_str()).collect();
+        assert_eq!(
+            messages,
+            [
+                "Agent: Imported 3 invoices from Invoices 2026.xlsx",
+                "Agent: Added client nobody-ltd",
+                "History started"
+            ]
+        );
+        assert_eq!(log[0].files.len(), 3, "{:?}", log[0].files);
+
+        // Again: every number is there already, nothing comes in, no step.
+        let (ok, text) = tool(cfg.path(), "import_invoices", json!({ "csv": CSV }));
+        assert!(ok, "{text}");
+        assert_eq!(crate::history::log(&git, 10).unwrap().len(), 3);
     }
 }

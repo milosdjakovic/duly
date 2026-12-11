@@ -87,6 +87,28 @@ pub fn gate(config: &AppConfig, wanted: Option<&str>) -> Result<(Vault, Access, 
     Ok((Vault::new(store), access, path))
 }
 
+/// Records a step an agent took that changed the vault as one commit in its history, when this
+/// computer keeps it (F045): "Agent: <summary>", then the files. Pushed when the user asked for
+/// that. Before the window's watcher sees the change, so it isn't "Changed outside the app".
+pub fn commit_step(config: &AppConfig, config_dir: &Path, vault: &str, summary: &str, now: &str) {
+    let Some(h) = config
+        .history
+        .iter()
+        .find(|h| Path::new(&h.path) == Path::new(vault))
+    else {
+        return;
+    };
+    let root = Path::new(vault);
+    let git = crate::history::git_dir(config_dir, root);
+    if !crate::history::exists(&git) {
+        return;
+    }
+    let made = crate::history::snapshot_step(&git, root, now, &format!("Agent: {summary}"));
+    if let (Ok(Some(_)), true, Some(remote)) = (&made, h.push_after, &h.remote) {
+        let _ = crate::history::push(&git, remote);
+    }
+}
+
 /// One thing an agent did, for Settings → Agents.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 pub struct Activity {

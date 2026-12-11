@@ -164,6 +164,14 @@
 				readonly
 				class="text-xs"
 			/>
+			<Textarea
+				label="How agents import"
+				description="What an agent reads before importing invoices from a spreadsheet or another app. Importing needs Read, drafts and edit files for the vault; each step is one entry in the vault's history."
+				value={view.import_guide}
+				rows={14}
+				readonly
+				class="text-xs"
+			/>
 		</Disclosure>
 	{/if}
 

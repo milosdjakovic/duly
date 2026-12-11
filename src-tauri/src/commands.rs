@@ -954,6 +954,8 @@ pub struct AgentsView {
     pub activity: Vec<crate::agents::Activity>,
     /// What the MCP server tells agents (F037).
     pub instructions: String,
+    /// What `import_guide` tells them about importing (F045).
+    pub import_guide: String,
 }
 
 fn agents_err(message: String) -> VaultError {
@@ -1003,6 +1005,7 @@ fn agents_view(session: &Session) -> Result<AgentsView> {
         agents: crate::agents::install::agents(&home, &exe),
         activity: crate::agents::recent(&session.config_dir(), 50),
         instructions: crate::agents::mcp::INSTRUCTIONS.to_owned(),
+        import_guide: crate::agents::tools::IMPORT_GUIDE.to_owned(),
     })
 }
 

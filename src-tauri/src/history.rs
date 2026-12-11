@@ -122,7 +122,7 @@ pub fn start(git_dir: &Path, vault: &Path, now: &str) -> Result<(), String> {
         let repo = Repository::init_bare(git_dir).map_err(e)?;
         repo.set_head(BRANCH).map_err(e)?;
     }
-    snapshot_as(git_dir, vault, now, Some("History started"))?;
+    snapshot_as(git_dir, vault, now, Some("History started"), None)?;
     Ok(())
 }
 
@@ -233,7 +233,18 @@ fn message(lines: &[String], outside: bool) -> String {
 
 /// Records the vault as it is now if anything changed. Returns the commit's first line.
 pub fn snapshot(git_dir: &Path, vault: &Path, now: &str) -> Result<Option<String>, String> {
-    snapshot_as(git_dir, vault, now, None)
+    snapshot_as(git_dir, vault, now, None, None)
+}
+
+/// [`snapshot`] for one step someone took, like an agent's tool call (F045): `head` is the first
+/// line ("Agent: Imported 12 invoices from 2025.csv") and the files it changed follow.
+pub fn snapshot_step(
+    git_dir: &Path,
+    vault: &Path,
+    now: &str,
+    head: &str,
+) -> Result<Option<String>, String> {
+    snapshot_as(git_dir, vault, now, None, Some(head))
 }
 
 fn snapshot_as(
@@ -241,6 +252,7 @@ fn snapshot_as(
     vault: &Path,
     now: &str,
     fixed: Option<&str>,
+    step: Option<&str>,
 ) -> Result<Option<String>, String> {
     let _busy = BUSY.lock().unwrap_or_else(|e| e.into_inner());
     let repo = Repository::open_bare(git_dir).map_err(e)?;
@@ -281,7 +293,10 @@ fn snapshot_as(
                 lines.push(describe(&path, d.status(), content));
                 outside |= !by_app(vault, &path);
             }
-            message(&lines, outside)
+            match step {
+                Some(head) => format!("{head}\n\n{}", lines.join("\n")),
+                None => message(&lines, outside),
+            }
         }
     };
     let sig = signature(now)?;

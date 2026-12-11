@@ -19,7 +19,7 @@ Update this file as code lands.
 | `periods/` | Cadence math, period lists, catch-up calculation, due-date terms |
 | `placeholders/` | `{{…}}` engine shared by descriptions, emails, file names, numbers |
 | `pdf` | Typst world and bundled fonts (`pdf.rs`), template data (`pdf/data.rs`), the default template (`pdf/default.typ`), an invoice's PDF from the vault: template choice, output path, save on send, export (`pdf/invoice.rs`) |
-| `agents` | the `duly` command and MCP server for AI agents (F033): the gate on the app config (`mod.rs`), tools (`tools.rs`), stdio MCP (`mcp.rs`), command line (`cli.rs`), installing the command and connecting agents, with their guard hooks (`install.rs`), the hook that asks before an agent edits vault files (`guard.rs`, F037) |
+| `agents` | the `duly` command and MCP server for AI agents (F033): the gate on the app config (`mod.rs`), tools (`tools.rs`; importing past invoices with `import-guide.md`, F045, decision 0030), each writing call one history commit (`commit_step`), stdio MCP (`mcp.rs`), command line (`cli.rs`), installing the command and connecting agents, with their guard hooks (`install.rs`), the hook that asks before an agent edits vault files (`guard.rs`, F037) |
 | `history` | vault history (F034): a bare git repository per vault in the config folder, snapshots built from the files, commit messages in words, what the app wrote vs. changes outside it, push with the user's git |
 | `export`, `conflicts` | CSV, PDFs, backup and restore; sync conflict copies and duplicate numbers (F017) |
 | `email/` | SMTP via lettre, keychain via keyring, email templates (Markdown → HTML + text) |

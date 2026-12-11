@@ -2,8 +2,9 @@
 Updated: 2026-12-11
 
 ## Now
-F044 passes (email templates in Settings, placeholder picker in $lib/ui). Next F045 import with an
-agent. F043 passes (VAT limits, 0029, format v4). Public since 2026-12-11 (0028).
+F043, F044, F045 pass: VAT limits by payments (0029), email templates and the placeholder
+picker, import with an agent (0030). Build cache shared and trimmed past 10 GB. Next: what the
+user picks; they set up their email account and import their invoices.
 
 ## Done 2026-12-09
 - Final pass: e2e 30/30 with screenshots seen; History push time reads "Pushed 2026-12-09 23:25".

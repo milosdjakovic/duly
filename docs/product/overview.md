@@ -38,7 +38,8 @@ Done when the first user can run their invoicing in it for real, installed like 
 - Reminders for late invoices (F016).
 - Exports for the accountant and a backup that restores; sync conflict copies (F017).
 - Appearance: light, dark or system (F029).
-- Agents: the command-line tool and MCP server (F033); vault history in git (F034).
+- Agents: the command-line tool and MCP server (F033); vault history in git (F034); importing past
+  invoices from any source with a checked CSV, each step in the history (F045).
 - An installable macOS app, built by CI for macOS, Windows and Linux (F020).
 
 Not in the first version: PDF import (F015; CSV import covers it), reports beyond Overview and

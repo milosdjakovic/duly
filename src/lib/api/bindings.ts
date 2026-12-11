@@ -359,6 +359,8 @@ export type AgentsView_Deserialize = {
 	activity: Activity[],
 	/**  What the MCP server tells agents (F037). */
 	instructions: string,
+	/**  What `import_guide` tells them about importing (F045). */
+	import_guide: string,
 };
 
 /**  Everything Settings → Agents shows. */
@@ -370,6 +372,8 @@ export type AgentsView_Serialize = {
 	activity: Activity[],
 	/**  What the MCP server tells agents (F037). */
 	instructions: string,
+	/**  What `import_guide` tells them about importing (F045). */
+	import_guide: string,
 };
 
 /**  The word `ask`, the only text a quantity may be. */

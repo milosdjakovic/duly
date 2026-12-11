@@ -29,6 +29,7 @@ function view(over: Partial<AgentsView> = {}): AgentsView {
 		],
 		activity: [],
 		instructions: "Use these tools for everything.",
+		import_guide: "# Importing past invoices",
 		...over,
 	};
 }
@@ -157,5 +158,9 @@ describe("Agents", () => {
 		const text = screen.getByLabelText("What agents are told") as HTMLTextAreaElement;
 		expect(text.value).toBe("Use these tools for everything.");
 		expect(text.hasAttribute("readonly")).toBe(true);
+		// scenario: IMP-07
+		const guide = screen.getByLabelText("How agents import") as HTMLTextAreaElement;
+		expect(guide.value).toBe("# Importing past invoices");
+		expect(guide.hasAttribute("readonly")).toBe(true);
 	});
 });

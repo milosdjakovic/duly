@@ -9,7 +9,7 @@ use chrono::NaiveDate;
 use serde_json::{Value, json};
 
 use super::tools::{self, TOOLS};
-use super::{Activity, gate, load_config, record};
+use super::{Activity, commit_step, gate, load_config, record};
 
 const PROTOCOL: &str = "2025-06-18";
 
@@ -23,9 +23,13 @@ Use these tools for everything:
 list_schedules and invoices_csv.
 - Prepare invoices with create_draft, or bill_schedule for a recurring one, when the vault allows \
 drafts. A draft waits in the app; the user checks, numbers and sends it there.
+- Bring past invoices in from a spreadsheet, another app or anything else with import_guide, \
+create_client, check_import and import_invoices: read import_guide first, and import only after \
+check_import's totals match the source and the user says so.
+- Every change a tool makes is one step in the vault's history, when the user keeps it.
 - Amounts are integers in minor units (cents): 1250 is 12.50.
-- Nothing here sends, numbers, locks or deletes an invoice, and nothing should: leave that to the \
-user in the app.
+- Nothing here sends, numbers, locks or deletes an invoice, apart from import_invoices bringing \
+in ones already sent elsewhere: leave the rest to the user in the app.
 
 Never edit the vault's files directly (with file edits, patches or shell commands) unless the user \
 asks you to. If they do, tell them it skips the app's checks first, then do it. The app may ask \
@@ -90,11 +94,14 @@ fn call(
     let config = load_config(config_dir);
     let wanted = args.get("vault").and_then(Value::as_str).or(vault);
     let outcome = gate(&config, wanted).and_then(|(v, access, path)| {
-        let r = tools::call(&v, access, name, &args, now, today);
+        let r = tools::call(&v, Path::new(&path), access, name, &args, now, today);
         let (ok, summary) = match &r {
             Ok((_, s)) => (true, s.clone()),
             Err(e) => (false, e.clone()),
         };
+        if ok && TOOLS.iter().any(|t| t.name == name && t.writes) {
+            commit_step(&config, config_dir, &path, &summary, now);
+        }
         record(
             config_dir,
             &Activity {

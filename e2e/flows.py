@@ -947,6 +947,58 @@ def history(ui):
 
 
 @flow
+def agent_import(ui):
+    """IMP-07, IMP-08: an agent adds a client, checks an export turned into the import CSV and
+    imports it with the command; each step is one entry in the vault's history."""
+    import os
+    import subprocess
+    from pathlib import Path
+    tmp = ui.vault.parent
+    vault = Path(ui.js('return (await window.__TAURI_INTERNALS__.invoke("agents_settings")).vaults[0].path'))
+    app = Path(__file__).resolve().parent.parent / "src-tauri" / "target" / "e2e-app" / "Duly"
+    env = dict(os.environ, AGENT_CONFIG_DIR=str(tmp / "config"))
+    run = lambda *args: subprocess.run([str(app), *args], env=env, capture_output=True, text=True, timeout=60)
+    go(ui, "Settings")
+    ui.js('await click("Vault"); await until(() => button("Keep history") || button("Stop keeping history")); return true')
+    if ui.js('return !!button("Keep history")'):
+        ui.js('await click("Keep history"); await until(() => text().includes("History started")); return true')
+    ui.check("enabled = true" in ui.config() and 'access = "files"' in ui.config(), "agents may edit this vault")
+
+    out = run("import-guide")
+    ui.check(out.returncode == 0 and "check_import" in out.stdout, f"the guide: {out.stderr}")
+    out = run("create-client", "--name", "Northwind Example GmbH", "--country", "DE", "--currency", "EUR",
+              "--prefix", "NW")
+    ui.check(out.returncode == 0, f"a client added: {out.stderr}")
+    export = tmp / "Old app export.csv"
+    export.write_text("Client,Invoice,Price,Currency,Issue Date,Paid,Description\n"
+                      "Northwind Example GmbH,,1200.00,EUR,2026-03-02,2026-03-20,Workshop\n"
+                      "Northwind Example GmbH,,850.50,EUR,2026-04-01,,Support, April\n"
+                      "\"Northwind Example GmbH\",,99.00,EUR,2026-04-15,yes,\"Licence, one seat\"\n")
+    out = run("check-import", "--file", str(export))
+    ui.check(out.returncode == 0, f"checked: {out.stderr}")
+    summary = json.loads(out.stdout)["summary"]
+    ui.check(summary["invoices"] == 2 and summary["left_out"][0]["line"] == 3
+             and "needs quotes" in summary["left_out"][0]["problem"], f"an unquoted comma is caught: {summary}")
+    export.write_text(export.read_text().replace("Support, April", "\"Support, April\""))
+    summary = json.loads(run("check-import", "--file", str(export)).stdout)["summary"]
+    ui.check(summary["invoices"] == 3 and summary["paid"] == 2
+             and summary["totals"] == [{"currency": "EUR", "total": "2149.50", "invoices": 3}],
+             f"totals that match the export: {summary}")
+    out = run("import-invoices", "--file", str(export))
+    ui.check(out.returncode == 0, f"imported: {out.stderr}")
+
+    ui.js('await click("Agents"); await wait(200); await click("Vault");'
+          ' await until(() => text().includes("Agent: Imported 3 invoices from Old app export.csv"), 8000); return true')
+    ui.see("Agent: Added client northwind-example-gmbh")
+    ui.js('document.querySelector("[aria-label=\'Recent changes\']").scrollIntoView({ block: "center" }); await wait(300); return true')
+    ui.shot("history")
+    go(ui, "Invoices")
+    ui.js('await pick("Client", "Northwind Example GmbH"); await until(() => text().includes("NW-")); return true')
+    ui.see("1,200.00 EUR", "850.50 EUR", "99.00 EUR", "Paid")
+    ui.shot("invoices")
+
+
+@flow
 def command_palette(ui):
     """NAV-05, NAV-06, NAV-07, NAV-08: ⌘K finds records, places and actions; > actions; ⌘O records."""
     name = "EXAMPLE TECHNOLOGIES LTD"
