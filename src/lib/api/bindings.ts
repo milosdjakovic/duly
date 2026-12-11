@@ -210,6 +210,18 @@ export const commands = {
 	invoiceEmail: (invoice: Invoice_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<InvoiceEmail_Serialize>("invoice_email", { invoice }, options),
 	/**  The email's HTML with its images, for the preview. */
 	invoiceEmailPreview: (invoice: Invoice_Deserialize, body: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("invoice_email_preview", { invoice, body }, options),
+	/**  The email templates for Settings: the app's three, then the vault's own (F044). */
+	emailTemplates: (options?: InvokeOptions) => __TAURI_INVOKE<EmailTemplate_Serialize[]>("email_templates", undefined, options),
+	/**  Writes an email template's subject and message. */
+	saveEmailTemplate: (name: string, subject: string, body: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_email_template", { name, subject, body }, options),
+	/**  A new email template, a copy of the invoice email; returns its file name. */
+	createEmailTemplate: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("create_email_template", { name }, options),
+	/**  Puts a built-in template back to the app's, or deletes one of the vault's own. */
+	removeEmailTemplate: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_email_template", { name }, options),
+	/**  The template as edited, filled in from an invoice (or examples) and built as the email. */
+	emailTemplatePreview: (draft: TemplateDraft, invoice: string | null, options?: InvokeOptions) => __TAURI_INVOKE<TemplatePreview_Serialize>("email_template_preview", { draft, invoice }, options),
+	/**  The placeholders a field can offer: the built-in ones and the vault's custom fields. */
+	placeholders: (options?: InvokeOptions) => __TAURI_INVOKE<Placeholder[]>("placeholders", undefined, options),
 	/**
 	 *  Sends the invoice by email (decision 0025): number → PDF saved → email → marked sent.
 	 *  `expected`: the number the email was written with. The vault isn't held while the email goes.
@@ -1266,6 +1278,40 @@ export type EmailMessage = {
 	bcc: string[],
 	subject: string,
 	body: string,
+};
+
+export type EmailTemplate = EmailTemplate_Serialize | EmailTemplate_Deserialize;
+
+export type EmailTemplate_Deserialize = {
+	/**  The file name without `.md`. */
+	name: string,
+	/**  What a built-in one is for; none for the vault's own. */
+	title?: string | null,
+	subject: string,
+	body: string,
+	built_in: boolean,
+	/**  A file in the vault: for a built-in, it is changed from the app's. */
+	in_vault: boolean,
+	/**  Why the file can't be read; subject and body are then empty. */
+	problem?: string | null,
+	/**  Clients and companies that name it. */
+	used_by: string[],
+};
+
+export type EmailTemplate_Serialize = {
+	/**  The file name without `.md`. */
+	name: string,
+	/**  What a built-in one is for; none for the vault's own. */
+	title: string | null,
+	subject: string,
+	body: string,
+	built_in: boolean,
+	/**  A file in the vault: for a built-in, it is changed from the app's. */
+	in_vault: boolean,
+	/**  Why the file can't be read; subject and body are then empty. */
+	problem: string | null,
+	/**  Clients and companies that name it. */
+	used_by: string[],
 };
 
 /**  What exporting did. */
@@ -2477,6 +2523,15 @@ export type Period_Serialize = {
 	end: string,
 };
 
+export type Placeholder = {
+	/**  What goes between `{{` and `}}`. */
+	key: string,
+	/**  A value it could have; for a custom field, the first one the vault has. */
+	example: string,
+	/**  `{{vault}}`: only file paths take it. */
+	file_paths_only: boolean,
+};
+
 /**  A provider's settings, to start an account from. */
 export type Preset = {
 	id: string,
@@ -3192,6 +3247,32 @@ export type TaxWhen_Serialize = {
 	not_countries?: string[],
 	/**  The billing company is one of these. */
 	identities?: string[],
+};
+
+/**  A template as edited, for the preview. */
+export type TemplateDraft = {
+	subject: string,
+	body: string,
+};
+
+export type TemplatePreview = TemplatePreview_Serialize | TemplatePreview_Deserialize;
+
+export type TemplatePreview_Deserialize = {
+	subject: string,
+	/**  The email as HTML, images inline. */
+	html: string,
+	warnings: string[],
+	/**  The invoice the values come from; none when they are examples. */
+	invoice?: string | null,
+};
+
+export type TemplatePreview_Serialize = {
+	subject: string,
+	/**  The email as HTML, images inline. */
+	html: string,
+	warnings: string[],
+	/**  The invoice the values come from; none when they are examples. */
+	invoice: string | null,
 };
 
 export type Totals = Totals_Serialize | Totals_Deserialize;

@@ -111,7 +111,7 @@ pub fn parse_template(path: &str, text: &str) -> Result<(String, String)> {
     Ok((front.subject, body))
 }
 
-fn template_source(vault: &Vault, name: &str) -> Result<(String, String)> {
+pub(crate) fn template_source(vault: &Vault, name: &str) -> Result<(String, String)> {
     let path = VaultPath::new(&format!("templates/email/{name}.md"))?;
     match vault.store().read(&path)? {
         Some(text) => parse_template(path.as_str(), &text),
@@ -184,9 +184,23 @@ pub fn compose_with(
     today: NaiveDate,
     template: Option<&str>,
 ) -> Result<InvoiceEmail> {
-    let computed = invoices::preview(vault, inv, today)?;
     let loaded = Loaded::read(vault, inv)?;
     let name = template.map_or_else(|| template_name(&loaded), str::to_owned);
+    let source = template_source(vault, &name)?;
+    compose_from(vault, secrets, inv, today, name, source)
+}
+
+/// `compose` from a template's `(subject, body)` as given (the Settings preview, F044).
+pub fn compose_from(
+    vault: &Vault,
+    secrets: &dyn Secrets,
+    inv: &Invoice,
+    today: NaiveDate,
+    name: String,
+    (subject, body): (String, String),
+) -> Result<InvoiceEmail> {
+    let computed = invoices::preview(vault, inv, today)?;
+    let loaded = Loaded::read(vault, inv)?;
     let owed = if inv.is_draft() {
         None
     } else {
@@ -196,8 +210,6 @@ pub fn compose_with(
             .clone()
             .map(|c| (invoices::payments::owed(inv, credited), c))
     };
-    let (subject, body) = template_source(vault, &name)?;
-
     let numbering = inv.numbering.as_ref();
     let facts = InvoiceFacts {
         number: inv.number.clone().or(computed.number.clone()),
@@ -259,7 +271,7 @@ pub fn compose_with(
 }
 
 /// A placeholder warning in words.
-fn worded(w: &Warning) -> String {
+pub(crate) fn worded(w: &Warning) -> String {
     let p = &w.placeholder;
     match &w.kind {
         WarningKind::Missing => format!("{{{{{p}}}}} has no value for this invoice"),

@@ -1371,6 +1371,68 @@ pub async fn invoice_email_preview(
     crate::email::invoice::preview(&lock(&state).records()?, &invoice, &body)
 }
 
+/// The email templates for Settings: the app's three, then the vault's own (F044).
+#[tauri::command]
+#[specta::specta]
+pub async fn email_templates(
+    state: AppState<'_>,
+) -> Result<Vec<crate::email::templates::EmailTemplate>> {
+    crate::email::templates::list(&lock(&state).records()?)
+}
+
+/// Writes an email template's subject and message.
+#[tauri::command]
+#[specta::specta]
+pub async fn save_email_template(
+    state: AppState<'_>,
+    name: String,
+    subject: String,
+    body: String,
+) -> Result<()> {
+    crate::email::templates::save(&lock(&state).records()?, &name, &subject, &body)
+}
+
+/// A new email template, a copy of the invoice email; returns its file name.
+#[tauri::command]
+#[specta::specta]
+pub async fn create_email_template(state: AppState<'_>, name: String) -> Result<String> {
+    crate::email::templates::create(&lock(&state).records()?, &name)
+}
+
+/// Puts a built-in template back to the app's, or deletes one of the vault's own.
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_email_template(state: AppState<'_>, name: String) -> Result<()> {
+    crate::email::templates::remove(&lock(&state).records()?, &name)
+}
+
+/// The template as edited, filled in from an invoice (or examples) and built as the email.
+#[tauri::command]
+#[specta::specta]
+pub async fn email_template_preview(
+    state: AppState<'_>,
+    draft: crate::email::templates::TemplateDraft,
+    invoice: Option<String>,
+) -> Result<crate::email::templates::TemplatePreview> {
+    let secrets = crate::email::secrets::system();
+    crate::email::templates::preview(
+        &lock(&state).records()?,
+        secrets.as_ref(),
+        &draft,
+        invoice.as_deref(),
+        today(),
+    )
+}
+
+/// The placeholders a field can offer: the built-in ones and the vault's custom fields.
+#[tauri::command]
+#[specta::specta]
+pub async fn placeholders(
+    state: AppState<'_>,
+) -> Result<Vec<crate::placeholders::available::Placeholder>> {
+    crate::placeholders::available::available(&lock(&state).records()?)
+}
+
 /// Sends the invoice by email (decision 0025): number → PDF saved → email → marked sent.
 /// `expected`: the number the email was written with. The vault isn't held while the email goes.
 #[tauri::command]

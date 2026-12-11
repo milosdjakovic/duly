@@ -11,6 +11,9 @@ pub mod reminder;
 pub mod secrets;
 pub mod send;
 pub mod smtp;
+pub mod templates;
+#[cfg(test)]
+mod templates_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

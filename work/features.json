@@ -479,7 +479,7 @@
       "id": "F044",
       "area": "email",
       "title": "Email templates in the app with a live preview; a placeholder picker on every field that takes placeholders (button at the label, / inline)",
-      "status": "todo",
+      "status": "in_progress",
       "verify": ["Edit subject and body, see the email", "Placeholder + lists and inserts", "/ opens inline, Space or Esc keeps the text"],
       "spec": "work/features/F044-email-templates/spec.md",
       "note": "User asked 2026-12-11."

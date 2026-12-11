@@ -463,6 +463,7 @@ fn markdown_safe(text: &str) -> String {
     out
 }
 
+pub mod available;
 mod dates;
 mod facts;
 

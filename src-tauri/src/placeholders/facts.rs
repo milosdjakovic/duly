@@ -148,20 +148,24 @@ impl Facts<'_> {
     }
 }
 
+/// A custom field's key: its own, or the one its label gives.
+pub fn custom_key(field: &CustomField) -> String {
+    match field
+        .key
+        .as_deref()
+        .map(str::trim)
+        .filter(|k| !k.is_empty())
+    {
+        Some(k) => k.to_owned(),
+        None => crate::records::word(&field.label, '_', "field"),
+    }
+}
+
 /// `<owner>.custom.<key>` for each field, by its key or the key its label gives. A `date` field
 /// whose value is an ISO date reads as a date.
 fn custom(c: &mut Context, owner: &str, fields: &[CustomField]) {
     for field in fields {
-        let key = match field
-            .key
-            .as_deref()
-            .map(str::trim)
-            .filter(|k| !k.is_empty())
-        {
-            Some(k) => k.to_owned(),
-            None => crate::records::word(&field.label, '_', "field"),
-        };
-        let path = format!("{owner}.custom.{key}");
+        let path = format!("{owner}.custom.{}", custom_key(field));
         let date = (field.kind.as_deref() == Some("date"))
             .then(|| NaiveDate::parse_from_str(field.value.trim(), "%Y-%m-%d").ok())
             .flatten();

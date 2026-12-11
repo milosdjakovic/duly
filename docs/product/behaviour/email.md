@@ -56,6 +56,29 @@ Given my company has a PNG logo and a signature image
 When an invoice is emailed
 Then the logo is at the top and the signature at the bottom, inside the email
 
+### MAIL-11 Changing the app's templates · auto
+Given Settings → Email templates
+When I open the invoice email or a reminder, change its subject and message and save
+Then the vault gets templates/email/<name>.md and the next email uses it; "Use the app's" takes
+it away again; a subject with quotes or a line break still saves
+
+### MAIL-12 How the email will look · auto
+Given a template as I edit it
+When I look at its preview
+Then I see the subject and the email, logo and signature included, filled in from my latest
+invoice (or from examples when there's none), and a warning for each placeholder that doesn't work
+
+### MAIL-13 My own templates · auto
+Given a name like "Weekly retainer"
+When I add a template
+Then templates/email/weekly-retainer.md starts as a copy of the invoice email; it can't be
+deleted while a client or company uses it, and says which
+
+### MAIL-14 Placeholders while sending · planned (F044)
+Given the Send email dialog
+When I edit the subject or the message
+Then I can add placeholders from the label's button or with "/"
+
 ### REMIND-01 What a reminder says · auto
 Given a sent invoice that isn't paid in full
 When I press "Send a reminder" on it
