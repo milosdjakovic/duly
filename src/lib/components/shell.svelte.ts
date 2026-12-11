@@ -84,6 +84,7 @@ export function useShell(): ShellSlot | undefined {
 export const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
 	{ id: "vault", label: "Vault" },
 	{ id: "email", label: "Email" },
+	{ id: "templates", label: "Email templates" },
 	{ id: "tax", label: "Tax" },
 	{ id: "groups", label: "Country groups" },
 	{ id: "blocks", label: "Invoice blocks" },
@@ -92,4 +93,13 @@ export const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
 	{ id: "appearance", label: "Appearance" },
 ];
 
-export type SettingsTab = "vault" | "email" | "tax" | "groups" | "blocks" | "export" | "agents" | "appearance";
+export type SettingsTab =
+	| "vault"
+	| "email"
+	| "templates"
+	| "tax"
+	| "groups"
+	| "blocks"
+	| "export"
+	| "agents"
+	| "appearance";

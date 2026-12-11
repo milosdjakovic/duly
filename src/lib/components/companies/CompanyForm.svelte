@@ -17,11 +17,14 @@
 		type ImageChange,
 	} from "$lib/api";
 	import { Button, Combobox, Dialog, Input, Loading, Select, Textarea } from "$lib/ui";
+	import { usePlaceholders } from "../placeholders.svelte";
 	import { formatMoney, parseMoney } from "$lib/money";
 	import { countryItems, countryName, currencyItems } from "$lib/data/countries";
 	import ManageButton from "../ManageButton.svelte";
 	import type { TaxCode, TaxFile } from "../tax/draft";
 	import CustomFieldList from "../record/CustomFieldList.svelte";
+
+	const placeholders = usePlaceholders("number");
 	import IdList from "../record/IdList.svelte";
 	import {
 		ACCOUNT_PRESETS,
@@ -690,6 +693,7 @@
 					<Input
 						label="Pattern"
 						bind:value={draft.pattern}
+						placeholders={placeholders.items}
 						description={"Placeholders: {{identity.prefix}}, {{seq}}, {{year}}."}
 					/>
 				{/if}

@@ -5,6 +5,7 @@ export { default as Input } from "./Input.svelte";
 export { default as Select, type SelectItem } from "./Select.svelte";
 export { default as Dialog } from "./Dialog.svelte";
 export { default as Textarea } from "./Textarea.svelte";
+export { matchPlaceholders, type PlaceholderOption } from "./placeholders.svelte";
 export { default as Checkbox } from "./Checkbox.svelte";
 export { default as Combobox, type ComboboxItem } from "./Combobox.svelte";
 export {

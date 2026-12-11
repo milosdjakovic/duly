@@ -5,6 +5,9 @@ import { events, type MenuAction } from "./bindings";
 export { commands } from "./bindings";
 export type {
 	AccountView_Serialize as AccountView,
+	EmailTemplate_Serialize as EmailTemplate,
+	TemplatePreview_Serialize as TemplatePreview,
+	Placeholder,
 	NewPayment_Deserialize as NewPayment,
 	ImportRow_Serialize as ImportRow,
 	Dashboard_Serialize as Dashboard,

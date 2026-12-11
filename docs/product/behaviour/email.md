@@ -74,11 +74,6 @@ When I add a template
 Then templates/email/weekly-retainer.md starts as a copy of the invoice email; it can't be
 deleted while a client or company uses it, and says which
 
-### MAIL-14 Placeholders while sending · planned (F044)
-Given the Send email dialog
-When I edit the subject or the message
-Then I can add placeholders from the label's button or with "/"
-
 ### REMIND-01 What a reminder says · auto
 Given a sent invoice that isn't paid in full
 When I press "Send a reminder" on it

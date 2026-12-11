@@ -697,6 +697,39 @@ def vat_limit(ui):
 
 
 @flow
+def email_templates(ui):
+    """MAIL-11, MAIL-12, PH-09, PH-10: the invoice email changed in Settings with placeholders from
+    "/" and from the label's list, previewed from the latest invoice, saved to the vault."""
+    go(ui, "Settings")
+    ui.js('await click("Email templates"); await until(() => button("Open Invoice email")); return true')
+    ui.shot("list")
+    ui.js('await click("Open Invoice email"); await until(() => field("Subject")); return true')
+    ui.js('const s = field("Subject"); s.focus(); s.setSelectionRange(s.value.length, s.value.length);'
+          ' await type(s, " for /client.n"); await until(() => document.querySelector("[role=listbox]")); return true')
+    ui.shot("slash")
+    ui.js('await press("Enter", {}, field("Subject")); await until(() => !document.querySelector("[role=listbox]")); return true')
+    ui.check(ui.js('return field("Subject").value').endswith("for {{client.name}}"), "/ put {{client.name}} in the subject")
+    # Space keeps the text: "07/09" stays as typed.
+    ui.js('const m = field("Message"); m.focus(); m.setSelectionRange(m.value.length, m.value.length);'
+          ' await type(m, " Paid by 07/09 "); return true')
+    ui.check(ui.js('return !document.querySelector("[role=listbox]") && field("Message").value.endsWith("Paid by 07/09 ")'),
+             "a date with a slash stays as typed")
+    ui.js('await click("Add a placeholder to Message"); await until(() => document.querySelector("[data-slot=command-input]"));'
+          ' await fill(document.querySelector("[data-slot=command-input]"), "due"); await wait(200);'
+          ' await click([...document.querySelectorAll("[data-slot=command-item]")].find((o) => o.textContent.includes("invoice.due_date")));'
+          ' await until(() => field("Message").value.includes("07/09 {{invoice.due_date}}")); return true')
+    ui.js('await until(() => text().includes("Filled in from"), 10000); return true')
+    ui.see("Preview", "Subject:", "for EXAMPLE TECHNOLOGIES LTD")
+    ui.shot("edited")
+    ui.js('await click("Save"); await until(() => text().includes("Saved. The next emails use it.")); return true')
+    saved = ui.file("templates/email/default.md")
+    for want in ('subject = "Invoice {{invoice.number}} from {{identity.name}} for {{client.name}}"',
+                 "Paid by 07/09 {{invoice.due_date}}"):
+        ui.check(want in saved, f"{want} in the template:\n{saved}")
+    ui.see("Use the app's")
+
+
+@flow
 def appearance(ui):
     """APP-01: dark from Settings applies at once and is kept in this computer's config."""
     go(ui, "Settings")

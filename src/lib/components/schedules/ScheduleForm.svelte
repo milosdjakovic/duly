@@ -8,8 +8,11 @@
 	import { Plus, X } from "@lucide/svelte";
 	import { commands, errorText, type Schedule } from "$lib/api";
 	import { Button, Checkbox, Combobox, Dialog, Input, Select, Textarea } from "$lib/ui";
+	import { usePlaceholders } from "../placeholders.svelte";
 	import { localToday } from "../invoices/format";
 	import { badRates, CADENCES, fromDraft, mondayOf, toDraft, type Draft } from "./draft";
+
+	const placeholders = usePlaceholders("text");
 
 	let {
 		slug: initialSlug,
@@ -190,6 +193,7 @@
 					<Input
 						label="Text"
 						bind:value={line.description}
+						placeholders={placeholders.items}
 						placeholder={line.service ? "The service's text" : "What the line says"}
 					/>
 				</div>

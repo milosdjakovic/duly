@@ -43,12 +43,12 @@ When a field offers placeholders
 Then the list has every built-in one with an example ({{invoice.number}}: EX-37/26), then
 {{client.custom.po_number}} with the client's value; {{vault}} only in file paths
 
-### PH-09 Placeholder at the label · planned (F044)
+### PH-09 Placeholder at the label · auto
 Given a field that takes placeholders
 When I press "Placeholder" at its label and pick one, after searching or scrolling
 Then `{{key}}` goes in where the cursor was, and the cursor is after it
 
-### PH-10 "/" in the field · planned (F044)
+### PH-10 "/" in the field · auto
 Given a field that takes placeholders
 When I type "/" and then a few letters
 Then a list opens under the field and narrows as I type; Enter or a click puts `{{key}}` in

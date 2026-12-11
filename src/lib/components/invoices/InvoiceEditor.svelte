@@ -24,6 +24,7 @@
 		type NewPayment,
 	} from "$lib/api";
 	import { Button, Combobox, Dialog, Input, Loading, Select, Textarea } from "$lib/ui";
+	import { usePlaceholders } from "../placeholders.svelte";
 	import { currencyItems } from "$lib/data/countries";
 	import { formatMoney, moneyInput, parseMoney } from "$lib/money";
 	import { formatDate, parseQuantity, percent, rangeText, statusLabel } from "./format";
@@ -31,6 +32,8 @@
 	import SendDialog, { type Message } from "./SendDialog.svelte";
 	import { useShell } from "../shell.svelte";
 	import Payments from "./Payments.svelte";
+
+	const placeholders = usePlaceholders("number");
 
 	let {
 		path: initialPath,
@@ -1334,6 +1337,7 @@
 				<Input
 					label="Pattern"
 					bind:value={customPattern}
+					placeholders={placeholders.items}
 					placeholder={"{{prefix}}-{{seq}}/{{year}}"}
 					description="Placeholders: {'{{prefix}}'}, {'{{seq}}'}, {'{{year}}'}, {'{{yy}}'}."
 				/>

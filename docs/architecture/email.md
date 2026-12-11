@@ -24,7 +24,15 @@
 - Markdown files with placeholders in `templates/email/`. Chosen by client → identity → default.
 - Each file is `+++` TOML front matter (`subject = "…"`) then the Markdown message; a client's
   `[email].template`, then the company's `[sending].template`, then the bundled `default`.
-- Only the invoice email exists now; reminders (F014) and credit notes (F015) add their own.
+- The app's own: `default` (the invoice email), `reminder-1` and `reminder-2`; a file of the same
+  name in the vault wins.
+- Settings → Email templates (F044, `email/templates.rs`) lists them with the vault's own, saves
+  a file (other front matter keys kept), puts a built-in back by removing its file, makes a new one
+  as a copy of the invoice email, and won't delete one a client or company names. Its preview fills
+  the edited text in from the latest invoice (else the placeholders' examples) through the same
+  `compose_from` and `preview` that sending uses.
+- The Send dialog's subject and message are final text: sending doesn't fill placeholders in again,
+  so placeholders are edited in templates, not there.
 - Rendered to HTML (logo at top, identity signature at bottom) plus a plain-text alternative.
 - Values from records are text: in the message their Markdown characters are escaped, raw HTML
   shows as text, and the plain-text part reads them as written.

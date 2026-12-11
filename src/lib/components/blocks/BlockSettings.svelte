@@ -8,8 +8,11 @@
 	import { ArrowLeft, Plus, X } from "@lucide/svelte";
 	import { commands, errorText, onVaultChanged, touches } from "$lib/api";
 	import { Button, Checkbox, Dialog, Input, Loading, Select, TagInput, Textarea } from "$lib/ui";
+	import { usePlaceholders } from "../placeholders.svelte";
 	import ProblemList from "../ProblemList.svelte";
 	import { copy } from "../record/fields";
+
+	const placeholders = usePlaceholders("text");
 	import { useShell } from "../shell.svelte";
 	import {
 		blankBlock,
@@ -310,6 +313,7 @@
 				<Textarea
 					label="Text"
 					bind:value={d.text}
+					placeholders={placeholders.items}
 					description={"Printed as written. Placeholders like {{invoice.number}} are filled in on the invoice."}
 				/>
 			</div>

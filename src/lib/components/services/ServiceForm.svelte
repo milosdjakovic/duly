@@ -15,7 +15,10 @@
 		type ServiceFile,
 	} from "$lib/api";
 	import { Button, Combobox, Dialog, Input, Loading, Select, Textarea } from "$lib/ui";
+	import { usePlaceholders } from "../placeholders.svelte";
 	import { currencyItems } from "$lib/data/countries";
+
+	const placeholders = usePlaceholders("text");
 	import ManageButton from "../ManageButton.svelte";
 	import {
 		badAmounts,
@@ -329,7 +332,12 @@
 				"Line text",
 				"What the invoice line says. Empty: the name. Can use {{period.start}} and {{period.end}}.",
 			)}
-			<Textarea aria-label="Line text" bind:value={draft.description} placeholder={draft.name} />
+			<Textarea
+				aria-label="Line text"
+				bind:value={draft.description}
+				placeholder={draft.name}
+				placeholders={placeholders.items}
+			/>
 		</section>
 
 		<section aria-labelledby="sv-prices" class="flex flex-col gap-4">

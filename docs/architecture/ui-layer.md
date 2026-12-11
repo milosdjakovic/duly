@@ -55,6 +55,11 @@ Goal: the component library can be replaced by rewriting files in `src/lib/ui/` 
   as a tertiary button, or several in a ⋮ `Menu`. Destructive actions stay in the record's form.
 - **"Manage …" buttons** (`ManageButton`, with the cog) open the Settings tab behind a field, e.g.
   "Manage tax codes" beside a Tax select.
+- **Placeholders:** an Input or Textarea given `placeholders` (from `usePlaceholders(kind)` in
+  `components/placeholders.svelte.ts`, loaded from Rust) gets "Placeholder" at its label (a
+  searchable list) and "/" in the field (an inline list the field's keys drive; only the starts of
+  a key's words match, so "07/09" or "a/b" close it at once). A pick goes in as `{{key}}` through
+  an input event, so bindings and handlers follow (F044).
 - **Long pickers render in pages:** a Combobox filters by itself and renders 40 matches at a time,
   more as the list scrolls (300 currencies opened in ~150 ms, now ~60 ms).
 - **Four button variants, nothing else:**

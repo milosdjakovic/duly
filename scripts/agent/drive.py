@@ -75,6 +75,22 @@ const fill = async (label, value) => {
   el.dispatchEvent(new Event("input", { bubbles: true }));
   await wait(80);
 };
+// Types at the caret a key at a time, as a person would: keydown, then the character, then input.
+const type = async (label, value) => {
+  const el = typeof label === "string" ? field(label) : label;
+  el.focus();
+  const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  const set = Object.getOwnPropertyDescriptor(proto, "value").set;
+  for (const ch of value) {
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: ch, bubbles: true, cancelable: true }));
+    const at = el.selectionStart ?? el.value.length;
+    set.call(el, el.value.slice(0, at) + ch + el.value.slice(el.selectionEnd ?? at));
+    el.setSelectionRange(at + 1, at + 1);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    await wait(40);
+  }
+  await wait(120);
+};
 const press = async (key, opts = {}, target) => {
   (target || document.activeElement || document.body).dispatchEvent(
     new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...opts }));
