@@ -28,6 +28,7 @@
 | 0025 | Email: accounts in vault.toml, passwords in the keychain, Markdown templates, send order | accepted |
 | 0026 | A company's tax: home and abroad codes; an invoice-wide code; the VAT limit on Overview | accepted |
 | 0027 | First releases: unsigned installers from CI, updates by hand | accepted |
+| 0028 | Going public: a fresh repository, v0.1.0 without installers | accepted |
 | 0014 | Tool-neutral agent files: AGENTS.md and `.agents/`; `.claude/` only points there | accepted |
 
 New decision: `.agents/workflows/decide.md`. Superseding one: set the old one's status to `superseded by NNNN`.

@@ -1,9 +1,9 @@
 # State
-Updated: 2026-12-09
+Updated: 2026-12-11
 
 ## Now
-F040 to F042 pass (2026-12-11): Agents tab, invoice finding, glass app icon. Next: user's pick.
-Follow-ups: clear history when another vault opens in place; Dock-only icon look (F042 Open).
+Public since 2026-12-11: fresh repo `duly`, v0.1.0 tagged, notes only (0028); old history in
+`duly-private`. F040 to F042 pass; history clears on a vault change (NAV-13). Next: user's pick.
 
 ## Done 2026-12-09
 - Final pass: e2e 30/30 with screenshots seen; History push time reads "Pushed 2026-12-09 23:25".
