@@ -14,7 +14,8 @@ edition = "2024"
 # to make the lib name unique and wouldn't conflict with the bin name.
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
 name = "duly_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+# Desktop only: the staticlib and cdylib Tauri adds for iOS and Android cost ~700 MB a build.
+crate-type = ["rlib"]
 
 # The executable is named like the app: a dev build runs it bare (no app bundle), and macOS
 # shows the executable's name in the Dock and Activity Monitor.
