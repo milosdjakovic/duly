@@ -1000,7 +1000,7 @@ def agent_import(ui):
 
 @flow
 def command_palette(ui):
-    """NAV-05, NAV-06, NAV-07, NAV-08: ⌘K finds records, places and actions; > actions; ⌘O records."""
+    """NAV-05, NAV-06, NAV-07, NAV-08, NAV-14: ⌘K finds records, places and actions; > actions; ⌘O records."""
     name = "EXAMPLE TECHNOLOGIES LTD"
     opts = 'return [...document.querySelectorAll("[data-palette] [role=option]")].map((o) => o.textContent.replace(/\\s+/g, " ").trim())'
     palette = lambda k: ui.js(f'await press("{k}", {{metaKey: true}}, window); await until(() => document.querySelector("[data-palette] [role=combobox]")); return true')
@@ -1139,6 +1139,40 @@ def command_palette(ui):
     ui.check(caps == ["⌘", "1"], f"the first shortcut shows as two keycaps: {caps}")
     ui.shot("keycaps")
     ui.js('await press("Escape", {}, document.querySelector("[data-palette] [role=combobox]")); return true')
+    # NAV-14: closing fades out once and stays gone; no frame shows the results again. Sampled every
+    # frame: an opacity going back up after the fade began is a flash.
+    # Esc is sent here, not with press(), which waits 150 ms after the key.
+    fade = """(@CLOSE@).dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true, cancelable: true}));
+        const seen = []; const t0 = performance.now();
+        while (performance.now() - t0 < 700) {
+            await new Promise((r) => setTimeout(r, 5));
+            const e = @SHOWN@; if (!e) { seen.push("gone"); break; }
+            seen.push(Math.round(+getComputedStyle(e).opacity * 100) / 100);
+        }
+        return seen;"""
+    def flashed(seen):
+        shown = [x for x in seen if x != "gone"]
+        return seen[-1] != "gone" or any(b > a + 0.2 for a, b in zip(shown, shown[1:]))
+    results = 'document.querySelector("[data-palette] .top-full")'
+    for _ in range(3):
+        seen = ui.js('await press("k", {metaKey: true}); await until(() => document.querySelector("[data-palette] [role=option]")); await wait(250); '
+                     + fade.replace("@SHOWN@", results).replace("@CLOSE@", 'document.querySelector("[data-palette] [role=combobox]")'))
+        ui.check(not flashed(seen), f"the palette's results fade out once and go: {seen}")
+    # Opened again while still closing: it opens fully, and closes as cleanly.
+    seen = ui.js('await press("k", {metaKey: true}); await until(() => document.querySelector("[data-palette] [role=option]")); await wait(250); '
+                 'await press("Escape", {}, document.querySelector("[data-palette] [role=combobox]")); await wait(40); '
+                 'await press("k", {metaKey: true}); await wait(300); '
+                 f'const o = +getComputedStyle({results}).opacity; '
+                 'return [o, ...(await (async () => {' + fade.replace("@SHOWN@", results).replace(
+                     "@CLOSE@", 'document.querySelector("[data-palette] [role=combobox]")') + '})())]')
+    ui.check(seen[0] == 1 and not flashed(seen[1:]), f"reopened mid-close, it shows fully, then closes cleanly: {seen}")
+    # Every other dropdown closes the same way (a Select here).
+    ui.js('await click("Invoices"); await until(() => field("Status")); return true')
+    for _ in range(3):
+        seen = ui.js('await click(field("Status")); await until(() => document.querySelector("[data-slot=select-content]")); await wait(250); '
+                     + fade.replace("@SHOWN@", 'document.querySelector("[data-slot=select-content]")').replace(
+                         "@CLOSE@", 'document.querySelector("[data-slot=select-content]")'))
+        ui.check(not flashed(seen), f"a Select's list fades out once and goes: {seen}")
 
 
 @flow

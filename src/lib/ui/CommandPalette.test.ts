@@ -100,4 +100,32 @@ describe("CommandPalette", () => {
 		expect(onselect).not.toHaveBeenCalled();
 		outside.remove();
 	});
+
+	// scenario: NAV-14
+	it("goes back to the Search button when the results have faded out, not on a timer", async () => {
+		vi.useFakeTimers();
+		try {
+			const { view } = palette();
+			const results = field().closest("[data-palette]")!.querySelector(".top-full")!;
+			await view.rerender({ open: false });
+			expect(screen.queryByRole("button", { name: /Search/ })).toBeNull();
+			await fireEvent.animationEnd(results);
+			expect(screen.getByRole("button", { name: /Search/ })).toBeTruthy();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	// scenario: NAV-14
+	it("still goes back if the fade never ends (no animation)", async () => {
+		vi.useFakeTimers();
+		try {
+			const { view } = palette();
+			await view.rerender({ open: false });
+			await vi.advanceTimersByTimeAsync(400);
+			expect(screen.getByRole("button", { name: /Search/ })).toBeTruthy();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });

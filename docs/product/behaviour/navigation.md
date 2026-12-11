@@ -78,3 +78,8 @@ Given I moved between places in one vault
 When another vault opens without the welcome screen (a backup restored from Settings → Export)
 Then Back and Forward have nowhere to go: places in the old vault aren't offered in the new one
 
+### NAV-14 Opening and closing is smooth · auto
+Given the palette, or any dropdown (a Select, a menu, a popover)
+When I close it (Esc, a click outside, a pick), quickly and again, or open it while it's closing
+Then its list fades out once and is gone: no frame shows it again before it goes, and opened again
+mid-close it shows fully

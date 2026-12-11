@@ -60,21 +60,30 @@
 
 	// The results move like every dropdown (the vendor's menus and popovers, same classes): in, a
 	// fade, a zoom from 95 % and a slide down from above; out, a fade and a zoom back; 100 ms each.
-	// So the field and its results stay for the closing animation (`closing`), inert, then go:
+	// So the field and its results stay for the closing animation (`closing`), inert, then go
+	// (the fade keeps its end state, app.css, so they never show again in between):
 	// the results fade out first, then the field shrinks back into the button (one thing at a time).
 	let closing = $state(false);
 	$effect.pre(() => {
 		active = open || closing;
 	});
+	// The closing ends when the results' fade does (`animationend`), not on a timer that a busy
+	// moment (what a pick opens) would make late; the timer is only there if no fade runs at all.
 	let shownBefore = false;
+	let fallback: ReturnType<typeof setTimeout> | undefined;
+	function closed() {
+		clearTimeout(fallback);
+		closing = false;
+	}
 	$effect.pre(() => {
 		const now = open;
 		untrack(() => {
 			if (shownBefore && !now) {
 				closing = true;
-				setTimeout(() => (closing = false), 120);
+				clearTimeout(fallback);
+				fallback = setTimeout(closed, 300);
 			}
-			if (now) closing = false;
+			if (now) closed();
 			shownBefore = now;
 		});
 	});
@@ -210,6 +219,9 @@
 			</div>
 			<div
 				data-state={open ? "open" : "closed"}
+				onanimationend={(e) => {
+					if (!open && e.target === e.currentTarget) closed();
+				}}
 				class="absolute inset-x-0 top-full origin-top duration-100 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:slide-in-from-top-2 z-50 mt-1 rounded-field bg-popover p-menu text-popover-foreground shadow-md ring-1 ring-foreground/10"
 			>
 				{#if groups.some((g) => g.items.length)}

@@ -162,6 +162,13 @@
 	}
 }
 
+/* Closing dropdowns, menus, popovers, tooltips and dialogs keep the end of their fade until they
+   are removed. Without it a finished fade snaps back to fully shown for as long as removing takes,
+   a flash, or longer when the app is busy (a pick opening a page). */
+[class*="animate-out"] {
+	--tw-animation-fill-mode: forwards;
+}
+
 /* "Opening" and the like: shown only if loading takes a while, so a quick load doesn't flash it. */
 .appear-late {
 	animation: appear-late 0s 400ms both;
