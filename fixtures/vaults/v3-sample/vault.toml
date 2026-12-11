@@ -1,0 +1,17 @@
+# Fictional sample vault for tests.
+format_version = 3
+name = "Sample invoices"
+default_identity = "acme-studio"
+date_format = "DD/MM/YYYY"          # default for placeholders; clients can override
+language = "en"
+
+[terms]                             # default due-date terms
+type = "net"
+days = 14
+
+[defaults]
+pdf_template = "default"
+pdf_output = "{{vault}}/output/{{identity.slug}}/{{year}}/{{invoice.number_slug}}.pdf"
+
+[country_groups]                    # named country lists that block rules use
+eu = ["AT", "BE", "DE", "FR", "NL"]

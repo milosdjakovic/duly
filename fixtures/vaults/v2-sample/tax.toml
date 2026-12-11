@@ -1,0 +1,31 @@
+# Fictional sample tax codes for tests. Wording from the app's presets.
+format_version = 2
+default = "rs-not-vat-registered"
+
+[[codes]]
+id = "rs-not-vat-registered"
+label = "Not in the VAT system"
+category = "O"
+rate_bp = 0
+note = "Obveznik nije u sistemu PDV-a."
+source = "preset; confirm with accountant"
+
+[[codes]]
+id = "rs-services-abroad"
+label = "No Serbian VAT: services to a foreign client"
+category = "O"
+note = """
+VAT not charged: the place of supply is outside the Republic of Serbia (Article 12, Law on VAT).
+PDV nije obračunat u skladu sa članom 12. Zakona o PDV-u.
+"""
+counts_toward_threshold = false
+[codes.when]
+not_countries = ["RS"]
+
+[[codes]]
+id = "rs-standard"
+label = "Serbian VAT 20 %"
+category = "S"
+rate_bp = 2000
+[codes.when]
+countries = ["RS"]

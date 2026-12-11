@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- The two folded corners, from icon.svg, with their outlines. -->
+  <!-- Scaled from icon.svg, whose tile is 824 px at 100,100: here the canvas is the tile. -->
+  <g transform="scale(1.242718) translate(-100 -100)">
+  <path fill="#fff" d="M579.8 253.5 L711.1 384.8 L579.8 384.8 Z M579.8 758.5 L711.1 627.2 L579.8 627.2 Z"/>
+  <path fill="none" stroke="#000" stroke-width="7.1" stroke-linejoin="miter" d="M579.8 253.5 L579.8 384.8 L711.1 384.8 M579.8 758.5 L579.8 627.2 L711.1 627.2"/>
+  </g>
+</svg>

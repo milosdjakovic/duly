@@ -1,0 +1,9 @@
+format_version = 2
+title = "Note for eu"
+placement = "after_lines"
+auto = true
+text = "VAT reverse charge applies."
+source = "note group in format 1"
+
+[when]
+country_groups = ["eu"]

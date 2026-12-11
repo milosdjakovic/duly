@@ -1,0 +1,84 @@
+[package]
+name = "duly"
+version = "0.1.0"
+description = "Desktop invoicing"
+authors = ["Milos Djakovic"]
+license = "MIT"
+repository = "https://github.com/milosdjakovic/duly"
+edition = "2024"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "duly_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+# The executable is named like the app: a dev build runs it bare (no app bundle), and macOS
+# shows the executable's name in the Dock and Activity Monitor.
+[[bin]]
+name = "Duly"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
+specta = { version = "=2.0.0-rc.28", features = ["derive", "serde_json"] }
+specta-typescript = "=0.0.15"
+toml_edit = { version = "0.25", default-features = false, features = ["parse", "display"] }
+toml = { version = "1", default-features = false, features = ["serde", "parse", "display", "std"] }
+thiserror = "2"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+tauri-plugin-dialog = "2"
+deunicode = "1.6.2"
+base64 = "0.23.1"
+notify = "9.0.0"
+typst = "=0.15.1"
+typst-pdf = "=0.15.1"
+typst-render = "=0.15.1"
+typst-layout = "=0.15.1"
+lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "builder", "native-tls"] }
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+uuid = { version = "1", features = ["v4"] }
+tempfile = "3"
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+dirs = "7"
+git2 = { version = "0.21.0", default-features = false }
+
+
+# Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
+
+# Smaller debug builds: full debug info only for our own crate, none for dependencies.
+# Cuts target/ size substantially; backtraces in dependencies show function names only.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSFileManager", "NSURL", "NSString", "NSError", "NSData"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSToolbar", "NSWindow", "NSResponder", "NSApplication", "NSImage"] }
+
+[dev-dependencies]
+
+# No unwrap()/expect() in app code: errors are returned, not panics. Tests may use them (clippy.toml).
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

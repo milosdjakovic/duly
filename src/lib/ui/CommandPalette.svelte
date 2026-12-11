@@ -1,0 +1,253 @@
+<!--
+  CommandPalette: a search field that opens into a list of things to open or do (⌘K). Closed, it
+  is a Search button with the bar's glass. Open, the button becomes the field and grows (240 ms,
+  like the sidebar), and the results drop down below it, as wide as it and 4 px away, like every
+  dropdown. The caller ranks the items (`groups`, already filtered for `query`); the palette shows
+  them under their headings, starts on the first, moves with the arrows, picks with Enter or a
+  click. Esc, a click outside or Tab away close it; Esc gives the focus back, a pick leaves it to
+  what the pick opens. Each item: a label, an icon, a hint (its section) and a shortcut.
+  <CommandPalette bind:open bind:query label="Go to or do" placeholder="Search" {groups}
+    empty="Nothing matches." onselect={(item) => run(item.id)} />
+-->
+<script lang="ts" module>
+	import type { Component } from "svelte";
+	export type PaletteItem = {
+		id: string;
+		label: string;
+		/** Shown at the end, quieter: the record's section, or what an action does. */
+		hint?: string;
+		icon?: Component;
+		/** Its keyboard shortcut, e.g. "⌘[". */
+		shortcut?: string;
+	};
+	export type PaletteGroup = { heading: string; items: PaletteItem[] };
+</script>
+
+<script lang="ts">
+	import { tick, untrack } from "svelte";
+	import { Command as CommandPrimitive } from "bits-ui";
+	import { Search } from "@lucide/svelte";
+	import * as Command from "./vendor/command/index.js";
+	import Button from "./Button.svelte";
+	import Keys from "./Keys.svelte";
+
+	let {
+		open = $bindable(false),
+		query = $bindable(""),
+		active = $bindable(false),
+		label,
+		placeholder,
+		trigger = "Search",
+		shortcut,
+		groups,
+		empty = "Nothing matches.",
+		onselect,
+	}: {
+		open?: boolean;
+		query?: string;
+		/** Open or still closing: what's around it stays out of the way until it's done. */
+		active?: boolean;
+		/** The field's name for screen readers, e.g. "Go to or do". */
+		label: string;
+		placeholder: string;
+		/** The closed button's text, and the shortcut shown on it. */
+		trigger?: string;
+		shortcut?: string;
+		groups: PaletteGroup[];
+		empty?: string;
+		onselect: (item: PaletteItem) => void;
+	} = $props();
+
+	// The results move like every dropdown (the vendor's menus and popovers, same classes): in, a
+	// fade, a zoom from 95 % and a slide down from above; out, a fade and a zoom back; 100 ms each.
+	// So the field and its results stay for the closing animation (`closing`), inert, then go:
+	// the results fade out first, then the field shrinks back into the button (one thing at a time).
+	let closing = $state(false);
+	$effect.pre(() => {
+		active = open || closing;
+	});
+	let shownBefore = false;
+	$effect.pre(() => {
+		const now = open;
+		untrack(() => {
+			if (shownBefore && !now) {
+				closing = true;
+				setTimeout(() => (closing = false), 120);
+			}
+			if (now) closing = false;
+			shownBefore = now;
+		});
+	});
+
+	let box = $state<HTMLElement | null>(null);
+	let input = $state<HTMLInputElement | null>(null);
+
+	// The highlighted item: the first again when the query changes, or when the highlighted one is
+	// no longer listed; otherwise it stays where the arrows put it, even as late results arrive
+	// (a slow list mustn't move it just before Enter).
+	const ids = $derived(groups.flatMap((g) => g.items.map((i) => i.id)));
+	let selected = $state("");
+	let seenQuery: string | null = null;
+	$effect.pre(() => {
+		const q = query;
+		const shown = ids;
+		untrack(() => {
+			if (q !== seenQuery || !shown.includes(selected)) selected = shown[0] ?? "";
+			seenQuery = q;
+		});
+	});
+
+	// Opening: remember what had the focus (for Esc), then put it in the field.
+	// Recorded before the DOM changes (the Search button turning into the field); the button
+	// itself, or nothing (the body), means "the Search button" again.
+	let before: HTMLElement | null = null;
+	$effect.pre(() => {
+		if (!open) return;
+		untrack(() => {
+			const active = document.activeElement;
+			before =
+				active instanceof HTMLElement && active !== document.body && !box?.contains(active)
+					? active
+					: null;
+		});
+	});
+	$effect(() => {
+		if (open) tick().then(() => input?.focus());
+	});
+
+	// Closing without a pick (Esc, ⌘K again, a click outside the caller handles): the focus goes
+	// back to what had it before, outside the palette, or nowhere; never to the Search button,
+	// which would then wear a focus ring as if the field were still active.
+	let picking = false; // true: this close leaves the focus alone (a pick, or a click elsewhere)
+	let wasOpen = false;
+	$effect(() => {
+		const now = open;
+		untrack(() => {
+			if (wasOpen && !now && !picking) {
+				const target = before?.isConnected ? before : null;
+				tick().then(() => {
+					if (target) target.focus();
+					else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+				});
+			}
+			wasOpen = now;
+			picking = false;
+		});
+	});
+
+	/** Closes; the focus goes back as above unless `stay` (a click or Tab elsewhere chose it). */
+	function close(stay = false) {
+		if (!open) return;
+		// What was clicked or tabbed to keeps the focus: no restoring.
+		picking = stay;
+		open = false;
+	}
+
+	function pick(item: PaletteItem) {
+		// Let go of the focus first: the opened form's `autofocus` only acts when nothing has it.
+		input?.blur();
+		picking = true;
+		open = false;
+		onselect(item);
+	}
+
+	function onkeydown(e: KeyboardEvent) {
+		if (e.key !== "Escape") return;
+		e.preventDefault();
+		e.stopPropagation();
+		close();
+	}
+	// A click outside closes, leaving the focus to what was clicked.
+	function onwindowpointerdown(e: PointerEvent) {
+		if (open && box && !box.contains(e.target as Node)) close(true);
+	}
+	// Tab away closes too.
+	function onfocusout(e: FocusEvent) {
+		const to = e.relatedTarget as Node | null;
+		if (open && to && box && !box.contains(to)) close(true);
+	}
+</script>
+
+<svelte:window onpointerdown={onwindowpointerdown} />
+
+<div
+	bind:this={box}
+	data-palette
+	class={[
+		"relative transition-[width] duration-240 ease-slide",
+		// Wide until the results have gone, then back into the button.
+		open || closing ? "w-[min(36rem,calc(100vw-10rem))]" : "w-64",
+	]}
+	{onfocusout}
+>
+	{#if !open && !closing}
+		<!-- The glass of the bar's other controls; quieter text, like a field's placeholder. -->
+		<Button
+			class="w-full text-muted-foreground hover:text-foreground"
+			title={shortcut ? `${placeholder} (${shortcut})` : placeholder}
+			onclick={() => (open = true)}
+		>
+			<Search />{trigger}{#if shortcut}<Keys {shortcut} class="ml-auto" />{/if}
+		</Button>
+	{:else}
+		<Command.Root
+			shouldFilter={false}
+			{label}
+			bind:value={selected}
+			class="gap-0 overflow-visible rounded-none bg-transparent p-0"
+			{onkeydown}
+			inert={!open}
+		>
+			<!-- The button's own shape and glass, now a field: the icon stays where it was. -->
+			<div class="tab flex h-9 items-center gap-2 rounded-full border-transparent pr-3 pl-2.25">
+				<Search class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+				<CommandPrimitive.Input
+					bind:ref={input}
+					{placeholder}
+					bind:value={query}
+					class="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+				/>
+			</div>
+			<div
+				data-state={open ? "open" : "closed"}
+				class="absolute inset-x-0 top-full origin-top duration-100 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:slide-in-from-top-2 z-50 mt-1 rounded-field bg-popover p-menu text-popover-foreground shadow-md ring-1 ring-foreground/10"
+			>
+				{#if groups.some((g) => g.items.length)}
+					<Command.List class="max-h-[min(60vh,26rem)]">
+						{#each groups as group (group.heading)}
+							{#if group.items.length}
+								<Command.Group heading={group.heading}>
+									{#each group.items as item (item.id)}
+										<!-- No check mark (the vendor item's last icon): nothing here is "chosen", and
+										     its auto margin would pull the hint off the right edge. -->
+										<Command.Item
+											value={item.id}
+											onSelect={() => pick(item)}
+											class="[&>svg:last-child]:hidden"
+										>
+											{#if item.icon}
+												{@const Icon = item.icon}
+												<Icon class="size-4 text-muted-foreground" aria-hidden="true" />
+											{/if}
+											<span class="min-w-0 clip-end whitespace-nowrap">{item.label}</span>
+											{#if item.hint}
+												<span class="ml-auto shrink-0 text-xs text-muted-foreground">
+													{item.hint}
+												</span>
+											{/if}
+											{#if item.shortcut}
+												<Keys shortcut={item.shortcut} class={item.hint ? "ml-3" : "ml-auto"} />
+											{/if}
+										</Command.Item>
+									{/each}
+								</Command.Group>
+							{/if}
+						{/each}
+					</Command.List>
+				{:else}
+					<p class="py-6 text-center text-sm text-muted-foreground">{empty}</p>
+				{/if}
+			</div>
+		</Command.Root>
+	{/if}
+</div>

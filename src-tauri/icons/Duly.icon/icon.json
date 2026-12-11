@@ -1,0 +1,15 @@
+{
+  "fill" : { "solid" : "srgb:0.00000,0.00000,0.00000,1.00000" },
+  "groups" : [
+    { "name" : "folds", "layers" : [ { "image-name" : "folds.svg", "name" : "folds" } ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.5 },
+      "translucency" : { "enabled" : true, "value" : 0.4 } },
+    { "name" : "lines", "layers" : [ { "image-name" : "lines.svg", "name" : "lines" } ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.3 },
+      "translucency" : { "enabled" : true, "value" : 0.3 } },
+    { "name" : "sheet", "layers" : [ { "image-name" : "sheet.svg", "name" : "sheet" } ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.5 },
+      "translucency" : { "enabled" : true, "value" : 0.4 } }
+  ],
+  "supported-platforms" : { "squares" : [ "macOS" ] }
+}

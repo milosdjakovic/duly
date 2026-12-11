@@ -1,0 +1,102 @@
+# tax.toml
+
+Tax as data, not text (decisions 0017, 0020). Every invoice line has a **tax code**; the code says
+the VAT category, the rate and, when no VAT is charged, why. The legal note printed on the invoice
+is generated from the codes used, so the numbers and the wording can't contradict each other,
+reports can total by category, and e-invoicing (EN 16931, Peppol, Factur-X) gets the data it needs.
+
+```toml
+format_version = 3
+default = "rs-not-vat-registered"      # used when nothing more specific is set
+
+[[codes]]
+id = "rs-not-vat-registered"
+label = "Not in the VAT system"        # name in the app
+category = "O"                         # see categories below
+rate_bp = 0                            # basis points: 2000 = 20 %
+exemption_code = ""                    # optional standard reason code, e.g. "VATEX-EU-AE"
+note = "Obveznik nije u sistemu PDV-a."   # printed once per invoice if any line uses this code
+source = "preset; confirm with accountant"   # who confirmed the wording; not printed
+
+[[codes]]
+id = "rs-services-abroad"
+label = "No Serbian VAT: services to a foreign client"
+category = "O"
+note = """
+VAT not charged: the place of supply is outside the Republic of Serbia (Article 12, Law on VAT).
+PDV nije obračunat u skladu sa članom 12. Zakona o PDV-u.
+"""
+counts_toward_threshold = false        # default true; see "Registration threshold" below
+[codes.when]                           # optional: use this code automatically
+not_countries = ["RS"]                 # client country not in the list, or unknown
+# countries = ["RS"]                   # client country in the list
+# identities = ["acme-studio"]         # only for these companies
+
+[[codes]]
+id = "rs-standard"
+label = "Serbian VAT 20 %"
+category = "S"
+rate_bp = 2000
+[codes.when]
+countries = ["RS"]
+```
+
+## Categories (EN 16931 / UNCL 5305)
+| Code | Meaning | Rate |
+|---|---|---|
+| `S` | standard or reduced rate | > 0 |
+| `Z` | zero rated | 0 |
+| `E` | exempt | 0 |
+| `AE` | reverse charge (the customer accounts for VAT) | 0 |
+| `K` | intra-EU supply | 0 |
+| `G` | export outside the EU | 0 |
+| `O` | outside the scope of VAT (e.g. not VAT-registered, place of supply abroad) | 0 |
+| `L`, `M` | Canary Islands, Ceuta and Melilla | any |
+
+Validation (warnings in the editor, never silent changes): `S` needs a rate above 0; every other
+category except `L`/`M` needs rate 0 and should have a `note` or `exemption_code`.
+
+## Which code a line gets
+Most specific wins (decision 0020):
+
+1. the line's own code;
+1a. the invoice's `tax` (invoice.md), for every line without its own;
+2. the service's `tax`;
+3. the schedule's `tax`;
+4. the client's `tax`;
+5. the company's code (identity.md): `tax_abroad` for a client in another country than the
+   company's, else `tax` (a company that isn't VAT-registered names its codes here);
+6. the first code whose `[codes.when]` matches: every list given must match (`countries`,
+   `not_countries` against the client's country, `identities` against the billing company;
+   `not_countries` also matches a client with no country, and a line without a client); a
+   code without `[codes.when]` never matches;
+7. `default`.
+
+A code named at any step that isn't in the file is skipped. Every line's code is editable until
+sending.
+
+## Registration threshold
+Where VAT registration becomes mandatory above a turnover, a company can watch it
+(`[tax_threshold]` in identity.md). Invoices count toward it unless every line's code has
+`counts_toward_threshold = false` (lines with such codes are left out). Overview shows, per company
+that watches one (F032, `threshold.rs`): line amounts before tax whose code counts (a line with no
+code, or a code no longer in the file, counts), on sent, part paid and paid invoices of that company
+supplied in the window (date of supply, else issue date; rolling `months` up to today, or the
+calendar year), less its credit notes; the share of the limit, "near" from 80 %, "over" at it; how
+many invoices aren't counted; invoices in another currency listed, not converted.
+
+## On the invoice (snapshot)
+Each line stores `tax = { code, category, rate_bp }` and its tax amount. The invoice stores a
+summary per category and rate (base, tax, note), so later edits to `tax.toml` never change it.
+The PDF prints the summary in detailed mode and the notes of the codes used in both modes.
+
+## Presets (shipped with the app; starting points, not legal advice)
+By the company's country, plus ones for any country. Serbia: `rs-not-vat-registered`,
+`rs-services-abroad` (not counted toward the threshold), `rs-standard` (20 %), `rs-reduced` (10 %),
+and the 8,000,000 RSD threshold over any 12 months. United States: `us-no-sales-tax` and
+`us-outside-us-tax` (no rules: picked on the company for clients at home and abroad; no
+threshold). Any country: `not-vat-registered`,
+`eu-reverse-charge` (AE, "Reverse charge: VAT to be accounted for by the recipient, Article 196,
+Council Directive 2006/112/EC"), `uk-reverse-charge` (AE), `export` (G). Choosing a preset copies
+it here; the app shows "confirm the wording with your accountant" until `source` names someone
+other than the preset.

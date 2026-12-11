@@ -1,0 +1,82 @@
+# Vault format (v3)
+
+Status: **v3** (F032: a company's tax at home and abroad). Read and written by `src-tauri/src/vault/`; samples:
+`fixtures/vaults/v3-sample/` (current), `v2-sample/` and `v1-sample/` (migrated in tests).
+Record types beyond `vault.toml` are still drafts until their feature lands (F005+). Every change to
+an implemented record needs a `format_version` bump, a migration and a new fixture vault.
+
+## Layout
+```
+vault.toml                                   vault-wide settings
+AGENTS.md, CLAUDE.md                         guide for AI agents; the app owns the marked section (F004)
+identities/<slug>/identity.toml              + logo.(svg|png), signature.(png|svg)
+clients/<slug>.toml
+services.toml
+tax.toml                                     tax codes: VAT category, rate, exemption note (v2)
+schedules/<slug>.toml
+blocks/<slug>.toml                           reusable invoice content: legal notes, payment text (v2, F031)
+templates/pdf/<name>.typ
+templates/email/<name>.md                    email templates; reminder-1.md and reminder-2.md for reminders (F016)
+drafts/<id>.toml                             invoices not issued yet: no number, follow the records
+invoices/<identity-slug>/<year>/<number-slug>.toml   issued: numbered snapshots
+output/…                                     PDFs saved when invoices are sent (pattern: defaults.pdf_output)
+attachments/<invoice-number-slug>/…          optional files linked from invoices
+.duly/                                       app-managed: trash/, locks, caches safe to delete
+```
+
+## General rules for every file
+- TOML, UTF-8, `format_version = 3` at the top. A file without it is read as version 1.
+- Any key Duly doesn't know stays attached to the record or list item it's in, and is written back
+  with it, also when the item is renamed, moved or edited (decision 0013). Deleting an item in Duly
+  deletes its unknown keys too. Comments are kept by the merge rules in `architecture/storage.md`.
+- **Slugs** are file names: lowercase, `a-z0-9-`. Records reference each other by slug.
+- **Money**: integer minor units plus an ISO 4217 currency on the record (`amount = 30000`, `currency = "EUR"`).
+- **Dates**: ISO `YYYY-MM-DD`. Timestamps: RFC 3339 with offset.
+- **Unknown keys are preserved** when the app rewrites a file.
+- Every record may have `custom` fields and `tags` (see `custom-fields.md`).
+- Optional means optional: a missing key falls back to the next layer (invoice → schedule → client → identity → vault).
+
+## vault.toml
+```toml
+format_version = 3
+name = "My invoices"
+default_identity = "acme-studio"
+date_format = "DD/MM/YYYY"          # default for placeholders; clients can override
+language = "en"
+
+[terms]                             # default due-date terms
+type = "net"
+days = 14
+
+[defaults]
+pdf_template = "default"
+pdf_output = "{{vault}}/output/{{identity.slug}}/{{year}}/{{invoice.number_slug}}.pdf"
+
+[issue_date]                        # default rule for generated invoices (see schedule.md)
+rule = "generated_on"               # the period end goes into supply_date, not the issue date
+offset_days = 0
+
+[country_groups]                    # named country lists used by block rules (blocks.md)
+eu = ["AT","BE","DE","FR","NL"]     # …
+
+[[email_accounts]]                  # SMTP accounts invoices are emailed from (decision 0025)
+id = "work-gmail"                   # companies' [sending].account and clients' [email].account name it
+name = "Work Gmail"
+email = "billing@example.com"       # the From address
+from_name = "Acme Studio"           # optional; none = the sending company's name
+host = "smtp.gmail.com"
+port = 587
+security = "starttls"               # starttls | tls | none (only for a server on this computer)
+username = "billing@example.com"    # optional; none = email
+bcc_self = true                     # optional: a copy of every invoice email to `email`
+# The password is never here: it's in the OS keychain (service "Duly SMTP", user <username>@<host>).
+```
+
+## Versions
+- **v2** (F031): `blocks/`, `[country_groups]`, client `blocks` / `exclude_blocks`.
+- **v1 → v2:** `note_groups` (name, countries, note; `[[…]]` or inline) became `[country_groups]` on read. When the
+  app opens the vault, each note becomes an automatic block `blocks/<group>-note.toml` for its
+  group, placed after the lines. A client with its own `notes` in that group gets the block in
+  `exclude_blocks`, because in v1 its note replaced the group's. Then `note_groups` is removed.
+  If that step fails (e.g. a client file it can't read), the vault still opens, the problem is
+  listed, `note_groups` stays, and the step runs again next time. Other files are written as v2 the next time the app saves them.

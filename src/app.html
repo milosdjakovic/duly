@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<link rel="icon" href="%sveltekit.assets%/favicon.png" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Duly</title>
+		<script>
+			// First guess of light/dark before paint (Tailwind's dark variant uses the .dark class).
+			// The authoritative value comes from the native window: $lib/api/theme.ts.
+			(() => {
+				const m = matchMedia("(prefers-color-scheme: dark)");
+				const apply = () => document.documentElement.classList.toggle("dark", m.matches);
+				apply();
+				m.addEventListener("change", apply);
+			})();
+		</script>
+		%sveltekit.head%
+	</head>
+	<body data-sveltekit-preload-data="hover">
+		<div style="display: contents">%sveltekit.body%</div>
+	</body>
+</html>

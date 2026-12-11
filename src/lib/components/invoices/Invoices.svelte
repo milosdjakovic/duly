@@ -1,0 +1,270 @@
+<!--
+  Invoices: the register, and one invoice's editor. "New invoice" makes a draft and opens it.
+  The top bar: Save, PDF, then Send (a draft, or a numbered invoice not sent yet; decision 0023).
+  A sent invoice's row opens its PDF.
+  Leaving with unsaved edits asks.
+  Same shape as Services (services/).
+-->
+<script lang="ts">
+	import { onMount } from "svelte";
+	import { commands, errorText, onVaultChanged, type InvoiceCard } from "$lib/api";
+	import { Button, Dialog, Loading } from "$lib/ui";
+	import { IMPORT, NEW } from "../history.svelte";
+	import { useShell } from "../shell.svelte";
+	import { lastList } from "../lists";
+	import InvoiceEditor from "./InvoiceEditor.svelte";
+	import InvoiceList from "./InvoiceList.svelte";
+	import ImportDialog from "./ImportDialog.svelte";
+	import SendManyDialog from "./SendManyDialog.svelte";
+
+	type View =
+		| { kind: "list" }
+		| { kind: "edit"; path: string; key: number; start: "pdf" | "export" | "pay" | null };
+	let view = $state<View>({ kind: "list" });
+	let cards = $state<InvoiceCard[] | null>(lastList.invoices);
+	let error = $state("");
+	let dirty = $state(false);
+	let status = $state("draft");
+	let editor = $state<InvoiceEditor | null>(null);
+	let answer = $state<((leave: boolean) => void) | null>(null);
+	let opened = 0;
+	let importing = $state(false);
+	let sendingMany = $state(false);
+	const drafts = $derived((cards ?? []).filter((c) => c.status === "draft" && !c.problem));
+	let notice = $state("");
+
+	async function refresh() {
+		try {
+			cards = lastList.invoices = await commands.listInvoices();
+			error = "";
+		} catch (e) {
+			cards = lastList.invoices = null;
+			error = errorText(e);
+		}
+	}
+	onMount(refresh);
+	// Company names for the list's company filter; without them it shows file names.
+	let companyNames = $state<Record<string, string>>({});
+	onMount(() => {
+		Promise.resolve()
+			.then(() => commands.listCompanies())
+			.then(
+				(list) => (companyNames = Object.fromEntries((list ?? []).map((c) => [c.slug, c.name]))),
+			)
+			.catch(() => {});
+	});
+	onMount(() =>
+		onVaultChanged((paths) => {
+			if (view.kind === "list" && paths.some((p) => /(^|\/)(drafts|invoices)\//.test(p))) refresh();
+		}),
+	);
+
+	$effect(() => {
+		commands.setUnsaved(dirty).catch(() => {});
+	});
+	onMount(() => () => {
+		commands.setUnsaved(false).catch(() => {});
+	});
+
+	function mayLeave(): Promise<boolean> {
+		if (view.kind !== "edit" || !dirty) return Promise.resolve(true);
+		answer?.(false);
+		return new Promise((resolve) => (answer = resolve));
+	}
+	function reply(leave: boolean) {
+		answer?.(leave);
+		answer = null;
+		if (leave) dirty = false;
+	}
+	async function saveAndLeave() {
+		const resolve = answer;
+		answer = null;
+		const saved = (await editor?.save()) ?? false;
+		resolve?.(saved);
+		if (saved) dirty = false;
+	}
+
+	function edit(path: string, start: "pdf" | "export" | "pay" | null = null) {
+		dirty = false;
+		view = { kind: "edit", path, key: ++opened, start };
+	}
+	async function create() {
+		try {
+			const file = await commands.newInvoice(null);
+			edit(file.path);
+		} catch (e) {
+			error = errorText(e);
+		}
+	}
+	async function reveal(path: string) {
+		try {
+			await commands.revealInvoice(path);
+		} catch (e) {
+			error = errorText(e);
+		}
+	}
+	async function backToList() {
+		if (!(await mayLeave())) return;
+		dirty = false;
+		view = { kind: "list" };
+		refresh();
+	}
+
+	const shell = useShell();
+	// Back and forward: say where this is, and reopen a place they return to.
+	onMount(() =>
+		shell?.reopens("invoices", (record) => {
+			dirty = false;
+			// From the command palette: make a draft, or open the import over the list.
+			if (record === NEW) create();
+			else if (record === IMPORT) {
+				view = { kind: "list" };
+				refresh();
+				importing = true;
+			} else if (record) edit(record);
+			else {
+				view = { kind: "list" };
+				refresh();
+			}
+		}),
+	);
+	$effect(() => {
+		if (!shell) return;
+		if (view.kind !== "edit") return shell.here("invoices", null, "Invoices");
+		const path = view.path;
+		const card = cards?.find((c) => c.path === path);
+		shell.here(
+			"invoices",
+			path,
+			card ? `${card.number ?? "Draft"} ${card.client_name}` : "Invoice",
+		);
+	});
+	// A draft made elsewhere (a client's "New invoice") opens straight away.
+	$effect(() => {
+		const path = shell?.invoiceToOpen;
+		if (!path || !shell) return;
+		shell.invoiceToOpen = null;
+		edit(path);
+	});
+	$effect(() => {
+		if (!shell) return;
+		shell.guard = mayLeave;
+		return () => {
+			if (shell.guard === mayLeave) shell.guard = null;
+		};
+	});
+	$effect(() => {
+		if (!shell) return;
+		shell.actions = view.kind === "edit" ? formBar : cards?.length ? listBar : null;
+		return () => {
+			shell.actions = null;
+		};
+	});
+	// The main button: New invoice on the list; Send on a draft, or its PDF once sent.
+	$effect(() => {
+		if (!shell) return;
+		const open = status === "draft" || status === "issued";
+		shell.primary =
+			view.kind === "edit"
+				? open
+					? { label: "Send", onclick: () => editor?.askSend() }
+					: { label: "PDF", onclick: () => editor?.showPdf(), variant: "secondary" }
+				: cards?.length
+					? { label: "New invoice", onclick: create }
+					: null;
+		return () => {
+			if (shell) shell.primary = null;
+		};
+	});
+</script>
+
+{#snippet listBar()}
+	{#if drafts.length > 1}
+		<Button variant="secondary" onclick={() => (sendingMany = true)}>Send drafts</Button>
+	{/if}
+	<Button variant="secondary" onclick={() => (importing = true)}>Import</Button>
+{/snippet}
+
+{#snippet formBar()}
+	{#if dirty}
+		<span class="size-2 rounded-full bg-foreground/60" role="status" aria-label="Unsaved changes"
+		></span>
+	{/if}
+	{#if status === "draft" || status === "issued"}
+		<Button variant="secondary" disabled={!dirty} onclick={() => editor?.save()} title="Save (⌘S)">
+			Save
+		</Button>
+	{/if}
+	{#if status === "draft" || status === "issued"}
+		<Button variant="secondary" onclick={() => editor?.showPdf()}>PDF</Button>
+	{/if}
+{/snippet}
+
+<div class="flex flex-col gap-6">
+	{#if error}
+		<p role="alert" class="rounded-md border border-destructive/40 p-3 text-sm text-destructive">
+			{error}
+		</p>
+	{/if}
+	{#if view.kind === "edit"}
+		{#key view.key}
+			<InvoiceEditor
+				bind:this={editor}
+				path={view.path}
+				start={view.start}
+				onback={backToList}
+				onmoved={(p) => view.kind === "edit" && (view.path = p)}
+				ondirty={(d) => (dirty = d)}
+				onstatus={(s) => (status = s)}
+			/>
+		{/key}
+	{:else}
+		{#if notice}
+			<div
+				role="status"
+				aria-label="Done"
+				class="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted p-3 text-sm"
+			>
+				<p class="min-w-0 flex-1">{notice}</p>
+				<Button variant="secondary" onclick={() => (notice = "")}>OK</Button>
+			</div>
+		{/if}
+		{#if cards}
+			<InvoiceList
+				{cards}
+				companies={companyNames}
+				onopen={(p) => edit(p)}
+				onpdf={(p) => edit(p, "pdf")}
+				onexport={(p) => edit(p, "export")}
+				onpay={(p) => edit(p, "pay")}
+				onadd={create}
+				onimport={() => (importing = true)}
+				onreveal={reveal}
+			/>
+		{:else if !error}
+			<Loading />
+		{/if}
+	{/if}
+</div>
+
+<ImportDialog
+	bind:open={importing}
+	onimported={(n) => {
+		notice = n === 1 ? "Imported 1 invoice." : `Imported ${n} invoices.`;
+		refresh();
+	}}
+/>
+
+<Dialog
+	open={answer !== null}
+	title="Save changes to this invoice?"
+	description="Your changes will be lost if you don't save them."
+	onclose={() => answer && reply(false)}
+>
+	{#snippet footer()}
+		<Button variant="secondary" onclick={() => reply(true)}>Don't save</Button>
+		<Button onclick={saveAndLeave}>Save</Button>
+	{/snippet}
+</Dialog>
+
+<SendManyDialog bind:open={sendingMany} {drafts} onsent={refresh} />

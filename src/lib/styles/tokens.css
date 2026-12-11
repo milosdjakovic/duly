@@ -1,0 +1,152 @@
+/* Design tokens: the single place to restyle Duly. Values are referenced by Tailwind via app.css @theme. */
+
+:root {
+	--background: oklch(1 0 0);
+	--foreground: oklch(0.145 0 0);
+	--card: oklch(1 0 0);
+	--card-foreground: oklch(0.145 0 0);
+	--popover: oklch(1 0 0);
+	--popover-foreground: oklch(0.145 0 0);
+	--primary: oklch(0.205 0 0);
+	--primary-foreground: oklch(0.985 0 0);
+	--secondary: oklch(0.97 0 0);
+	--secondary-foreground: oklch(0.205 0 0);
+	--muted: oklch(0.97 0 0);
+	--muted-foreground: oklch(0.556 0 0);
+	--accent: oklch(0.97 0 0);
+	--accent-foreground: oklch(0.205 0 0);
+	--destructive: oklch(0.577 0.245 27.325);
+	--border: oklch(0.922 0 0);
+	--input: oklch(0.922 0 0);
+	--ring: oklch(0.708 0 0);
+	--chart-1: oklch(0.87 0 0);
+	--chart-2: oklch(0.556 0 0);
+	--chart-3: oklch(0.439 0 0);
+	--chart-4: oklch(0.371 0 0);
+	--chart-5: oklch(0.269 0 0);
+	/* Two series that differ by hue for every kind of colour vision (dataviz validator, both modes). */
+	--chart-billed: #257de0;
+	--chart-received: #f47230;
+	--radius: 0.625rem;
+	--sidebar: oklch(0.955 0.002 286);
+	--sidebar-foreground: oklch(0.145 0 0);
+	--sidebar-primary: oklch(0.205 0 0);
+	--sidebar-primary-foreground: oklch(0.985 0 0);
+	--sidebar-accent: oklch(0.97 0 0);
+	--sidebar-accent-foreground: oklch(0.205 0 0);
+	--sidebar-border: oklch(0.922 0 0);
+	--sidebar-ring: oklch(0.708 0 0);
+	--sidebar-hover: oklch(0.915 0.002 286);
+	/* Raised surface colour: the main pane and the selected sidebar item. Slightly off-white so the
+	   glass rim's white highlight shows. */
+	--pane: oklch(0.993 0.001 286);
+	/* Raised surfaces (main pane, selected sidebar item): no offset, so the shadow is the same on
+	   every side; the blur stays inside --pane-gap so it never reaches the window edge. */
+	--pane-gap: 8px;
+	--pane-radius: 12px;
+	--pane-shadow: 0 0 6px oklch(0 0 0 / 0.08);
+	/* Floating controls (`floating`): lifted, so the shadow falls below them. */
+	--float-shadow: 0 4px 14px oklch(0 0 0 / 0.12), 0 1px 3px oklch(0 0 0 / 0.08);
+	/* Glass rim: a 1 px inner highlight, brightest on the top and bottom edges, fading to
+	   --rim-side on the sides. Only the highlight; no blur or transparency (decision 0012). */
+	--rim-top: oklch(1 0 0 / 0.95);
+	--rim-side: transparent;
+	--rim-bottom: oklch(1 0 0 / 0.7);
+	--pane-border: oklch(0.922 0 0);
+	/* Sidebar background: flat in light mode. */
+	--sidebar-gradient: none;
+	/* Selected sidebar item, and the primary button (the `tab` utility): in light mode the same
+	   raised surface as the pane. Its shadow has no offset and a blur under --pane-gap (8 px), so it
+	   never reaches a neighbour. */
+	--item: var(--pane);
+	--item-border: oklch(0.922 0 0);
+	--item-shadow: var(--pane-shadow);
+	--item-rim-top: var(--rim-top);
+	--item-rim-side: var(--rim-side);
+	--item-rim-bottom: var(--rim-bottom);
+	/* Hovered primary button (which looks like the selected sidebar item). */
+	--item-hover: oklch(0.975 0.001 286);
+	/* Controls, after macOS 27 (measured from AppKit at 36 pt): 36 px tall, 12 px side padding,
+	   8 px between an icon and its text.
+	   - Buttons and selects (pop-up buttons): pills filled with --control, no border.
+	   - Text fields (inputs, text areas, the tag box): --field with a 1 px --field-border and the
+	     --field-radius corners. Select and combobox triggers and the menus they open share
+	     --field-radius; only buttons and sidebar items are pills.
+	   - Menus: --menu-padding inside the box and between its search field and the first item;
+	     what sits inside (the search field, items) is rounded --field-radius less that padding,
+	     so the corners run parallel.
+	   - Hover on anything that isn't filled (ghost buttons, sidebar items): --hover. */
+	--control-padding: 12px;
+	--control: oklch(0.953 0 0);
+	--control-hover: var(--sidebar-hover);
+	--hover: var(--sidebar-hover);
+	--field: oklch(1 0 0);
+	--field-border: oklch(0.905 0 0);
+	--field-radius: 12px;
+	--menu-padding: 4px;
+}
+
+.dark {
+	--background: oklch(0.145 0 0);
+	--foreground: oklch(0.985 0 0);
+	--card: oklch(0.205 0 0);
+	--card-foreground: oklch(0.985 0 0);
+	--popover: oklch(0.205 0 0);
+	--popover-foreground: oklch(0.985 0 0);
+	--primary: oklch(0.922 0 0);
+	--primary-foreground: oklch(0.205 0 0);
+	--secondary: oklch(0.269 0 0);
+	--secondary-foreground: oklch(0.985 0 0);
+	--muted: oklch(0.269 0 0);
+	--muted-foreground: oklch(0.708 0 0);
+	--accent: oklch(0.269 0 0);
+	--accent-foreground: oklch(0.985 0 0);
+	--destructive: oklch(0.704 0.191 22.216);
+	--border: oklch(1 0 0 / 10%);
+	--input: oklch(1 0 0 / 15%);
+	--ring: oklch(0.556 0 0);
+	--chart-1: oklch(0.87 0 0);
+	--chart-2: oklch(0.556 0 0);
+	--chart-3: oklch(0.439 0 0);
+	--chart-4: oklch(0.371 0 0);
+	--chart-5: oklch(0.269 0 0);
+	--chart-billed: #338ced;
+	--chart-received: #e76624;
+	--sidebar: oklch(0.17 0 0);
+	--sidebar-foreground: oklch(0.985 0 0);
+	--sidebar-primary: oklch(0.488 0.243 264.376);
+	--sidebar-primary-foreground: oklch(0.985 0 0);
+	--sidebar-accent: oklch(0.269 0 0);
+	--sidebar-accent-foreground: oklch(0.985 0 0);
+	--sidebar-border: oklch(1 0 0 / 10%);
+	--sidebar-ring: oklch(0.556 0 0);
+	/* Dark surfaces, measured from a native macOS sidebar app: a cool grey sidebar with a faint
+	   vertical gradient; the pane a little darker than the sidebar, framed by a thin dark line and
+	   a faint highlight that is brightest at the top and bottom and fades inward; the selected item
+	   a lighter glass pill. Keep them quiet: the content is what stands out. */
+	--sidebar: oklch(0.225 0.006 290);
+	--sidebar-gradient: linear-gradient(to bottom, oklch(0.235 0.006 300), oklch(0.215 0.006 285));
+	--sidebar-hover: oklch(0.28 0.006 290);
+	--pane: oklch(0.2 0.008 285);
+	--pane-border: oklch(0.12 0.004 285);
+	--pane-shadow:
+		0 0 6px oklch(0 0 0 / 0.3), inset 0 8px 8px -8px oklch(1 0 0 / 0.07),
+		inset 0 -10px 10px -10px oklch(1 0 0 / 0.06);
+	--rim-top: oklch(1 0 0 / 0.15);
+	--rim-side: oklch(1 0 0 / 0.05);
+	--rim-bottom: oklch(1 0 0 / 0.13);
+	--item: oklch(0.345 0.006 290);
+	--item-border: transparent;
+	--item-shadow:
+		0 0 6px oklch(0 0 0 / 0.45), inset 0 6px 6px -6px oklch(1 0 0 / 0.06),
+		inset 0 -6px 6px -6px oklch(1 0 0 / 0.06);
+	--float-shadow: 0 6px 18px oklch(0 0 0 / 0.5), 0 1px 4px oklch(0 0 0 / 0.4);
+	--item-rim-top: oklch(1 0 0 / 0.3);
+	--item-rim-side: oklch(1 0 0 / 0.08);
+	--item-rim-bottom: oklch(1 0 0 / 0.25);
+	--item-hover: oklch(0.38 0.006 290);
+	--control: oklch(0.33 0.006 290);
+	--control-hover: oklch(0.37 0.006 290);
+	--field: oklch(0.17 0.004 285);
+	--field-border: oklch(0.36 0 0);
+}

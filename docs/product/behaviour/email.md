@@ -1,0 +1,71 @@
+# Email
+
+Sending invoices from my own email account (F011, decision 0025).
+
+### MAIL-01 I add my account once, its password stays in the keychain · auto
+Given I add a Gmail account in Settings with an app password
+When I save it
+Then the account's server, port and address are in the vault, and the password is only in the
+system keychain, never in a vault file
+
+### MAIL-02 A test email shows the account works · auto
+Given an account
+When I send a test email
+Then it arrives at the account's own address, or I see the server's reason it didn't
+
+### MAIL-03 The invoice email is filled in from a template · auto
+Given a client with "accounts@example.com" to send to and my default template
+When I send their invoice
+Then To is "accounts@example.com", and the subject and message have the invoice's number, total
+and due date filled in; I can change any of them before sending
+
+### MAIL-04 My own template wins · auto
+Given `templates/email/default.md` in my vault, or a client whose `[email].template` names one
+When I send their invoice
+Then the message comes from that template
+
+### MAIL-05 Send email sends it with the PDF and records it · auto
+Given a draft invoice and an account
+When I press "Send email"
+Then it gets its number, its PDF is saved, the email goes out with the PDF attached, and the
+invoice is sent with a note of who it was emailed to
+
+### MAIL-06 A failed email leaves the invoice not sent · auto
+Given the mail server refuses the email
+When I press "Send email"
+Then I see why, the invoice keeps its number and isn't marked sent, and Send tries again
+
+### MAIL-07 A copy to myself · auto
+Given my account says "Send me a copy"
+When an invoice is emailed
+Then the account's own address gets it as Bcc
+
+### MAIL-08 Without an account I prepare the email myself · auto
+Given no email account
+When I send an invoice
+Then "Prepare email" copies the message, shows the PDF and opens my mail app with To and
+Subject, and "I sent it myself" marks it sent
+
+### MAIL-09 Values are text, never markup · auto
+Given a client named "<b>Acme</b> & Co"
+When their invoice email is made
+Then the message shows "<b>Acme</b> & Co" as written, and no header gets a second line
+
+### MAIL-10 The logo and signature are in the email · auto
+Given my company has a PNG logo and a signature image
+When an invoice is emailed
+Then the logo is at the top and the signature at the bottom, inside the email
+
+### REMIND-01 What a reminder says · auto
+Given a sent invoice that isn't paid in full
+When I press "Send a reminder" on it
+Then the email comes from the template reminder-1 the first time and reminder-2 after that (mine
+in templates/email/ win over the app's), says what is still owed ({{owed}}, after payments and
+credit notes) and when it was due, and I can change every part. A draft, a paid invoice or a
+credit note gets no reminder
+
+### REMIND-02 Sending a reminder · auto
+Given the reminder as I want it
+When I send it (or prepare it in my mail app, or say I sent it myself)
+Then it goes with the invoice's PDF, "reminded" is added to the invoice's history with its number
+and who it went to, and nothing else about the invoice changes; the invoice shows how many went

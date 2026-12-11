@@ -1,0 +1,57 @@
+# Email
+
+## Sending
+- SMTP via `lettre`, from the user's own account.
+- Presets: Gmail (`smtp.gmail.com:587`, app password, requires 2FA), iCloud (`smtp.mail.me.com:587`,
+  app-specific password), Fastmail, custom host/port/TLS.
+- Accounts in `vault.toml` `[[email_accounts]]`; a company's `[sending].account` picks one, a
+  client's `[email].account` overrides it; none = the first (decision 0025).
+- `src-tauri/src/email/`: `accounts` (load, save, delete, test email), `secrets` (keychain;
+  `AGENT_SECRETS=<file>` in debug builds for tests and e2e), `smtp` (build and send; blocking,
+  run off the vault lock), `testserver` (a tiny SMTP server for Rust tests; e2e has
+  `e2e/smtp_sink.py`).
+- Settings → Email: add, change, delete accounts; "Send a test email" to the account's own address.
+- Privacy: the SMTP greeting is `[127.0.0.1]` and the Message-ID is random at the sender's domain,
+  so the computer's name never leaves it. Passwords are stored exactly as typed.
+- A sent invoice, or one changed on disk since it was read, is refused before anything is sent.
+
+## Secrets
+- Passwords and tokens are stored in the OS keychain (`keyring`): macOS Keychain, Windows
+  Credential Manager, Linux Secret Service. **Never in the vault.**
+- Non-secret account settings (host, port, user) live in the vault, so a second machine only needs the password.
+
+## Templates
+- Markdown files with placeholders in `templates/email/`. Chosen by client → identity → default.
+- Each file is `+++` TOML front matter (`subject = "…"`) then the Markdown message; a client's
+  `[email].template`, then the company's `[sending].template`, then the bundled `default`.
+- Only the invoice email exists now; reminders (F014) and credit notes (F015) add their own.
+- Rendered to HTML (logo at top, identity signature at bottom) plus a plain-text alternative.
+- Values from records are text: in the message their Markdown characters are escaped, raw HTML
+  shows as text, and the plain-text part reads them as written.
+- Subject is a template too, e.g. `Invoice {{invoice.number}} from {{identity.name}}`.
+
+## Flow
+1. Send opens a dialog with tabs Email, Email preview and PDF. The email is filled in from the
+   template (`email::invoice::compose`): To, Cc, Bcc from the client's `[contacts]`, subject and
+   Markdown message with placeholders; every part is editable. The preview is the HTML in a
+   sandboxed frame.
+2. Send email (`send_invoice_email`): the account, password and addresses are checked before a
+   number is given; then number → PDF saved → the email (HTML + text, PDF attached, logo and
+   signature inline) goes off the vault lock → marked sent with `emailed` (To, Cc, Bcc,
+   Message-ID) in the history. A refused email or unsaved PDF leaves it numbered, not sent, the
+   dialog open; Send tries again and replaces its own PDF. The first invoice of a new series gets
+   its number at Send, after the email was written: it stops there and the email is filled in
+   again (parts I changed stay mine).
+3. I sent it myself: PDF saved, marked sent, no email.
+4. A batch send (catch-up, later) shows one confirmation for all, then sends one at a time.
+
+## Known limits
+- SMTP doesn't save to the Sent folder. Option: "always BCC myself". IMAP APPEND later.
+- Microsoft accounts are dropping password SMTP → need OAuth (later; `lettre` supports XOAUTH2).
+- Gmail OAuth for many users requires Google's app review.
+
+## Fallback without an account
+"Prepare email" (`prepare_invoice_email`): numbers the invoice, saves its PDF (history
+`pdf_saved`), shows it in the file manager, copies the message and opens the mail app with a
+`mailto:` link (To, Cc, Bcc, subject, message; it can't attach files). It stays Not sent until
+"I sent it myself". An agent's background run opens neither.

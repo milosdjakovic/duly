@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- The 13 lines of text, from icon.svg, cut where the folds cover them. -->
+  <!-- Scaled from icon.svg, whose tile is 824 px at 100,100: here the canvas is the tile. -->
+  <g transform="scale(1.242718) translate(-100 -100)">
+  <path fill="#000" d="M396.4 318.15 H579.8 V330.25 H396.4 Z M396.4 348.45 H579.8 V360.55 H396.4 Z M396.4 378.75 H579.8 V384.8 H642.0 V390.85 H396.4 Z M396.4 409.05 H642.0 V421.15 H396.4 Z M396.4 439.35 H642.0 V451.45 H396.4 Z M396.4 469.65 H642.0 V481.75 H396.4 Z M396.4 499.95 H642.0 V512.05 H396.4 Z M396.4 530.25 H642.0 V542.35 H396.4 Z M396.4 560.55 H642.0 V572.65 H396.4 Z M396.4 590.85 H642.0 V602.95 H396.4 Z M396.4 621.15 H642.0 V627.2 H579.8 V633.25 H396.4 Z M396.4 651.45 H579.8 V663.55 H396.4 Z M396.4 681.75 H579.8 V693.85 H396.4 Z"/>
+  </g>
+</svg>

@@ -1,0 +1,80 @@
+# Navigation behaviour: moving around the window
+
+### NAV-01 Back and forward · auto
+Given I opened Clients, then a client, then Services
+When I click Back, or press ⌘[ (or the mouse's back button)
+Then I am on that client again; Back once more shows the clients list, and Forward (⌘]) goes the
+other way. A button is greyed out when there is nowhere to go. The last 50 places are kept until
+the app closes.
+
+### NAV-02 Holding Back or Forward lists the places · auto
+Given I have been to a few places
+When I hold the Back button (or right-click it)
+Then a list shows the places behind me, nearest first, each with its section's icon, each once
+and at most 10, never closer than the pane's gap to the window's edge; picking one goes straight
+there, and letting go of the hold doesn't also go back
+
+### NAV-03 Unsaved changes are asked about first · manual
+Given a form with changes I haven't saved
+When I go back or forward
+Then the app asks first, as it does when I pick another section
+
+### NAV-04 What a section is for · auto
+Given a section with records, like Clients
+When I hover or focus the round ? in the pane's bottom-right corner
+Then a short text above it says what the section is for, and scrolled to the bottom the last row
+ends above the button
+
+### NAV-05 Finding anything with ⌘K · auto
+Given clients, invoices and other records
+When I press ⌘K (or click Search at the top of the window) and type part of a name
+Then the matching records, sections, Settings tabs and actions are listed, best match first, each
+with its section; Enter (or a click) opens the chosen one, and Back (⌘[) returns where I was
+
+### NAV-06 Only actions, with > · auto
+Given the palette is open
+When I type > first
+Then only actions are listed (New invoice, Import invoices, New client and the like, Back,
+Forward, Collapse sidebar), each with its shortcut if it has one; New invoice makes a draft and
+opens it
+
+### NAV-07 Only records, with ⌘O · auto
+Given clients with countries and tags
+When I press ⌘O and type a country or a tag
+Then only records are listed, and the clients with it are among them
+
+### NAV-08 Nothing typed yet · auto
+Given I have been to a few places
+When I open the palette
+Then the places I was at lately come first, newest first, each once and not the one I'm at;
+then the sections and Settings tabs with their shortcuts; then the actions
+
+### NAV-09 Unsaved changes are asked about first · auto
+Given a form with changes I haven't saved
+When I open something from the palette
+Then the app asks first, as it does when I pick another section
+
+### NAV-10 New things from the menu bar · auto
+Given the app is open
+When I pick File ▸ New ▸ Client (or Invoice with ⌘N, Service, Schedule, Company), or File ▸ Import Invoices
+Then that section opens with a new form (or the import), as the palette's action of the same name does,
+asking first about unsaved changes
+
+### NAV-11 Back to a section's list · auto
+Given a record is open (a client, an invoice, a new schedule)
+When I click its section in the sidebar
+Then its list shows, after asking about unsaved changes; forms have no back arrow of their own
+(the top bar's Back goes back one step, which may be another section)
+
+### NAV-12 Finding invoices by month, status or amount · auto
+Given invoices in several months and states
+When I type a month ("2026-02", "feb 2026", "february"), a year, a status ("unpaid", "overdue",
+"paid", "draft", "cancelled") or an amount ("250", "250.00") in the palette, alone or with a name
+Then the invoices it describes are listed ("acme unpaid march"); a credit note is found by
+"credit" and the number it corrects
+
+### NAV-13 Another vault starts the history afresh · auto
+Given I moved between places in one vault
+When another vault opens without the welcome screen (a backup restored from Settings → Export)
+Then Back and Forward have nowhere to go: places in the old vault aren't offered in the new one
+

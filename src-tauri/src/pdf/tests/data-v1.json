@@ -1,0 +1,131 @@
+{
+  "blocks": {
+    "after_lines": [],
+    "before_lines": [],
+    "footer": [],
+    "from": [],
+    "payment": [
+      {
+        "fields": [
+          {
+            "label": "Purpose code",
+            "value": "280"
+          }
+        ],
+        "heading": null,
+        "text": "For payments from abroad, please use this purpose code."
+      }
+    ],
+    "to": []
+  },
+  "corrects": null,
+  "currency": "EUR",
+  "draft": true,
+  "due_date": "29/12/2026",
+  "from": {
+    "address": [
+      "Example Street 1",
+      "11000 Belgrade",
+      "Serbia"
+    ],
+    "email": "billing@example.com",
+    "ids": [
+      {
+        "label": "Company registration no.",
+        "value": "12345678"
+      }
+    ],
+    "name": "ACME STUDIO DOO"
+  },
+  "issue_date": "08/12/2026",
+  "labels": {
+    "amount": "Amount",
+    "corrects": "Corrects invoice",
+    "description": "Description",
+    "draft": "DRAFT",
+    "due_date": "Due date",
+    "from": "FROM",
+    "invoice": "INVOICE",
+    "issue_date": "Date of issue",
+    "no_vat": "No VAT",
+    "number": "Invoice no.",
+    "on": "on",
+    "payment": "PAYMENT",
+    "period": "Service period",
+    "quantity": "Qty",
+    "rate": "Rate",
+    "subtotal": "Subtotal",
+    "supply_date": "Date of supply",
+    "tax": "Tax",
+    "tax_summary": "Tax",
+    "to": "TO",
+    "total": "TOTAL",
+    "unit": "Unit",
+    "vat": "VAT"
+  },
+  "lines": [
+    {
+      "amount": "2,500.00",
+      "description": "Software Development Services (30/11/2026 - 04/12/2026)",
+      "quantity": "5",
+      "rate": "500.00",
+      "tax": "0%",
+      "unit": "day"
+    },
+    {
+      "amount": "1,200.00",
+      "description": "Website redesign",
+      "quantity": null,
+      "rate": null,
+      "tax": "0%",
+      "unit": null
+    }
+  ],
+  "logo": null,
+  "mode": "detailed",
+  "notes": null,
+  "number": "AS-38/2026",
+  "payment": [
+    {
+      "label": "IBAN",
+      "value": "XX00 0000 0000 0000 0000 00"
+    },
+    {
+      "label": "SWIFT",
+      "value": "EXAMPLXX"
+    }
+  ],
+  "period": null,
+  "subtotal": "3,700.00",
+  "supply_date": null,
+  "tax": "0.00",
+  "tax_notes": [
+    "VAT not charged: the place of supply is outside the Republic of Serbia (Article 12, Law on VAT).\nPDV nije obračunat u skladu sa članom 12. Zakona o PDV-u."
+  ],
+  "tax_summary": [
+    {
+      "base": "3,700.00",
+      "category": "O",
+      "label": "No VAT (O) on 3,700.00",
+      "rate": "0%",
+      "tax": "0.00"
+    }
+  ],
+  "to": {
+    "address": [
+      "1 Example Road",
+      "EC1V 0AA London",
+      "United Kingdom"
+    ],
+    "email": null,
+    "ids": [
+      {
+        "label": "Company registration no.",
+        "value": "00000000"
+      }
+    ],
+    "name": "EXAMPLE TECHNOLOGIES LTD"
+  },
+  "total": "3,700.00",
+  "version": 1
+}

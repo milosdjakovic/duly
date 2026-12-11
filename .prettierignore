@@ -1,0 +1,11 @@
+build/
+.svelte-kit/
+build-e2e/
+.svelte-kit-e2e/
+node_modules/
+src-tauri/
+src/lib/ui/vendor/
+src/lib/api/bindings.ts
+pnpm-lock.yaml
+work/
+docs/

@@ -1,0 +1,54 @@
+# PDF behaviour
+
+### PDF-01 An invoice prints as I see it in the editor · auto
+Given an invoice with two lines, a tax note and a bank account
+When I open its PDF
+Then it shows the same number, dates, parties, amounts, total and payment details as the editor
+
+### PDF-02 A draft's PDF shows the number it would get · auto
+Given a draft for a client whose series is at AS-38/2026
+When I open its PDF
+Then it reads AS-39/2026, and nothing is numbered until I send it
+
+### PDF-03 Simple or detailed · auto
+Given a client whose invoices are simple
+When I open an invoice's PDF
+Then each line shows its description and amount; switched to detailed, it also shows quantity,
+unit, rate and tax, and a tax summary; a long invoice continues on the next page under the same header
+
+### PDF-04 My own template wins · auto
+Given a file `templates/pdf/default.typ` in my vault
+When I open an invoice's PDF
+Then it uses my file; if my file has a mistake, I see the error and no PDF, not the built-in look
+
+### PDF-05 Sending saves the PDF where my invoices go · auto
+Given the PDF path "{{vault}}/output/{{identity.slug}}/{{year}}/{{invoice.number_slug}}.pdf"
+When I send AS-39/2026
+Then its PDF is saved in output/acme-studio/2026/ and the app says where; if it can't be saved,
+the invoice keeps its number but isn't marked sent, I'm told why, and Send tries again
+
+### PDF-06 Export a copy to any folder · auto
+Given a sent invoice
+When I export its PDF and pick a folder
+Then the file is written there under its number, the folder is offered again next time, and a
+file already there is replaced only if I say so
+
+### PDF-07 A sent invoice's PDF doesn't change behind my back · auto
+Given a sent invoice whose company has since changed its address
+When I open its PDF
+Then it shows the address and layout it was sent with, and its export is the file that was sent
+
+### PDF-08 A path can't escape its folder · auto
+Given a client named "../../Evil"
+When its invoice's PDF is saved
+Then the file lands inside the output folder, with the name made safe
+
+### PDF-09 A draft's export says it's a draft · auto
+Given a draft
+When I export its PDF
+Then the file is marked "Draft" across each page and named after the client, not the number
+
+### PDF-10 A logo that can't be read doesn't stop the PDF · auto
+Given my company's logo file is missing, or isn't an image
+When I open an invoice's PDF or send it
+Then the PDF is made without the logo; a logo that reads prints top left

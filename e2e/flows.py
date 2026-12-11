@@ -1,0 +1,1073 @@
+"""The flows of the end-to-end run (e2e/run.py), in order: they share one vault, so later flows
+see what earlier ones made. Each flow is a user doing one thing, checked on screen and in the
+vault's files, with screenshots of the steps worth looking at.
+
+Add a flow for every feature a user can see. Names are short and lower-case; `--only` matches them.
+JS helpers (click, fill, pick, field, button, text, until, wait): scripts/agent/drive.py.
+"""
+import datetime
+import re
+import json
+from pathlib import Path
+
+FLOWS = []
+
+
+def flow(fn):
+    FLOWS.append((fn.__name__.replace("_", " "), fn))
+    return fn
+
+
+def go(ui, section):
+    ui.js(f"await click({json.dumps(section)}); return true")
+    ui.js(f"await until(() => document.querySelector('h1')?.textContent.includes({json.dumps(section)})); return true")
+
+
+@flow
+def opens_the_vault(ui):
+    ui.see("Invoices", "Clients", "Services", "Companies")
+    ui.shot("start")
+
+
+@flow
+def companies(ui):
+    go(ui, "Companies")
+    ui.see("Acme Studio")
+    ui.shot("list")
+    ui.js('await click("Edit ACME STUDIO DOO"); return true')
+    ui.js('await until(() => field("Name").value === "ACME STUDIO DOO"); return true')
+    ui.shot("form")
+    # TAX-11: one code for clients at home, one for clients abroad.
+    ui.js('document.getElementById("c-tax").scrollIntoView(); await wait(300); return true')
+    ui.see("Clients in Serbia", "Clients abroad", "No Serbian VAT: services to a foreign client")
+    ui.shot("tax")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); return true')
+    ui.see("Acme Studio")
+
+
+@flow
+def clients_add_and_edit(ui):
+    go(ui, "Clients")
+    ui.see("EXAMPLE TECHNOLOGIES LTD")
+    ui.shot("list")
+    # The ? in the pane's bottom-right corner explains the section, opening above it.
+    ui.js('document.querySelector("[aria-label=\'About clients\']").focus(); return true')
+    ui.see("A client is someone you invoice")
+    ui.check(ui.js("""const b = document.querySelector("[aria-label='About clients']").getBoundingClientRect();
+        const t = document.querySelector("[data-slot=tooltip-content]").getBoundingClientRect();
+        const main = document.querySelector("main"), m = main.getBoundingClientRect();
+        const room = parseFloat(getComputedStyle(main).paddingBottom);
+        return t.bottom <= b.top && Math.abs(t.right - b.right) < 24
+            && m.right - b.right < 40 && m.bottom - b.bottom < 40
+            && room >= (m.bottom - b.top) + 16"""),
+        "the ? sits in the pane's bottom-right corner, its help opens above, and the pane's end leaves room past it")
+    ui.shot("help")
+    ui.js('document.querySelector("[aria-label=\'About clients\']").blur(); return true')
+    # It floats: the glass button, with a shadow that falls below it (a y offset).
+    lift = ui.js('return getComputedStyle(document.querySelector("[aria-label=\'About clients\']")).boxShadow')
+    ui.check(re.search(r"\) 0px [4-9]px", lift) is not None, f"the ? floats, its shadow falling below it: {lift}")
+    ui.js('await click("New client"); await until(() => field("Name")); return true')
+    ui.js('await fill("Name", "Nordwind Čelik GmbH"); await pick("Country", "Germany"); return true')
+    ui.shot("new client")
+    ui.js('await click("Save"); return true')
+    ui.js('await until(() => button("Save").disabled); return true')
+    files = [p for p in (ui.vault / "clients").glob("*.toml") if "Nordwind" in p.read_text()]
+    ui.check(len(files) == 1, f"one client file with the new name, found {[f.name for f in files]}")
+    text = files[0].read_text()
+    ui.check('country = "DE"' in text, f"country saved as DE:\n{text}")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); return true')
+    ui.see("Nordwind Čelik GmbH", "EXAMPLE TECHNOLOGIES LTD")
+    ui.shot("list with new client")
+
+
+@flow
+def services_add(ui):
+    go(ui, "Services")
+    ui.see("Software Development Services")
+    ui.shot("list")
+    ui.js('await click("New service"); await until(() => field("Name")); return true')
+    ui.js('await fill("Name", "Code review"); await fill("Rate", "80"); await pick("Currency", "EUR"); return true')
+    ui.shot("new service")
+    ui.js('await click("Save"); await until(() => button("Save").disabled); return true')
+    ui.check("Code review" in ui.file("services.toml"), "the service is in services.toml")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); return true')
+    ui.see("Code review")
+
+
+@flow
+def back_and_forward(ui):
+    """NAV-01, NAV-02, NAV-03: back and forward through sections and records."""
+    name = "EXAMPLE TECHNOLOGIES LTD"
+    go(ui, "Clients")
+    ui.js(f'await click("Edit {name}"); await until(() => field("Name")?.value === "{name}"); return true')
+    go(ui, "Services")
+    ui.see("Software Development Services")
+    # The pill looks like one button: the main button's glass and height; its halves have no
+    # surface of their own and fill it edge to edge; a divider between them stops short of the edges.
+    size = ui.js("""await until(() => [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === "New service"));
+        const el = (q) => document.querySelector(q);
+        const g = el("[role=group][aria-label=History]"), b = el("button[aria-label=Back]"), f = el("button[aria-label=Forward]");
+        const main = [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === "New service");
+        const look = (e) => { const c = getComputedStyle(e), a = getComputedStyle(e, "::after");
+            return [c.backgroundColor, c.boxShadow, c.borderTopColor, c.borderTopWidth, a.backgroundImage].join(" | "); };
+        const r = (e) => e.getBoundingClientRect(), d = getComputedStyle(f, "::before");
+        return {pill: r(g).height, main: r(main).height, back: r(b).height, seam: r(f).left - r(b).right,
+            group: look(g), mainLook: look(main), halfFill: getComputedStyle(b).backgroundColor,
+            divider: parseFloat(d.height), dividerFill: d.backgroundColor,
+            dividerLeft: d.left, dividerShift: d.translate, dividerWidth: d.width,
+            // The rule that hides it while either half is hovered (hover can't be faked here).
+            hides: [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } })
+                .flatMap((r) => r.cssRules ? [r, ...r.cssRules] : [r])
+                .filter((r) => r.style?.opacity === "0").map((r) => r.selectorText).join(" ")}""")
+    ui.check(size["pill"] == size["main"] and size["back"] == size["pill"] - 2 and size["seam"] == 0,
+             f"as tall as the main button, halves filling it edge to edge: {size}")
+    ui.check(size["group"] == size["mainLook"], f"the pill has the main button's glass look: {size}")
+    ui.check(size["halfFill"] == "rgba(0, 0, 0, 0)", f"the halves have no surface of their own at rest: {size}")
+    ui.check(0 < size["divider"] < size["back"] and size["dividerFill"] != "rgba(0, 0, 0, 0)",
+             f"a divider between the halves, short of the top and bottom: {size}")
+    ui.check(size["dividerLeft"] == "0px" and size["dividerShift"] == "-50%" and size["dividerWidth"] == "1px"
+             and "> :hover + ::before" in size["hides"] and "> * + :hover::before" in size["hides"],
+             f"the divider is centred on the boundary and hides while either half is hovered: {size}")
+    ui.js(f'await click("Back"); await until(() => field("Name")?.value === "{name}"); return true')
+    ui.shot("back to the client")
+    ui.js(f'press("[", {{metaKey: true}}); await until(() => button("Edit {name}")); return true')
+    ui.see(name)
+    ui.js(f'press("]", {{metaKey: true}}); await until(() => field("Name")?.value === "{name}"); return true')
+    # Unsaved changes are asked about before going back.
+    ui.js('await fill("Name", "Changed Name"); await click("Back"); return true')
+    ui.see("Save changes to this client?")
+    ui.shot("asks about changes")
+    ui.js(f'await click("Don\'t save"); await until(() => button("Edit {name}")); return true')
+    text = next(p for p in (ui.vault / "clients").glob("*.toml") if name in p.read_text()).read_text()
+    ui.check("Changed Name" not in text, "the change wasn't saved")
+    # Holding Forward lists the places ahead: the client, then Services.
+    ui.js("""const b = [...document.querySelectorAll("button")].find((x) => x.getAttribute("aria-label") === "Forward");
+        b.dispatchEvent(new PointerEvent("pointerdown", {bubbles: true, button: 0}));
+        await wait(700);
+        b.dispatchEvent(new PointerEvent("pointerup", {bubbles: true, button: 0}));
+        await until(() => document.querySelectorAll("[role=menuitem]").length >= 2); return true""")
+    items = ui.js('return [...document.querySelectorAll("[role=menuitem]")].map((i) => i.textContent.trim())')
+    ui.check(items == [name, "Services"], f"the places ahead, nearest first: {items}")
+    ui.check(ui.js("""const m = document.querySelector("[role=menu]").getBoundingClientRect();
+        const g = document.querySelector("[role=group][aria-label=History]").getBoundingClientRect();
+        return Math.abs(m.top - g.bottom - 4) < 1.5 && Math.abs(m.left - g.left) < 1.5"""),
+        "the list opens under the pill, 4 px away like every dropdown, lined up with its left edge")
+    ui.shot("history list")
+    ui.js('press("Escape"); await until(() => !document.querySelector("[role=menuitem]")); return true')
+    # With the sidebar collapsed, the title follows the pill.
+    moves = ui.js("""const g = () => document.querySelector("[role=group][aria-label=History]").getBoundingClientRect().left;
+        const t = () => getComputedStyle(document.querySelector("h1")).opacity;
+        const start = [g(), t()];
+        await click("Collapse sidebar"); await wait(60);
+        const mid = [g(), t()];
+        await wait(300);
+        return [start, mid, [g(), t()]]""")
+    (l0, o0), (l1, o1), (l2, o2) = moves
+    # The test window is hidden, where WebKit finishes animations at once, so only the ends show.
+    ui.check(l0 > l2 and o0 == "0" and o2 == "1",
+             f"the pill moves with the sidebar and the title shows once collapsed: {moves}")
+    ui.check(ui.js("""const g = document.querySelector("[role=group][aria-label=History]").getBoundingClientRect();
+        const h = document.querySelector("h1").getBoundingClientRect();
+        return h.left > g.right && h.left - g.right < 24"""), "the title sits right after back and forward")
+    ui.shot("rail")
+    ui.js('await click("Expand sidebar"); await wait(300); return true')
+
+
+@flow
+def settings_tabs(ui):
+    go(ui, "Settings")
+    for tab in ("Vault", "Email", "Tax", "Country groups", "Invoice blocks", "Export", "Agents", "Appearance"):
+        ui.js(f'await click({json.dumps(tab)}); await wait(250); return true')
+        ui.shot(tab.lower())
+    # NAV-02: with many places behind, the list keeps to 10 distinct ones and stays off the edges.
+    ui.js("""const b = [...document.querySelectorAll("button")].find((x) => x.getAttribute("aria-label") === "Back");
+        b.dispatchEvent(new PointerEvent("pointerdown", {bubbles: true, button: 0}));
+        await wait(700);
+        b.dispatchEvent(new PointerEvent("pointerup", {bubbles: true, button: 0}));
+        await until(() => document.querySelectorAll("[role=menuitem]").length); await wait(200); return true""")
+    got = ui.js("""const items = [...document.querySelectorAll("[role=menuitem]")].map((i) => i.textContent.trim());
+        const m = document.querySelector("[role=menu]").getBoundingClientRect();
+        return [items, m.top, m.bottom, m.left, m.right, innerHeight, innerWidth]""")
+    items, top, bottom, left, right, height, width = got
+    ui.check(len(items) <= 10 and len(set(items)) == len(items), f"at most 10 places, each once: {items}")
+    ui.check(top >= 8 and bottom <= height - 8 and left >= 8 and right <= width - 8 and bottom - top <= 352,
+             f"the list stays 8 px off the window's edges and at most 22rem tall: {got[1:]}")
+    ui.shot("history list, many places")
+    ui.js('press("Escape"); await until(() => !document.querySelector("[role=menuitem]")); return true')
+
+
+@flow
+def email_account(ui):
+    """Adds an account on the e2e mail server, sends a test email; the password stays out."""
+    go(ui, "Settings")
+    ui.js('await click("Email"); await until(() => button("Add account")); return true')
+    ui.shot("no accounts")
+    ui.js('await click("Add account"); await until(() => field("Server")); return true')
+    ui.js(
+        'await pick("Provider", "Other"); await fill("Name", "Work"); '
+        'await fill("Your email address", "billing@example.com"); await fill("Password", "e2e-secret-1"); '
+        f'await fill("Server", "127.0.0.1"); await fill("Port", "{ui.smtp.port}"); '
+        'await pick("Security", "None, for a server on this computer"); return true'
+    )
+    ui.shot("new account")
+    ui.js('await click("Save"); await until(() => text().includes("Saved.")); return true')
+    settings = ui.file("vault.toml")
+    ui.check("[[email_accounts]]" in settings and 'host = "127.0.0.1"' in settings, f"account in vault.toml:\n{settings}")
+    leaked = [p.name for p in ui.vault.rglob("*") if p.is_file() and b"e2e-secret-1" in p.read_bytes()]
+    ui.check(not leaked, f"the password is in no vault file, found in {leaked}")
+    ui.check("e2e-secret-1" in ui.secrets.read_text(), "the password is in the (test) keychain")
+    ui.js('await click("Send a test email"); await until(() => text().includes("A test email went to"), 15000); return true')
+    ui.shot("test email sent")
+    mail = ui.smtp.mails[-1] if ui.smtp.mails else {}
+    ui.check("billing@example.com" in " ".join(mail.get("to", [])), f"the test email reached the server: {mail}")
+    ui.check(mail.get("auth"), "it signed in with the saved password")
+    ui.js('await click("Back to email accounts"); await until(() => text().includes("billing@example.com, 127.0.0.1")); return true')
+    ui.shot("accounts")
+
+
+def in_dialog(button):
+    """JS: clicks a button inside the open dialog (the top bar may have one with the same name),
+    once it's enabled (Send waits for the PDF preview)."""
+    return (
+        "await until(() => document.querySelector('[role=dialog]'));"
+        " const btn = await until(() => [...document.querySelectorAll('[role=dialog] button')]"
+        f".find((b) => b.textContent.trim() === {json.dumps(button)} && !b.disabled), 15000);"
+        " await click(btn);"
+    )
+
+
+@flow
+def invoices_list(ui):
+    go(ui, "Invoices")
+    # The sample's invoice from an earlier version: numbered but not marked sent.
+    ui.see("AS-37/2026", "EXAMPLE TECHNOLOGIES LTD", "300.00 EUR", "Not sent")
+    ui.shot("list")
+
+
+@flow
+def invoice_draft(ui):
+    go(ui, "Invoices")
+    ui.js('await click("New invoice"); await until(() => text().includes("Draft invoice")); return true')
+    # INV-21: short at first: client, lines, total; the rest under More.
+    ui.js(
+        'await pick("Client", "EXAMPLE TECHNOLOGIES LTD"); await wait(300);'
+        ' const more = document.querySelector("[aria-controls=inv-more]");'
+        ' if (more.getAttribute("aria-expanded") === "true") { more.click(); await wait(300); } return true'
+    )
+    ui.check(ui.js('return ![...document.querySelectorAll("label")].some((l) => l.textContent.trim() === "Issue date")'), "dates are under More")
+    ui.shot("short")
+    ui.js(
+        'const more = document.querySelector("[aria-controls=inv-more]");'
+        ' if (more.getAttribute("aria-expanded") !== "true") more.click(); await until(() => [...document.querySelectorAll("label")].some((l) => l.textContent.trim() === "Period from")); return true'
+    )
+    ui.js(
+        ' await fill("Period from", "2026-12-01"); await fill("Period to", "2026-12-04"); await wait(300);'
+        ' await pick("Add from a service", "Software Development Services"); await wait(400);'
+        ' await click("Add line"); await fill("Description of line 2", "Website redesign");'
+        ' await fill("Amount of line 2", "1200"); return true'
+    )
+    # The client's own price (250.00) and the 1,200.00 line; no VAT for a client abroad.
+    ui.js('await until(() => document.querySelector("[aria-label=Total]").textContent === "1,450.00 EUR"); return true')
+    # The client's terms: 21 days from today, the issue day.
+    due = datetime.date.today() + datetime.timedelta(days=21)
+    ui.see("No VAT (O) on 1,450.00 EUR", "VAT not charged", f"{due.day} {due:%b %Y}, from the terms")
+    ui.shot("draft")
+    ui.js('await click("Save"); await until(() => button("Save").disabled); return true')
+    drafts = list((ui.vault / "drafts").glob("*.toml"))
+    ui.check(len(drafts) == 1, f"one draft file, found {drafts}")
+    text = drafts[0].read_text()
+    for want in ('client = "example-tech"', 'description = "Software Development Services (01/12/2026 - 04/12/2026)"',
+                 "rate = 25000", 'description = "Website redesign"', "amount = 120000"):
+        ui.check(want in text, f"{want} in the draft:\n{text}")
+    ui.check("number" not in text, f"a draft has no number:\n{text}")
+    ui.js('document.getElementById("inv-lines").scrollIntoView(); await wait(200); return true')
+    ui.shot("lines and totals")
+
+
+@flow
+def invoice_pdf(ui):
+    # PDF-02: the draft as it will print, before it has a number.
+    ui.js('await click("PDF"); await until(() => document.querySelector("[role=dialog] img"), 15000); return true')
+    ui.see("PDF of this draft", "It gets its number when you send it.", "Export PDF")
+    ui.shot("draft pdf")
+    ui.js('await press("Escape"); await wait(300); return true')
+
+
+@flow
+def invoice_send(ui):
+    # MAIL-03, MAIL-05: the email from the template, sent through the e2e mail server.
+    ui.js('await click("Send"); await until(() => field("Subject")?.value, 15000); return true')
+    ui.see("Send this invoice", "It gets its number", "From Work, billing@example.com", "Send email", "I sent it myself")
+    ui.shot("send email")
+    ui.js('await click("Email preview"); await until(() => document.querySelector("iframe[title=\'Email preview\']")); await wait(300); return true')
+    ui.shot("email preview")
+    ui.js('await click([...document.querySelectorAll("[role=dialog] [role=tab]")].find((t) => t.textContent.trim() === "PDF"));'
+          ' await until(() => document.querySelector("[role=dialog] img"), 15000); return true')
+    ui.shot("send pdf")
+    ui.js(in_dialog("Send email") + ' await until(() => text().includes("First AS invoice")); return true')
+    ui.see("First AS invoice of 2026", "AS-1/2026")
+    ui.shot("first number of the series")
+    # The email was written before the number: it stops, numbered, with the number filled in.
+    ui.js('await fill("Its number in the series", "38"); await wait(150);' + in_dialog("Send")
+          + ' await until(() => text().includes("which the email didn\'t have yet")); await click("Email");'
+          ' await until(() => field("Subject")?.value.includes("AS-38/2026")); return true')
+    ui.check(not ui.smtp.mails[1:], "no invoice email went before it had its number")
+    ui.shot("number given, email filled in")
+    ui.js(in_dialog("Send email") + ' await until(() => text().includes("Emailed to"), 15000); return true')
+    mail = ui.smtp.mails[-1] if len(ui.smtp.mails) > 1 else {}
+    data = mail.get("data", "")
+    ui.check("accounts@example.co.uk" in " ".join(mail.get("to", [])), f"emailed to the client's contact: {mail.get('to')}")
+    ui.check("AS-38/2026" in data and 'filename="as-38-2026.pdf"' in data, f"subject and the PDF in the email:\n{data[:1500]}")
+    ui.see("Emailed to accounts@example.co.uk", "Its PDF is saved in output/acme-studio/2026/as-38-2026.pdf")
+
+    # PDF-05: saved where invoices go, before it was marked sent.
+    pdf = ui.vault / "output/acme-studio/2026/as-38-2026.pdf"
+    ui.check(pdf.is_file() and pdf.read_bytes().startswith(b"%PDF-"), f"the PDF at {pdf}")
+    issued = ui.file("invoices/acme-studio/2026/as-38-2026.toml")
+    ui.see("AS-38/2026", "Sent, so it can")
+    for want in ('number = "AS-38/2026"', 'status = "sent"', 'due_date = "', "seq = 38", 'event = "emailed"',
+                 '[snapshot.to]', 'name = "EXAMPLE TECHNOLOGIES LTD"', "total = 145000"):
+        ui.check(want in issued, f"{want} in the issued file:\n{issued}")
+    ui.check(not list((ui.vault / "drafts").glob("*.toml")), "the draft moved to the year's folder")
+    ui.check(ui.js('return field("Description of line 1").disabled') is True, "lines are locked")
+    ui.not_see("Delete draft")
+    ui.check(ui.js('return [...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Send")') is False,
+             "nothing left to send")
+    ui.shot("sent")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); return true')
+    ui.see("AS-38/2026", "Sent", "1,450.00 EUR")
+    ui.shot("list after")
+
+
+@flow
+def invoice_sent_pdf(ui):
+    # A sent invoice's row opens its PDF; Export writes a copy into a folder (PDF-06). The native
+    # folder picker can't be driven, so the export command is called as the picker's answer would.
+    go(ui, "Invoices")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await wait(200); return true')
+    ui.js('await click("PDF AS-38/2026 for EXAMPLE TECHNOLOGIES LTD");'
+          ' await until(() => document.querySelector("[role=dialog] img"), 15000); return true')
+    ui.see("PDF of AS-38/2026", "Saved in output/acme-studio/2026/as-38-2026.pdf", "Show the saved PDF")
+    ui.shot("sent pdf")
+    ui.js('await press("Escape"); await wait(300); return true')
+    folder = ui.vault.parent / "exported"
+    r = ui.js('return await window.__TAURI_INTERNALS__.invoke("export_invoice_pdf",'
+              f' {{ path: "invoices/acme-studio/2026/as-38-2026.toml", folder: {str(folder)!r}, replace: false }})')
+    ui.check(r.get("kind") == "saved", f"exported: {r}")
+    out = folder / "as-38-2026.pdf"
+    ui.check(out.is_file() and out.read_bytes().startswith(b"%PDF-"), f"the copy at {out}")
+    again = ui.js('return await window.__TAURI_INTERNALS__.invoke("export_invoice_pdf",'
+                  f' {{ path: "invoices/acme-studio/2026/as-38-2026.toml", folder: {str(folder)!r}, replace: false }})')
+    ui.check(again.get("kind") == "exists", f"a file there is not replaced: {again}")
+
+
+@flow
+def client_new_invoice(ui):
+    go(ui, "Clients")
+    ui.shot("rows")
+    ui.js('const b = button("More for EXAMPLE TECHNOLOGIES LTD");'
+          ' for (const t of ["pointerdown", "pointerup"]) b.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerType: "mouse", button: 0 }));'
+          ' await until(() => document.querySelector("[role=menuitem]")); return true')
+    ui.see("New invoice", "Show in Finder")
+    ui.shot("row menu")
+    ui.js('await press("Escape"); await wait(200); return true')
+    ui.js('await menu("More for EXAMPLE TECHNOLOGIES LTD", "New invoice");'
+          ' await until(() => text().includes("Draft invoice")); return true')
+    # The draft is for that client, straight away.
+    ui.check(ui.js('return field("Client").textContent') .strip().startswith("EXAMPLE TECHNOLOGIES LTD"),
+             "the new draft's client")
+    drafts = list((ui.vault / "drafts").glob("*.toml"))
+    ui.check(len(drafts) == 1 and 'client = "example-tech"' in drafts[0].read_text(), f"one draft for the client: {drafts}")
+    ui.shot("draft for the client")
+    ui.js('await click("Delete draft");' + in_dialog("Delete draft") + ' await until(() => button("New invoice")); return true')
+
+
+@flow
+def invoice_delete_draft(ui):
+    go(ui, "Invoices")
+    ui.js('await click("New invoice"); await until(() => text().includes("Draft invoice")); return true')
+    ui.check(len(list((ui.vault / "drafts").glob("*.toml"))) == 1, "New invoice made a draft file")
+    ui.js('await click("Delete draft");' + in_dialog("Delete draft") + ' await until(() => button("New invoice")); return true')
+    ui.check(not list((ui.vault / "drafts").glob("*.toml")), "the draft went to the trash")
+
+
+@flow
+def numbers_per_client(ui):
+    go(ui, "Companies")
+    ui.js('await click("Edit ACME STUDIO DOO"); await until(() => field("Name").value === "ACME STUDIO DOO"); return true')
+    ui.js('await pick("Format", "EX-01/26 · per client, yearly"); return true')
+    ui.see("Each client gets its own prefix")
+    ui.js('document.getElementById("c-numbers").scrollIntoView(); await wait(200); return true')
+    ui.shot("per-client format")
+    ui.js('await click("Save"); await until(() => button("Save").disabled); return true')
+    company = ui.file("identities/acme-studio/identity.toml")
+    for want in ('scope = "client"', 'pattern = "{{prefix}}-{{seq}}/{{yy}}"', "seq_padding = 2", 'reset = "yearly"'):
+        ui.check(want in company, f"{want} in the company file:\n{company}")
+
+    # A draft for a client without a prefix can't be issued yet, and says where to fix it.
+    go(ui, "Invoices")
+    ui.js('await click("New invoice"); await until(() => text().includes("Draft invoice")); return true')
+    ui.js('await pick("Client", "EXAMPLE TECHNOLOGIES LTD"); await click("Add line");'
+          ' await fill("Description of line 1", "Support"); await fill("Amount of line 1", "100"); await wait(300);'
+          ' await click("Save"); await until(() => button("Save").disabled);'
+          ' await click("Send");' + in_dialog("I sent it myself")
+          + ' await until(() => text().includes("needs a prefix")); return true')
+    ui.see("EXAMPLE TECHNOLOGIES LTD needs a prefix")
+    ui.shot("client needs a prefix")
+    ui.js('await press("Escape"); await wait(200); return true')
+
+    go(ui, "Clients")
+    ui.js('await click("Edit EXAMPLE TECHNOLOGIES LTD"); await until(() => field("Name")); return true')
+    ui.see("so this client needs a prefix before an invoice can be sent")
+    ui.js('field("Their own invoice numbers").click(); await until(() => field("Prefix")); await fill("Prefix", "EX");'
+          ' await click("Save"); await until(() => button("Save").disabled); return true')
+
+    go(ui, "Invoices")
+    ui.js('await click("Edit Draft for EXAMPLE TECHNOLOGIES LTD"); await until(() => text().includes("Draft invoice"));'
+          ' await wait(300); await click("Send");' + in_dialog("I sent it myself")
+          + ' await until(() => text().includes("First EX invoice")); return true')
+    ui.see("First EX invoice of 2026")
+    ui.js('await fill("Its number in the series", "1"); await wait(150);' + in_dialog("Send")
+          + ' await until(() => text().includes("EX-01/26")); return true')
+    ui.see("EX-01/26", "Sent, so it can")
+    ui.file("invoices/acme-studio/2026/ex-01-26.toml")
+    ui.shot("sent per client")
+
+
+@flow
+def invoice_not_sent(ui):
+    # INV-20: the sample's AS-37/2026 has its number but isn't marked sent.
+    go(ui, "Invoices")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await wait(200); return true')
+    ui.js('await click("Edit AS-37/2026 for EXAMPLE TECHNOLOGIES LTD"); await until(() => text().includes("Not sent")); return true')
+    ui.check(ui.js('return field("Description of line 1").disabled') is False, "still editable")
+    ui.js('await click("Send"); await until(() => document.querySelector("[role=dialog]")); return true')
+    ui.see("Send AS-37/2026")
+    ui.not_see("It gets its number")
+    ui.js(in_dialog("I sent it myself") + ' await until(() => text().includes("Sent, so it can")); return true')
+    text = ui.file("invoices/acme-studio/2026/as-37-2026.toml")
+    ui.check('status = "sent"' in text and 'number = "AS-37/2026"' in text, f"sent with its number:\n{text}")
+
+
+@flow
+def email_refused(ui):
+    """MAIL-06: the server refuses; the invoice keeps its number, isn't sent; Send again works."""
+    go(ui, "Invoices")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await wait(200); return true')
+    ui.js('await click("New invoice"); await until(() => text().includes("Draft invoice")); return true')
+    ui.js('await pick("Client", "EXAMPLE TECHNOLOGIES LTD"); await click("Add line");'
+          ' await fill("Description of line 1", "Support"); await fill("Amount of line 1", "100"); await wait(300);'
+          ' await click("Save"); await until(() => button("Save").disabled); return true')
+    ui.smtp.refuse = True
+    sent_before = len(ui.smtp.mails)
+    ui.js('await click("Send"); await until(() => field("Subject")?.value.includes("EX-02/26"), 15000);'
+          + in_dialog("Send email") + ' await until(() => text().includes("the email didn\'t go"), 15000); return true')
+    ui.see("550", "Send EX-02/26")
+    ui.shot("refused")
+    text = ui.file("invoices/acme-studio/2026/ex-02-26.toml")
+    ui.check('status = "issued"' in text, f"numbered, not sent:\n{text}")
+    ui.smtp.refuse = False
+    ui.js(in_dialog("Send email") + ' await until(() => text().includes("Emailed to"), 15000); return true')
+    ui.check(len(ui.smtp.mails) == sent_before + 1, "one email went, on the second try")
+    pdfs = list((ui.vault / "output/acme-studio/2026").glob("ex-02-26*.pdf"))
+    ui.check(len(pdfs) == 1, f"one PDF, its own replaced: {pdfs}")
+    ui.check('status = "sent"' in ui.file("invoices/acme-studio/2026/ex-02-26.toml"), "sent now")
+    ui.shot("sent on the second try")
+
+
+@flow
+def invoice_paid(ui):
+    """PAY-01, PAY-02: a sent invoice paid in two parts, from its row; the list follows."""
+    go(ui, "Invoices")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await wait(300); return true')
+    ui.js('await menu("More for EX-02/26 for EXAMPLE TECHNOLOGIES LTD", "Mark as paid");'
+          ' await until(() => document.querySelector("[role=dialog]")?.textContent.includes("Mark as paid"), 10000); return true')
+    ui.check(ui.js('return field("Amount").value') == "100.00", "all that is owed, filled in")
+    ui.js('await fill("Paid on", "2026-12-20"); await fill("Amount", "40"); await fill("Note", "Part one"); return true')
+    ui.shot("mark as paid")
+    ui.js('await click("Record payment"); await until(() => text().includes("60.00 EUR outstanding"), 10000); return true')
+    ui.see("Partially paid", "Part one")
+    text = ui.file("invoices/acme-studio/2026/ex-02-26.toml")
+    for want in ('status = "partially_paid"', '[[payments]]', 'date = "2026-12-20"', "amount = 4000", 'event = "paid"'):
+        ui.check(want in text, f"{want} in the invoice:\n{text}")
+    ui.shot("partly paid")
+    ui.js('await click("Mark as paid"); await until(() => field("Amount")?.value === "60.00", 10000);'
+          ' await click("Record payment"); await until(() => text().includes("Paid in full"), 10000); return true')
+    ui.check('status = "paid"' in ui.file("invoices/acme-studio/2026/ex-02-26.toml"), "paid now")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await until(() => text().includes("Paid")); return true')
+    ui.shot("list")
+
+
+@flow
+def invoice_import(ui):
+    """IMP-01..04: last year's invoices from a CSV: checked first, then imported, paid ones paid."""
+    csv = ui.vault.parent / "Invoices 2025.csv"
+    csv.write_text(
+        "Client,Invoice,Price,Currency,Issue Date,Paid\n"
+        "EXAMPLE TECHNOLOGIES LTD,EX-02/25,300.00,EUR,12/12/2025,\n"
+        "EXAMPLE TECHNOLOGIES LTD,EX-01/25,\"1,200.00\",EUR,05/12/2025,✅\n"
+        "Nobody Ltd,NB-01/25,50.00,EUR,05/12/2025,\n"
+    )
+    go(ui, "Invoices")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await wait(300); return true')
+    ui.js(f'globalThis.__agentPick = {json.dumps(str(csv))}; return true')
+    ui.js('await click("Import"); await until(() => text().includes("Import past invoices")); return true')
+    ui.js('await click("Choose a CSV file"); await until(() => text().includes("come in"), 15000); return true')
+    ui.see("2 invoices come in, 1 row can't.", 'Line 4: No client called "Nobody Ltd"', "EX-01/25", "EX-02/25")
+    ui.no_file("invoices/acme-studio/2025/ex-01-25.toml")
+    ui.shot("checked")
+    ui.js('await click("Import 2 invoices"); await until(() => text().includes("Imported 2 invoices."), 15000); return true')
+    one = ui.file("invoices/acme-studio/2025/ex-01-25.toml")
+    for want in ('status = "paid"', 'event = "imported"', 'detail = "Invoices 2025.csv"', "amount = 120000"):
+        ui.check(want in one, f"{want} in EX-01/25:\n{one}")
+    ui.check('status = "sent"' in ui.file("invoices/acme-studio/2025/ex-02-25.toml"), "EX-02/25 sent, not paid")
+    ui.see("EX-01/25", "EX-02/25")
+    ui.js('delete globalThis.__agentPick; return true')
+    ui.shot("imported")
+
+
+@flow
+def schedule_weekly(ui):
+    """SCHED-04, SCHED-08: a weekly schedule shows the weeks not billed yet and makes their drafts."""
+    go(ui, "Schedules")
+    # The sample vault's monthly retainer is billed up to the end of November.
+    ui.see("Example Technologies, retainer", "Every month")
+    ui.shot("start")
+    ui.js('await click("New schedule"); await until(() => text().includes("New schedule")); return true')
+    ui.js(
+        'await pick("Client", "EXAMPLE TECHNOLOGIES LTD"); await fill("First period starts", "2026-11-16");'
+        ' await pick("Service", "Software Development Services"); await wait(200); return true'
+    )
+    ui.shot("form")
+    ui.js('await click("Save"); await until(() => !document.querySelector("[aria-label=\'Unsaved changes\']")); return true')
+    text = ui.file("schedules/example-tech-weekly.toml")
+    for want in ('client = "example-tech"', 'cadence = "weekly"', 'starts_on = "2026-11-16"', 'service = "software-development"'):
+        ui.check(want in text, f"{want} in the schedule:\n{text}")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await until(() => text().includes("to bill")); return true')
+    ui.see("3 weeks to bill")
+    ui.shot("list")
+    ui.js('await click("Bill 3 weeks"); await until(() => text().includes("Make 3 drafts")); return true')
+    ui.see("16 Nov 2026 to 20 Nov 2026", "30 Nov 2026 to 4 Dec 2026")
+    ui.shot("bill")
+    ui.js('await click("Make 3 drafts"); await until(() => text().includes("3 drafts made"), 15000); return true')
+    drafts = [p.read_text() for p in (ui.vault / "drafts").rglob("*.toml")]
+    made = [d for d in drafts if 'schedule = "example-tech-weekly"' in d]
+    ui.check(len(made) == 3, f"3 drafts from the schedule, found {len(made)}")
+    ui.check(any('start = "2026-11-30"' in d and 'end = "2026-12-04"' in d for d in made), "a draft for 30 Nov to 4 Dec")
+    ui.check('last_billed_until = "2026-12-06"' in ui.file("schedules/example-tech-weekly.toml"), "billed up to 6 Dec")
+    ui.see("Next: 7 Dec 2026 to 11 Dec 2026")
+    ui.shot("made")
+    ui.js('await click("Open Invoices"); await until(() => document.querySelector("h1")?.textContent.includes("Invoices")); await wait(300); return true')
+    ui.see("16 Nov to 20 Nov 2026", "23 Nov to 27 Nov 2026", "30 Nov to 4 Dec 2026")
+    ui.shot("invoices")
+    # SCHED-10: the three weeks in one email (other drafts left out).
+    ui.js('await click("Send drafts"); await until(() => document.querySelector("[aria-label=\'Drafts to send\']")); return true')
+    ui.js(
+        'for (const li of document.querySelectorAll("[aria-label=\'Drafts to send\'] li")) {'
+        '  const box = li.querySelector("button[role=checkbox]");'
+        '  const ours = / Nov to | Nov 2026 to /.test(li.textContent);'
+        '  if ((box.getAttribute("aria-checked") === "true") !== ours) box.click();'
+        '} await wait(300); await until(() => field("Subject")?.value.startsWith("Invoices from"), 10000); return true'
+    )
+    ui.see("Send 3 in one email")
+    subject = ui.js('return field("Subject").value')
+    ui.check("16 Nov 2026 to 4 Dec 2026" in subject or "16/11/2026 to 04/12/2026" in subject, f"the subject names the weeks: {subject}")
+    ui.shot("send together")
+    before = len(ui.smtp.mails)
+    ui.js('await click("Send 3 in one email"); await until(() => text().includes("3 of 3 sent."), 30000); return true')
+    ui.shot("sent together")
+    ui.check(len(ui.smtp.mails) == before + 1, f"one email went, {len(ui.smtp.mails) - before} did")
+    data = ui.smtp.mails[-1].get("data", "") if ui.smtp.mails else ""
+    ui.check(data.count("application/pdf") >= 3, "the email carries three PDFs")
+    sent = [p.read_text() for p in (ui.vault / "invoices").rglob("*.toml")]
+    ui.check(
+        sum('schedule = "example-tech-weekly"' in t and 'status = "sent"' in t for t in sent) == 3,
+        "the three are sent",
+    )
+    ui.js('await click("Close"); await wait(300); return true')
+
+
+@flow
+def overview(ui):
+    """DASH-03: the first screen after the flows above: what to do, who owes what, the year."""
+    go(ui, "Overview")
+    ui.see("Outstanding", "Overdue", "Received in", "Month by month", "Outstanding by client", "EXAMPLE TECHNOLOGIES LTD")
+    ui.shot("overview")
+    ui.js(
+        'const m = [...document.querySelectorAll("[aria-label=Months] li")].pop();'
+        ' m.dispatchEvent(new MouseEvent("mouseover", {bubbles: true})); await wait(200);'
+        ' return m.getAttribute("aria-label")'
+    )
+    ui.js('await click("Show as a table"); await until(() => text().includes("Show as a chart")); return true')
+    ui.see("December")
+    ui.shot("table")
+    ui.js('await click("Show as a chart"); return true')
+
+
+@flow
+def invoice_correct(ui):
+    """PAY-09, PAY-07: unlock a sent invoice to fix it, and cancel another, each saying why."""
+    go(ui, "Invoices")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await wait(300); return true')
+    path = "invoices/acme-studio/2026/ex-04-26.toml"
+    ui.check('status = "sent"' in ui.file(path), "EX-04/26 is sent")
+    ui.js('await click("PDF EX-04/26 for EXAMPLE TECHNOLOGIES LTD");'
+          ' await until(() => document.querySelector("[role=dialog]")); await click("Close");'
+          ' await until(() => document.querySelector("h2")?.textContent.includes("EX-04/26")); await wait(300); return true')
+    ui.js('await click("Unlock to fix it"); await until(() => text().includes("Unlock EX-04/26?")); return true')
+    ui.js('await fill("Why", "Wrong hours"); return true')
+    ui.shot("unlock")
+    ui.js('await click("Unlock"); await until(() => text().includes("Not sent")); await wait(300); return true')
+    text = ui.file(path)
+    for want in ('status = "issued"', 'event = "unlocked"', 'detail = "Wrong hours"', 'number = "EX-04/26"'):
+        ui.check(want in text, f"{want} in the invoice:\n{text}")
+    ui.shot("unlocked")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await wait(300);'
+          ' await click("PDF EX-05/26 for EXAMPLE TECHNOLOGIES LTD");'
+          ' await until(() => document.querySelector("[role=dialog]")); await click("Close");'
+          ' await until(() => document.querySelector("h2")?.textContent.includes("EX-05/26")); await wait(300); return true')
+    ui.js('await click("Cancel invoice"); await until(() => text().includes("Cancel EX-05/26?"));'
+          ' await fill("Why", "Sent twice"); return true')
+    ui.shot("cancel")
+    ui.js('const d = document.querySelector("[role=dialog]");'
+          ' [...d.querySelectorAll("button")].find((b) => b.textContent.trim() === "Cancel invoice").click();'
+          ' await until(() => document.querySelector("[aria-label=Status]")?.textContent.includes("Cancelled")); return true')
+    text = ui.file("invoices/acme-studio/2026/ex-05-26.toml")
+    for want in ('status = "cancelled"', 'event = "cancelled"', 'detail = "Sent twice"'):
+        ui.check(want in text, f"{want} in the invoice:\n{text}")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await until(() => text().includes("Cancelled")); return true')
+    ui.shot("list")
+
+
+@flow
+def credit_note(ui):
+    """PAY-10, PAY-11: a credit note from a sent invoice, sent, lowers what it's owed."""
+    go(ui, "Invoices")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await wait(300); return true')
+    ui.js('await click("PDF EX-03/26 for EXAMPLE TECHNOLOGIES LTD");'
+          ' await until(() => document.querySelector("[role=dialog]")); await click("Close");'
+          ' await until(() => document.querySelector("h2")?.textContent.includes("EX-03/26")); await wait(300); return true')
+    ui.js('await click("Make a credit note"); await until(() => text().includes("Draft credit note")); await wait(300); return true')
+    ui.see("Corrects EX-03/26")
+    ui.js('await fill("Amount of line 1", "100"); await wait(400);'
+          ' await click("Save"); await until(() => button("Save").disabled); return true')
+    ui.shot("draft")
+    ui.js('await click("Send");' + in_dialog("I sent it myself")
+          + ' await until(() => document.querySelector("[aria-label=Status]")?.textContent.includes("Sent"), 15000); await wait(300); return true')
+    text = ui.file("invoices/acme-studio/2026/ex-06-26.toml")
+    for want in ('kind = "credit_note"', 'credits = "EX-03/26"', 'number = "EX-06/26"', 'status = "sent"', "amount = 10000"):
+        ui.check(want in text, f"{want} in the credit note:\n{text}")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await until(() => text().includes("Credit note")); return true')
+    ui.see("−100.00 EUR", "150.00 EUR outstanding")
+    ui.shot("list")
+
+
+@flow
+def vat_limit(ui):
+    """TAX-08, TAX-13: watch the VAT limit from the company, then see it on Overview."""
+    go(ui, "Companies")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await wait(300); return true')
+    ui.js('await click("Edit ACME STUDIO DOO"); await until(() => field("Name").value === "ACME STUDIO DOO");'
+          ' document.getElementById("c-tax").scrollIntoView(); await wait(300); return true')
+    ui.js('await click(field("Watch a VAT registration threshold")); await until(() => field("Threshold")?.value); return true')
+    ui.see("Use 8,000,000.00 RSD")
+    ui.js('await click("Use 8,000,000.00 RSD"); await wait(200);'
+          ' await click("Save"); await until(() => button("Save").disabled); return true')
+    text = ui.file("identities/acme-studio/identity.toml")
+    for want in ("[tax_threshold]", "amount = 800000000", 'currency = "RSD"', 'window = "rolling"'):
+        ui.check(want in text, f"{want} in the company:\n{text}")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); return true')
+    go(ui, "Overview")
+    ui.see("VAT threshold", "of 8,000,000.00 RSD", "Last 12 months", "Not counted:", "like services abroad")
+    ui.shot("overview")
+
+
+@flow
+def appearance(ui):
+    """APP-01: dark from Settings applies at once and is kept in this computer's config."""
+    go(ui, "Settings")
+    ui.js('await click("Appearance"); await until(() => field("Theme")); return true')
+    ui.js('await pick("Theme", "Dark");'
+          ' await until(() => document.documentElement.classList.contains("dark")); return true')
+    ui.check('appearance = "dark"' in ui.config(), "dark in the app config")
+    ui.js('await pick("Theme", "Light");'
+          ' await until(() => !document.documentElement.classList.contains("dark")); return true')
+    ui.js('await pick("Theme", "System"); await wait(300); return true')
+    ui.check("appearance" not in ui.config(), "system is the default, not written")
+
+
+@flow
+def schedule_ask(ui):
+    """SCHED-12: a quantity asked when billing: the next week made with the quantity typed."""
+    name = "EXAMPLE TECHNOLOGIES LTD, weekly"
+    go(ui, "Schedules")
+    ui.js(f'await click("Edit {name}"); await until(() => field("Quantity")); return true')
+    ui.js('await click(field("Ask when billing")); await wait(200);'
+          ' await click("Save"); await until(() => !document.querySelector("[aria-label=\'Unsaved changes\']")); return true')
+    ui.check('quantity = "ask"' in ui.file("schedules/example-tech-weekly.toml"), "ask in the schedule")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await wait(300); return true')
+    ui.js(f'await menu("More for {name}", "Make the next one now");'
+          ' await until(() => text().includes("Make 1 draft")); return true')
+    ui.js('const f = document.querySelector("[aria-label^=\'Software Development Services, \']");'
+          ' f.focus(); f.value = "2"; f.dispatchEvent(new Event("input", { bubbles: true })); await wait(200); return true')
+    ui.shot("bill")
+    # One draft opens straight away.
+    ui.js('await click("Make 1 draft"); await until(() => text().includes("Draft invoice"), 15000); await wait(300); return true')
+    ui.shot("draft")
+    drafts = [p.read_text() for p in (ui.vault / "drafts").rglob("*.toml")]
+    week = [d for d in drafts if 'start = "2026-12-07"' in d and 'schedule = "example-tech-weekly"' in d]
+    ui.check(len(week) == 1 and "quantity = 2" in week[0], f"the week of 7 Dec with quantity 2: {week}")
+
+
+@flow
+def reminder(ui):
+    """REMIND-01, REMIND-02: a reminder about a late invoice goes with its PDF and is in its history."""
+    go(ui, "Invoices")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await wait(200); return true')
+    ui.js('await click("PDF AS-37/2026 for EXAMPLE TECHNOLOGIES LTD");'
+          ' await until(() => document.querySelector("[role=dialog] img"), 15000);'
+          ' await press("Escape"); await wait(300); return true')
+    ui.js('await click("Send a reminder"); await until(() => field("Subject")?.value.startsWith("Reminder:"), 15000); return true')
+    ui.see("Remind about AS-37/2026", "Send reminder")
+    ui.shot("dialog")
+    before = len(ui.smtp.mails)
+    ui.js('await click("Send reminder"); await until(() => text().includes("1 reminder sent"), 30000); return true')
+    ui.see("Reminder sent to")
+    ui.shot("sent")
+    ui.check(len(ui.smtp.mails) == before + 1, "one email went")
+    data = ui.smtp.mails[-1].get("data", "") if ui.smtp.mails else ""
+    ui.check("Reminder: invoice AS-37/2026" in data and "application/pdf" in data, "the reminder with the PDF")
+    text = ui.file("invoices/acme-studio/2026/as-37-2026.toml")
+    ui.check('event = "reminded"' in text and "Reminder 1. To " in text, f"in the history:\n{text}")
+
+
+@flow
+def sync_conflict(ui):
+    """EXP-04: a copy a sync service left beside a client, compared and resolved from Overview."""
+    original = ui.vault / "clients/example-tech.toml"
+    mine = original.read_text()
+    (ui.vault / "clients/example-tech 2.toml").write_text(mine.replace("EXAMPLE TECHNOLOGIES LTD", "EXAMPLE TECH LTD"))
+    go(ui, "Overview")
+    ui.js('await until(() => text().includes("Sync conflicts"), 10000); return true')
+    ui.shot("overview")
+    ui.js('await click("Compare clients/example-tech.toml"); await until(() => field("The copy")?.value.includes("EXAMPLE TECH LTD"), 10000); return true')
+    ui.shot("compare")
+    ui.js('await click("Keep this file"); await until(() => !text().includes("Sync conflicts"), 10000); return true')
+    ui.check(not (ui.vault / "clients/example-tech 2.toml").exists(), "the copy went to the trash")
+    ui.check(original.read_text() == mine, "this file kept as it was")
+
+
+@flow
+def backup_restore(ui):
+    """EXP-01, EXP-03: invoices as CSV, a backup, and the backup restored and opened as the vault."""
+    out = ui.vault.parent / "exports"
+    out.mkdir(exist_ok=True)
+    csv = ui.js('return await window.__TAURI_INTERNALS__.invoke("export_invoices_csv",'
+                f' {{ from: "2026-01-01", to: "2026-12-31", folder: {str(out)!r} }})')
+    rows = open(csv, encoding="utf-8").read().splitlines()
+    ui.check(rows[0].startswith("number,kind,company,client") and any("AS-37/2026" in r for r in rows), f"the CSV: {rows[:3]}")
+    zip_path = ui.js(f'return await window.__TAURI_INTERNALS__.invoke("backup_vault", {{ folder: {str(out)!r} }})')
+    import zipfile
+    names = zipfile.ZipFile(zip_path).namelist()
+    ui.check("vault.toml" in names and not any(n.startswith(".duly") for n in names), f"the backup: {names[:5]}")
+    into = ui.vault.parent / "restored"
+    r = ui.js('return await window.__TAURI_INTERNALS__.invoke("restore_backup",'
+              f' {{ zip: {zip_path!r}, folder: {str(into)!r} }})')
+    ui.check(r.get("result") == "ready", f"restored and opened: {r}")
+    ui.check((into / "clients/example-tech.toml").read_text() == (ui.vault / "clients/example-tech.toml").read_text(), "same client")
+    go(ui, "Settings")
+    ui.js('await click("Export"); await wait(300); return true')
+    ui.shot("export")
+
+
+@flow
+def agents(ui):
+    """AGENT-01..08: agents turned on for the open vault, the command installed, Claude Code
+    connected; the command prepares a draft and Settings lists it under recent activity. The
+    guard hook asks before an edit in the vault, once per session; the switch removes it; a vault
+    agents may edit isn't asked about."""
+    import os
+    import subprocess
+    from pathlib import Path
+    tmp = ui.vault.parent
+    home = tmp / "home"
+    go(ui, "Settings")
+    ui.js('await click("Agents"); await until(() => field("MCP server")); return true')
+    ui.shot("off")
+    view = ui.js('return await window.__TAURI_INTERNALS__.invoke("agents_settings")')
+    vault = view["vaults"][0]
+    ui.js('await click(field("MCP server"));'
+          f' await until(() => !field({json.dumps(vault["name"])}).disabled); return true')
+    ui.js(f'await pick({json.dumps(vault["name"])}, "Read and prepare drafts"); await wait(300); return true')
+    ui.check("enabled = true" in ui.config() and 'access = "drafts"' in ui.config(), "on, with drafts, in the app config")
+    # The command sits under Advanced, closed until opened.
+    ui.check(ui.js('return document.querySelector("details")?.open') is False, "Advanced starts closed")
+    ui.js('await click("Advanced"); await wait(200); return true')
+    ui.js('await click("Install the command"); await until(() => text().includes("Installed at")); return true')
+    link = home / ".local/bin/duly"
+    ui.check(link.is_symlink() and Path(os.path.realpath(link)).name in ("Duly", "duly"), "the command runs this app")
+    ui.js('await click("Connect Claude Code"); await until(() => button("Disconnect Claude Code")); return true')
+    claude = json.loads((home / ".claude.json").read_text())
+    ui.check(claude["mcpServers"]["duly"]["args"] == ["mcp"], "Claude Code's entry")
+    env = dict(os.environ, AGENT_CONFIG_DIR=str(tmp / "config"))
+    out = subprocess.run([str(link), "create-draft", "--client", "example-tech", "--lines",
+                          '[{"description": "Code review", "quantity": 2, "rate": 6000}]'],
+                         env=env, capture_output=True, text=True, timeout=30)
+    ui.check(out.returncode == 0, f"the command made a draft: {out.stderr}")
+    path = json.loads(out.stdout)["path"]
+    ui.check("Code review" in (Path(vault["path"]) / path).read_text(), "the draft in the vault")
+    ui.js('await click("Appearance"); await wait(200); await click("Agents");'
+          ' await until(() => text().includes("Prepared a draft for example-tech")); return true')
+    ui.js('document.querySelector("[aria-label=\'Recent agent activity\']").scrollIntoView(); await wait(300); return true')
+    ui.shot("on")
+
+    # AGENT-05..08: connecting added the guard hook; the real command answers it.
+    settings = json.loads((home / ".claude/settings.json").read_text())
+    hook = settings["hooks"]["PreToolUse"][-1]["hooks"][0]["command"]
+    ui.check(hook.endswith(" guard claude"), f"Claude Code's guard hook: {hook}")
+    def guard(event, file, session="e2e"):
+        data = json.dumps({"hook_event_name": event, "session_id": session, "tool_name": "Write",
+                           "cwd": vault["path"], "tool_input": {"file_path": file}})
+        r = subprocess.run([str(link), "guard", "claude"], input=data, env=env,
+                           capture_output=True, text=True, timeout=30)
+        ui.check(r.returncode == 0, f"the guard never fails: {r.stderr}")
+        return r.stdout.strip()
+    target = str(Path(vault["path"]) / "clients/new.toml")
+    asked = guard("PreToolUse", target)
+    ui.check('"ask"' in asked and vault["name"] in asked, f"asked before editing the vault: {asked}")
+    ui.check(guard("PreToolUse", str(tmp / "elsewhere.txt")) == "", "other folders aren't asked about")
+    guard("PostToolUse", target)
+    ui.check(guard("PreToolUse", target) == "", "allowed once, not asked again in the session")
+    ui.check('"ask"' in guard("PreToolUse", target, "other"), "another session is asked")
+    ui.js('await click("Appearance"); await wait(200); await click("Agents");'
+          ' await until(() => text().includes("You allowed Claude Code")); return true')
+    ui.check(ui.js('return field("Ask before Claude Code edits vault files").getAttribute("aria-checked")') == "true",
+             "the switch shows the hook")
+    ui.check("Never edit the vault" in ui.js('return field("What agents are told").value'), "what agents are told")
+    ui.js('field("Ask before Claude Code edits vault files").scrollIntoView({block: "center"}); await wait(300); return true')
+    ui.shot("guard")
+    ui.js('await click(field("Ask before Claude Code edits vault files"));'
+          ' await until(() => field("Ask before Claude Code edits vault files").getAttribute("aria-checked") === "false");'
+          ' return true')
+    after = json.loads((home / ".claude/settings.json").read_text())
+    ui.check("hooks" not in after, f"the switch removed the hook: {after}")
+    ui.js(f'await pick({json.dumps(vault["name"])}, "Read, drafts and edit files"); await wait(300); return true')
+    ui.check('access = "files"' in ui.config(), "edit files, in the app config")
+    ui.check(guard("PreToolUse", target, "fourth") == "", "a vault agents may edit isn't asked about")
+
+
+@flow
+def history(ui):
+    """HIST-01..05: history kept for the open vault, outside it; a change in the app and one by
+    hand, each in words; pushed to a repository named; stopping asks to keep or delete."""
+    import subprocess
+    from pathlib import Path
+    tmp = ui.vault.parent
+    vault = Path(ui.js('return (await window.__TAURI_INTERNALS__.invoke("agents_settings")).vaults[0].path'))
+    go(ui, "Settings")
+    ui.js('await click("Vault"); await until(() => button("Keep history")); return true')
+    ui.js('await click("Keep history"); await until(() => text().includes("History started")); return true')
+    ui.check(not (vault / ".git").exists(), "no .git in the vault")
+    ui.check(any((tmp / "config" / "history").glob("*.git")), "the history is in the app's folder")
+    # A change in the app.
+    go(ui, "Services")
+    ui.js('await click("New service"); await until(() => field("Name")); return true')
+    ui.js('await fill("Name", "Hosting"); await fill("Rate", "20"); await pick("Currency", "EUR"); return true')
+    ui.js('await click("Save"); await until(() => button("Save").disabled); return true')
+    # A change by hand.
+    client = vault / "clients/example-tech.toml"
+    client.write_text(client.read_text() + "\n# agreed by phone\n")
+    go(ui, "Settings")
+    ui.js('await click("Vault");'
+          ' await until(() => text().includes("Changed outside the app: Client example-tech changed"), 8000);'
+          ' return true')
+    ui.see("Services changed")
+    remote = tmp / "remote.git"
+    subprocess.run(["git", "init", "--bare", "--quiet", str(remote)], check=True)
+    ui.js(f'await fill("Push to", {json.dumps(str(remote))}); await click("Save repository");'
+          ' await until(() => !button("Push now").disabled); await click("Push now");'
+          ' await until(() => text().includes("Pushed 20")); return true')
+    log = subprocess.run(["git", "--git-dir", str(remote), "log", "--format=%s", "main"],
+                         capture_output=True, text=True).stdout
+    ui.check("History started" in log and "Services changed" in log, f"pushed: {log}")
+    ui.js('document.querySelector("[aria-label=\'Recent changes\']").scrollIntoView({ block: "center" }); await wait(300); return true')
+    ui.shot("kept")
+    ui.js('await click("Stop keeping history"); await until(() => button("Delete it")); return true')
+    ui.shot("stop")
+    ui.js('await click("Delete it"); await until(() => button("Keep history")); return true')
+    ui.check(not any((tmp / "config" / "history").glob("*.git")), "deleted")
+
+
+
+@flow
+def command_palette(ui):
+    """NAV-05, NAV-06, NAV-07, NAV-08: ⌘K finds records, places and actions; > actions; ⌘O records."""
+    name = "EXAMPLE TECHNOLOGIES LTD"
+    opts = 'return [...document.querySelectorAll("[data-palette] [role=option]")].map((o) => o.textContent.replace(/\\s+/g, " ").trim())'
+    palette = lambda k: ui.js(f'await press("{k}", {{metaKey: true}}, window); await until(() => document.querySelector("[data-palette] [role=combobox]")); return true')
+    typed = lambda text: ui.js(f'await fill(document.querySelector("[data-palette] [role=combobox]"), {json.dumps(text)}); return true')
+    go(ui, "Services")
+    go(ui, "Overview")
+    palette("k")
+    ui.check(ui.js('return document.activeElement?.getAttribute("role") === "combobox"'), "the search field has the focus")
+    ui.check(ui.js('return [...document.querySelectorAll("[data-palette] [data-command-group-heading]")].map((h) => h.textContent)')
+             == ["Recent", "Go to", "Actions"], "recent places, then places, then actions")
+    box = ui.js("""await wait(400);
+        const f = document.querySelector("[data-palette] [role=combobox]").closest(".tab").getBoundingClientRect();
+        const l = document.querySelector("[data-palette] [role=listbox]").closest(".top-full").getBoundingClientRect();
+        const lead = document.querySelector("[role=group][aria-label=History]").parentElement;
+        return {width: f.width, centre: Math.abs(f.left + f.width / 2 - innerWidth / 2), gap: l.top - f.bottom,
+            sameWidth: Math.abs(l.width - f.width), bottom: innerHeight - l.bottom,
+            barFaded: getComputedStyle(lead).opacity === "0" && getComputedStyle(lead).pointerEvents === "none"}""")
+    ui.check(abs(box["width"] - 576) < 1 and box["centre"] < 1, f"the field grew, centred on the window: {box}")
+    ui.check(abs(box["gap"] - 4) < 1 and box["sameWidth"] < 1 and box["bottom"] >= 8,
+             f"the results drop down 4 px below the field, as wide as it, clear of the window's edge: {box}")
+    ui.check(box["barFaded"], f"the rest of the bar fades out: {box}")
+    ui.shot("nothing typed")
+    # A Settings tab says where it is, at the row's right end.
+    typed("tax")
+    ui.js('await until(() => document.querySelector("[data-palette] [role=option]")?.textContent.includes("Settings")); return true')
+    end = ui.js("""const o = document.querySelector("[data-palette] [role=option]"), spans = o.querySelectorAll("span");
+        return o.getBoundingClientRect().right - spans[spans.length - 1].getBoundingClientRect().right""")
+    ui.check(end <= 16, f"the hint ends the row: {end} px from its right edge")
+    typed("example tech")
+    ui.js(f'await until(() => document.querySelector("[data-palette] [role=option]")?.textContent.includes({json.dumps(name)})); return true')
+    ui.check(ui.js(opts)[0] == name and ui.js('return document.querySelector("[data-palette] [data-command-group-heading]").textContent') == "Clients",
+             f"the client first, under Clients: {ui.js(opts)}")
+    gap = ui.js("""const o = document.querySelector("[data-palette] [role=option]"), spans = o.querySelectorAll("span");
+        return o.getBoundingClientRect().right - spans[spans.length - 1].getBoundingClientRect().right""")
+    ui.check(gap > 100, f"no hint repeats the heading: the name is the row's last text ({gap} px left)")
+    ui.shot("a client found")
+    ui.js(f'await press("Enter", {{}}, document.querySelector("[data-palette] [role=combobox]")); await until(() => field("Name")?.value === {json.dumps(name)}); return true')
+    ui.js('await press("[", {metaKey: true}); await until(() => document.querySelector("h1")?.textContent.includes("Overview")); return true')
+    # From the Search button: the opened form keeps the focus in its first field, even after the
+    # palette's closing animation (which hands focus back to whatever opened it).
+    ui.js('const b = [...document.querySelectorAll("button")].find((x) => x.textContent.trim().startsWith("Search")); b.focus(); await click(b); await until(() => document.querySelector("[data-palette] [role=combobox]")); return true')
+    typed("example tech")
+    ui.js(f'await until(() => document.querySelector("[data-palette] [role=option]")?.textContent.includes({json.dumps(name)})); return true')
+    ui.js(f'await press("Enter", {{}}, document.querySelector("[data-palette] [role=combobox]")); await until(() => field("Name")?.value === {json.dumps(name)}); await wait(500); return true')
+    ui.check(ui.js('return document.activeElement === field("Name")'),
+             f"the form's first field has the focus: {ui.js('return document.activeElement?.outerHTML.slice(0, 120)')}")
+    ui.js('await press("[", {metaKey: true}); await until(() => document.querySelector("h1")?.textContent.includes("Overview")); return true')
+    # > : only actions.
+    palette("k")
+    typed(">")
+    ui.js('await until(() => document.querySelector("[data-palette] [role=option]")); return true')
+    found = ui.js(opts)
+    ui.check("New invoice ⌘N" in found and not any(name in o for o in found) and "Clients ⌘4" not in found,
+             f"only actions: {found}")
+    ui.shot("actions")
+    # The vault the app has open (an earlier flow may have opened a restored copy).
+    vault = Path(ui.js('return (await window.__TAURI_INTERNALS__.invoke("app_status")).vault.path'))
+    before = sorted(p.name for p in (vault / "drafts").glob("*.toml"))
+    typed(">new invoice")
+    ui.js('await until(() => document.querySelector("[data-palette] [role=option]")?.textContent.trim().startsWith("New invoice")); return true')
+    ui.js('await press("Enter", {}, document.querySelector("[data-palette] [role=combobox]")); await until(() => [...document.querySelectorAll("h2")].some((h) => h.textContent.trim() === "Draft invoice")); return true')
+    after = sorted(p.name for p in (vault / "drafts").glob("*.toml"))
+    ui.check(len(after) == len(before) + 1, f"New invoice made a draft: {before} then {after}")
+    # ⌘O: only records, found by a tag or the country's name.
+    ui.js('await click("Invoices"); return true')
+    palette("o")
+    typed("retainer")
+    ui.js(f'await until(() => document.querySelector("[data-palette] [role=option]")); return true')
+    found = ui.js(opts)
+    heads = ui.js('return [...document.querySelectorAll("[data-palette] [data-command-group-heading]")].map((h) => h.textContent)')
+    ui.check(name in found and set(heads) <= {"Clients", "Invoices", "Schedules", "Services", "Companies"},
+             f"records only, the client among them by its tag: {found} under {heads}")
+    typed("united kingdom")
+    ui.js(f'await until(() => document.querySelector("[data-palette] [role=option]")?.textContent.includes({json.dumps(name)})); return true')
+    ui.shot("records only")
+    ui.js('await press("Escape", {}, document.querySelector("[data-palette] [role=combobox]")); await until(() => !document.querySelector("[data-palette] [role=combobox]")); return true')
+
+    # The menu bar's File ▸ New ▸ Client sends `menu-picked`; the same event, sent here, opens a
+    # new client form (the native menu itself can't be clicked from the page).
+    ui.js('await window.__TAURI_INTERNALS__.invoke("plugin:event|emit", {event: "menu-picked", payload: {action: "new-client"}}); await until(() => field("Name") && field("Name").value === ""); return true')
+    ui.check(ui.js('return document.querySelector("nav [aria-current=page]")?.textContent.trim()') == "Clients",
+             "File ▸ New ▸ Client opens Clients with a new form")
+    ui.js('await press("[", {metaKey: true}); await wait(300); return true')
+    # The results open like every dropdown: fade, zoom from 95 % and slide down from above;
+    # they close with a fade and zoom.
+    motion = ui.js('const frame = () => new Promise((r) => requestAnimationFrame(r)); '
+                   'const anim = (el) => { const c = getComputedStyle(el); return [c.animationName, c.animationDuration, '
+                   'c.getPropertyValue(c.animationName === "exit" ? "--tw-exit-scale" : "--tw-enter-scale"), c.getPropertyValue("--tw-enter-translate-y")]; }; '
+                   'await press("k", {metaKey: true}); for (let i = 0; i < 30 && !document.querySelector("[data-palette] .top-full"); i++) await frame(); '
+                   'const list = document.querySelector("[data-palette] .top-full"); const opening = anim(list); '
+                   'document.querySelector("[data-palette] [role=combobox]").dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true})); await frame(); '
+                   'const closing = list.isConnected ? anim(list) : ["gone at once"]; await wait(300); '
+                   'return {opening, closing, gone: !list.isConnected}')
+    ui.check(motion["opening"][:3] == ["enter", "0.1s", ".95"] and "-1" in motion["opening"][3]
+             and motion["closing"][:3] == ["exit", "0.1s", ".95"] and motion["gone"],
+             f"the results zoom and slide in, zoom out, then go, like every dropdown: {motion}")
+    # Closing goes one step at a time, frame by frame: the results fade out at their full width
+    # while the field stays wide and the bar stays hidden; only then the field shrinks back into
+    # the button and the bar comes back. Never the field and the button at once.
+    frames = ui.js('const frame = () => new Promise((r) => requestAnimationFrame(r)); '
+                   'await press("k", {metaKey: true}); await until(() => document.querySelector("[data-palette] .top-full")); await wait(300); '
+                   'const lead = document.querySelector("[role=group][aria-label=History]").parentElement; '
+                   'document.querySelector("[data-palette] [role=combobox]").dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true})); '
+                   'const out = []; for (let i = 0; i < 40; i++) { await frame(); '
+                   'const list = document.querySelector("[data-palette] .top-full"); const field = document.querySelector("[data-palette] [role=combobox]"); '
+                   'out.push({list: list ? list.offsetWidth : 0, '
+                   'box: Math.round(document.querySelector("[data-palette]").getBoundingClientRect().width), '
+                   'field: !!field, button: !!document.querySelector("[data-palette] > button, [data-palette] button[title]"), '
+                   'bar: +getComputedStyle(lead).opacity}); } return out')
+    with_list = [f for f in frames if f["list"]]
+    ui.check(len(with_list) > 0 and len({f["list"] for f in with_list}) == 1 and all(f["box"] == with_list[0]["list"] for f in with_list)
+             and all(f["bar"] == 0 for f in with_list),
+             f"while the results fade, nothing else moves: {with_list[:3]} ({len(with_list)} frames)")
+    ui.check(not any(f["field"] and f["button"] for f in frames), "never the field and the button at once")
+    ui.check(frames[-1]["box"] == 256 and frames[-1]["button"] and frames[-1]["bar"] == 1,
+             f"then it is the Search button again, with the bar back: {frames[-1]}")
+    # Opening keeps the height and the vertical place: only the width changes.
+    sizes = ui.js('const r = (e) => { const b = e.getBoundingClientRect(); return [b.top, b.height]; }; '
+                  'const closed = r(document.querySelector("[data-palette] button")); await press("k", {metaKey: true}); '
+                  'await until(() => document.querySelector("[data-palette] [role=combobox]")); await wait(400); '
+                  'const open = r(document.querySelector("[data-palette] [role=combobox]").closest(".tab")); '
+                  'await press("Escape", {}, document.querySelector("[data-palette] [role=combobox]")); '
+                  'await until(() => !document.querySelector("[data-palette] [role=combobox]")); return {closed, open}')
+    ui.check(sizes["closed"] == sizes["open"], f"the field is as tall as the button, at the same place: {sizes}")
+    # Esc and ⌘K again close it and leave nothing focused (no ring on the Search button).
+    for how in ['await press("Escape", {}, document.querySelector("[data-palette] [role=combobox]"))',
+                'await press("k", {metaKey: true})']:
+        where = ui.js('document.body.focus(); await press("k", {metaKey: true}); '
+                      'await until(() => document.activeElement?.getAttribute("role") === "combobox"); '
+                      + how + '; await until(() => !document.querySelector("[data-palette] [role=combobox]")); await wait(150); '
+                      'return document.activeElement === document.body ? "nothing" : document.activeElement.outerHTML.slice(0, 80)')
+        ui.check(where == "nothing", f"closing leaves nothing focused: {where}")
+    # Shortcuts are keycaps, one per key.
+    ui.js('await press("k", {metaKey: true}); await until(() => document.querySelector("[data-palette] [role=combobox]")); return true')
+    caps = ui.js('return [...document.querySelectorAll("[data-palette] [role=option] kbd kbd")].slice(0, 2).map((k) => k.textContent.trim())')
+    ui.check(caps == ["⌘", "1"], f"the first shortcut shows as two keycaps: {caps}")
+    ui.shot("keycaps")
+    ui.js('await press("Escape", {}, document.querySelector("[data-palette] [role=combobox]")); return true')
+
+
+@flow
+def invoice_filters(ui):
+    """INV-23, NAV-12: the Invoices filter row, and invoices found by month, status and amount."""
+    go(ui, "Invoices")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); return true')
+    rows = lambda: ui.js('return document.querySelectorAll("[aria-label=Invoices] > li").length')
+    total = rows()
+    ui.check(total > 2 and ui.js('return !document.querySelector("main input[type=search]")'),
+             f"the list has no search box, and {total} invoices")
+    ui.check(ui.js('const r = [...document.querySelectorAll("[role=group][aria-label=Filters] > *")].map((e) => Math.round(e.getBoundingClientRect().top)); return new Set(r).size') == 1,
+             "the filters fit on one row")
+    ui.shot("filters")
+    ui.js('await pick("Status", "Paid"); await wait(300); return true')
+    paid = rows()
+    ui.check(0 < paid < total, f"Status Paid narrows the list: {paid} of {total}")
+    ui.shot("filtered")
+    ui.js('await click("Clear filters"); await wait(300); return true')
+    ui.check(rows() == total, "Clear filters shows them all again")
+    ui.js('await pick("Date", "Custom range"); await until(() => field("Issued from")); await wait(200); return true')
+    ui.shot("custom dates")
+    ui.js('await click("Clear filters"); await wait(300); return true')
+    # The palette: this month's invoices by "YYYY-MM", and by "paid".
+    month = __import__("datetime").date.today().strftime("%Y-%m")
+    found = ui.js('await press("o", {metaKey: true}); await until(() => document.querySelector("[data-palette] [role=combobox]")); '
+                  f'const f = document.querySelector("[data-palette] [role=combobox]"); f.value = {json.dumps(month)}; f.dispatchEvent(new Event("input", {{bubbles: true}})); '
+                  'await wait(400); return [...document.querySelectorAll("[data-palette] [role=option]")].map((o) => o.textContent.trim())')
+    ui.check(len(found) > 0, f"{month} finds this month's invoices: {found}")
+    ui.shot("palette month")
+    ui.js('await press("Escape", {}, document.querySelector("[data-palette] [role=combobox]")); await wait(300); return true')

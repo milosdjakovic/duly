@@ -1,0 +1,408 @@
+<!--
+  EmailSettings: Settings → Email. The accounts invoices are emailed from (decision 0025): add one
+  from a preset, change it, send a test email, delete it. Everything but the password is saved in
+  vault.toml; the password goes to the system keychain and never comes back to the screen.
+-->
+<script lang="ts">
+	import { onMount } from "svelte";
+	import { ArrowLeft, Plus } from "@lucide/svelte";
+	import {
+		commands,
+		errorText,
+		onVaultChanged,
+		touches,
+		type AccountView,
+		type EmailAccount,
+		type Preset,
+	} from "$lib/api";
+	import { Button, Checkbox, Dialog, Input, Loading, Select } from "$lib/ui";
+	import { useShell } from "../shell.svelte";
+
+	type Form = {
+		old: string | null;
+		preset: string;
+		name: string;
+		email: string;
+		fromName: string;
+		host: string;
+		port: string;
+		security: string;
+		username: string;
+		password: string;
+		bccSelf: boolean;
+		hasPassword: boolean;
+		extra: EmailAccount;
+	};
+
+	let accounts = $state<AccountView[]>([]);
+	let presets = $state<Preset[]>([]);
+	let revision = $state("");
+	let loaded = $state(false);
+	let error = $state("");
+	let notice = $state("");
+	let editing = $state<Form | null>(null);
+	let snapshot = $state("");
+	let saving = $state(false);
+	let testing = $state(false);
+	let confirmDelete = $state(false);
+	let answer = $state<((leave: boolean) => void) | null>(null);
+
+	const SECURITY = [
+		{ value: "starttls", label: "STARTTLS (usually port 587)" },
+		{ value: "tls", label: "TLS (usually port 465)" },
+		{ value: "none", label: "None, for a server on this computer" },
+	];
+
+	const snap = (f: Form) =>
+		JSON.stringify([
+			f.name,
+			f.email,
+			f.fromName,
+			f.host,
+			f.port,
+			f.security,
+			f.username,
+			f.password,
+			f.bccSelf,
+		]);
+	const dirty = $derived(editing !== null && snap(editing) !== snapshot);
+	const help = $derived(presets.find((p) => p.id === editing?.preset)?.help ?? "");
+
+	async function refresh() {
+		try {
+			const s = await commands.emailAccounts();
+			accounts = s.accounts;
+			revision = s.revision;
+			error = "";
+		} catch (e) {
+			error = errorText(e);
+		} finally {
+			loaded = true;
+		}
+	}
+
+	onMount(() => {
+		refresh();
+		commands.emailPresets().then((p) => (presets = p));
+		return onVaultChanged((paths) => {
+			if (touches(paths, "vault.toml") && !editing) refresh();
+		});
+	});
+
+	$effect(() => {
+		commands.setUnsaved(dirty).catch(() => {});
+	});
+	onMount(() => () => {
+		commands.setUnsaved(false).catch(() => {});
+	});
+
+	function presetFor(a: EmailAccount): string {
+		return presets.find((p) => p.host && p.host === a.host)?.id ?? "other";
+	}
+
+	function open(view: AccountView | null) {
+		const a = view?.account;
+		const f: Form = {
+			old: a?.id ?? null,
+			preset: a ? presetFor(a) : "",
+			name: a?.name ?? "",
+			email: a?.email ?? "",
+			fromName: a?.from_name ?? "",
+			host: a?.host ?? "",
+			port: a ? String(a.port) : "",
+			security: a?.security || "starttls",
+			username: a?.username ?? "",
+			password: "",
+			bccSelf: a?.bcc_self ?? false,
+			hasPassword: view?.has_password ?? false,
+			extra: a ?? ({} as EmailAccount),
+		};
+		editing = f;
+		snapshot = snap(f);
+		notice = "";
+		error = "";
+	}
+
+	function choose(id: string) {
+		if (!editing) return;
+		const p = presets.find((x) => x.id === id);
+		editing.preset = id;
+		if (!p) return;
+		if (p.host || !editing.host) editing.host = p.host;
+		editing.port = String(p.port);
+		editing.security = p.security;
+		if (!editing.name.trim()) editing.name = p.id === "other" ? "" : p.label;
+	}
+
+	function mayLeave(): Promise<boolean> {
+		if (!dirty) return Promise.resolve(true);
+		answer?.(false);
+		return new Promise((resolve) => (answer = resolve));
+	}
+	function reply(leave: boolean) {
+		answer?.(leave);
+		answer = null;
+		if (leave) editing = null;
+	}
+	async function saveAndLeave() {
+		const resolve = answer;
+		answer = null;
+		resolve?.(await save());
+	}
+	async function back() {
+		if (await mayLeave()) editing = null;
+	}
+
+	async function save(): Promise<boolean> {
+		if (!editing || saving) return false;
+		if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+		const f = editing;
+		const account: EmailAccount = {
+			...f.extra,
+			id: f.old ?? "",
+			name: f.name,
+			email: f.email,
+			from_name: f.fromName.trim() || null,
+			host: f.host,
+			port: Number(f.port) || 0,
+			security: f.security,
+			username: f.username.trim() || null,
+			bcc_self: f.bccSelf,
+		};
+		saving = true;
+		error = "";
+		try {
+			const password = f.password.trim() ? f.password : null;
+			let r = await commands.saveEmailAccount(f.old, account, password, revision);
+			if (r.result === "changed_on_disk") {
+				await refresh();
+				r = await commands.saveEmailAccount(f.old, account, password, revision);
+			}
+			if (r.result === "changed_on_disk") {
+				error = "vault.toml keeps changing outside the app. Try again in a moment.";
+				return false;
+			}
+			await refresh();
+			const view = accounts.find((a) => a.account.id === r.id);
+			open(view ?? null);
+			notice = "Saved.";
+			return true;
+		} catch (e) {
+			error = errorText(e);
+			return false;
+		} finally {
+			saving = false;
+		}
+	}
+
+	async function test() {
+		if (!editing) return;
+		if (dirty && !(await save())) return;
+		const id = editing?.old;
+		if (!id) return;
+		testing = true;
+		notice = "";
+		error = "";
+		try {
+			await commands.sendTestEmail(id);
+			notice = `A test email went to ${editing?.email}. Check that it arrived.`;
+		} catch (e) {
+			error = errorText(e);
+		} finally {
+			testing = false;
+		}
+	}
+
+	async function remove() {
+		confirmDelete = false;
+		const id = editing?.old;
+		if (!id) return;
+		try {
+			let r = await commands.deleteEmailAccount(id, revision);
+			if (r.result === "changed_on_disk") {
+				await refresh();
+				r = await commands.deleteEmailAccount(id, revision);
+			}
+			if (r.result === "changed_on_disk")
+				error = "vault.toml keeps changing outside the app. Try again in a moment.";
+			else {
+				editing = null;
+				await refresh();
+			}
+		} catch (e) {
+			error = errorText(e);
+		}
+	}
+
+	function onkeydown(e: KeyboardEvent) {
+		if (editing && e.metaKey && !e.ctrlKey && e.key.toLowerCase() === "s") {
+			e.preventDefault();
+			save();
+		}
+	}
+
+	const shell = useShell();
+	$effect(() => {
+		if (!shell) return;
+		shell.guard = mayLeave;
+		return () => {
+			if (shell.guard === mayLeave) shell.guard = null;
+		};
+	});
+	$effect(() => {
+		if (!shell) return;
+		shell.actions = editing ? formBar : null;
+		return () => {
+			shell.actions = null;
+		};
+	});
+	$effect(() => {
+		if (!shell) return;
+		shell.primary = editing
+			? { label: "Save", onclick: () => save(), disabled: !dirty || saving, title: "Save (⌘S)" }
+			: null;
+		return () => {
+			if (shell) shell.primary = null;
+		};
+	});
+</script>
+
+<svelte:window {onkeydown} />
+
+{#snippet formBar()}
+	{#if dirty}
+		<span class="size-2 rounded-full bg-foreground/60" role="status" aria-label="Unsaved changes"
+		></span>
+	{/if}
+{/snippet}
+
+<section aria-label="Email" class="flex flex-col gap-4">
+	{#if error}
+		<p role="alert" class="rounded-md border border-destructive/40 p-3 text-sm text-destructive">
+			{error}
+		</p>
+	{/if}
+	{#if notice}
+		<p role="status" class="rounded-md border border-border p-3 text-sm">{notice}</p>
+	{/if}
+
+	{#if editing}
+		<div class="flex items-center gap-3">
+			<Button icon variant="tertiary" aria-label="Back to email accounts" onclick={back}>
+				<ArrowLeft />
+			</Button>
+			<h2 class="min-w-0 flex-1 clip-end text-xl font-semibold">
+				{editing.old ? editing.name || editing.old : "New email account"}
+			</h2>
+		</div>
+		<div class="grid gap-4 sm:grid-cols-2">
+			<Select
+				label="Provider"
+				items={presets.map((p) => ({ value: p.id, label: p.label }))}
+				value={editing.preset}
+				placeholder="Choose your provider"
+				onchange={choose}
+			/>
+			<Input label="Name" bind:value={editing.name} placeholder="Work Gmail" />
+			<Input label="Your email address" type="email" bind:value={editing.email} />
+			<Input
+				label="Sender name"
+				bind:value={editing.fromName}
+				placeholder="Your company's name"
+				description="Left empty, the company sending the invoice."
+			/>
+			<div class="sm:col-span-2">
+				<Input
+					label="Password"
+					type="password"
+					autocomplete="new-password"
+					bind:value={editing.password}
+					placeholder={editing.hasPassword ? "Saved in the keychain" : ""}
+					description={(editing.hasPassword
+						? "Saved in this computer's keychain, never in the vault. Type a new one to change it. "
+						: "Kept in this computer's keychain, never in the vault. ") + help}
+				/>
+			</div>
+			<Input label="Server" bind:value={editing.host} placeholder="smtp.example.com" />
+			<Input label="Port" type="number" bind:value={editing.port} placeholder="587" />
+			<Select label="Security" items={SECURITY} bind:value={editing.security} />
+			<Input
+				label="User name"
+				bind:value={editing.username}
+				placeholder={editing.email || "Your email address"}
+				description="Left empty, your email address."
+			/>
+			<div class="sm:col-span-2">
+				<Checkbox
+					label="Send me a copy of every invoice email (as Bcc)"
+					bind:checked={editing.bccSelf}
+				/>
+			</div>
+		</div>
+		{#if editing.old}
+			<section class="flex flex-wrap items-start gap-2 border-t border-border pt-6">
+				<Button variant="secondary" disabled={testing} onclick={test}>
+					{testing ? "Sending a test email" : "Send a test email"}
+				</Button>
+				<Button variant="danger" onclick={() => (confirmDelete = true)}>Delete account</Button>
+			</section>
+		{/if}
+	{:else}
+		<div class="flex items-start justify-between gap-3">
+			<p class="max-w-prose text-sm text-muted-foreground">
+				Invoices are emailed from your own account. Its password stays in this computer's keychain;
+				the rest is saved in the vault, so on another computer you only enter the password.
+			</p>
+			<Button variant="secondary" onclick={() => open(null)}><Plus />Add account</Button>
+		</div>
+		{#if !loaded}
+			<Loading />
+		{:else if accounts.length}
+			<ul class="flex flex-col gap-2" aria-label="Email accounts">
+				{#each accounts as view (view.account.id)}
+					<li>
+						<button
+							type="button"
+							class="flex w-full flex-col gap-1 rounded-xl border border-border p-3 text-left outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50"
+							aria-label="Open {view.account.name}"
+							onclick={() => open(view)}
+						>
+							<span class="font-medium">{view.account.name}</span>
+							<span class="text-sm text-muted-foreground">
+								{view.account.email}, {view.account.host}{view.has_password
+									? ""
+									: ". No password on this computer yet"}
+							</span>
+						</button>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="text-sm">
+				No email accounts yet. Without one, you can still prepare emails yourself.
+			</p>
+		{/if}
+	{/if}
+</section>
+
+<Dialog
+	bind:open={confirmDelete}
+	title="Delete the account {editing?.name}?"
+	description="Its settings leave the vault and its password leaves the keychain. Invoices it sent keep their record."
+>
+	{#snippet footer()}
+		<Button variant="danger" onclick={remove}>Delete</Button>
+	{/snippet}
+</Dialog>
+
+<Dialog
+	open={answer !== null}
+	title="Save changes to this account?"
+	description="Your changes will be lost if you don't save them."
+	onclose={() => answer && reply(false)}
+>
+	{#snippet footer()}
+		<Button variant="secondary" onclick={() => reply(true)}>Don't save</Button>
+		<Button onclick={saveAndLeave}>Save</Button>
+	{/snippet}
+</Dialog>

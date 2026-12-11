@@ -1,0 +1,470 @@
+{
+  "_rules": "Status: todo | in_progress | passes | later. Set 'passes' only after every verify step ran. Never delete or reword entries; add new ones at the end of their phase. 'spec' is set once work/features/<id>-<slug>/spec.md exists.",
+  "features": [
+    {
+      "id": "F001",
+      "area": "agent",
+      "title": "Repo, agent workflow, docs, decisions, hooks, scripts",
+      "status": "passes",
+      "verify": [
+        "scripts/agent/brief.sh prints state + next feature",
+        "init.sh runs and reports missing tools",
+        ".claude/settings.json is valid JSON"
+      ],
+      "spec": null
+    },
+    {
+      "id": "F002",
+      "area": "app",
+      "title": "Scaffold Tauri 2 + Svelte 5 + TS + Tailwind; $lib/ui layer with tokens; ESLint vendor-import rule; nested CLAUDE.md files; init.sh and check.sh wired",
+      "status": "passes",
+      "verify": [
+        "pnpm tauri dev opens a window",
+        "check.sh passes",
+        "importing bits-ui from src/routes fails lint"
+      ],
+      "spec": "work/features/F002-scaffold/spec.md"
+    },
+    {
+      "id": "F003",
+      "area": "vault",
+      "title": "VaultStore + FileVault: atomic writes, unknown-key preservation, format_version, migrations scaffold, fixtures/vaults/v1-sample, tests",
+      "status": "passes",
+      "verify": [
+        "cargo test vault passes",
+        "rewriting a file with an unknown key keeps it",
+        "killing mid-write leaves the old file intact"
+      ],
+      "spec": "work/features/F003-vault-core/spec.md"
+    },
+    {
+      "id": "F004",
+      "area": "vault",
+      "title": "App config + first run: create/open vault, recent vaults, switch vault in settings",
+      "status": "passes",
+      "spec": "work/features/F004-first-run/spec.md",
+      "verify": [
+        "fresh start shows welcome",
+        "created vault has vault.toml",
+        "restart reopens last vault"
+      ]
+    },
+    {
+      "id": "F005",
+      "area": "records",
+      "title": "Identities: details, ID fields, logo, signature, numbering, payment accounts by currency, custom fields",
+      "status": "passes",
+      "verify": [
+        "create and edit identity in UI",
+        "file matches docs/vault-format/identity.md"
+      ],
+      "spec": "work/features/F005-companies/spec.md"
+    },
+    {
+      "id": "F030",
+      "area": "vault",
+      "title": "File watcher: live refresh when vault files change outside Duly (hand edits, sync); notice when the open record has unsaved changes and its file changed",
+      "status": "passes",
+      "verify": [
+        "editing a client file in a text editor updates the open screen within ~1 s",
+        "with unsaved changes in Duly, an outside change shows a notice and nothing is overwritten",
+        "Duly's own saves do not trigger a refresh loop"
+      ],
+      "spec": "work/features/F030-file-watcher/spec.md"
+    },
+    {
+      "id": "F006",
+      "area": "records",
+      "title": "Clients: details, ID fields with country presets, contacts, terms, currency, notes, overrides, tags, custom fields",
+      "status": "passes",
+      "verify": [
+        "create and edit client",
+        "country preset suggests labels but nothing is required"
+      ],
+      "spec": "work/features/F006-clients/spec.md",
+      "note": "Client notes become blocks in format v2 (F031, decision 0015)."
+    },
+    {
+      "id": "F007",
+      "area": "records",
+      "title": "Services price list, tax rates, per-client rates",
+      "status": "passes",
+      "verify": [
+        "service picked on a line fills description, rate, unit, tax"
+      ],
+      "spec": "work/features/F007-services/spec.md",
+      "note": "Tax rates become tax codes with EN 16931 categories and generated VAT notes (docs/vault-format/tax.md, decision 0017)."
+    },
+    {
+      "id": "F031",
+      "area": "records",
+      "title": "Blocks: reusable invoice content (text and fields) with placement, rules (country groups, countries, currency, identity, client, tags, kind) and editable presets; country_groups; format v2 with migration of note_groups",
+      "status": "passes",
+      "verify": [
+        "a v1 fixture vault with note_groups migrates to blocks + country_groups (test)",
+        "a new invoice for an EU client gets the EU block automatically; a client exclude removes it",
+        "editing a block never changes an existing invoice snapshot"
+      ],
+      "spec": "work/features/F031-blocks/spec.md",
+      "note": "VAT notes are tax codes (F007), not blocks (decision 0017). Verify items 2–3 are run again on real invoices in F009 (blocks::chosen is tested here)."
+    },
+    {
+      "id": "F008",
+      "area": "core",
+      "title": "Placeholder engine with date formats and custom-field paths",
+      "status": "passes",
+      "verify": [
+        "unit tests for every placeholder in custom-fields.md",
+        "missing value renders empty + warning"
+      ],
+      "spec": "work/features/F008-placeholders/spec.md"
+    },
+    {
+      "id": "F009",
+      "area": "invoices",
+      "title": "Invoice editor: lines with optional period or body of work, free-form lines, discounts, notes, custom columns; snapshot; numbering; due date from layered terms",
+      "status": "passes",
+      "verify": [
+        "one-off invoice with a period line and a body-of-work line saves correctly",
+        "number follows client pattern",
+        "due date = issue + client terms"
+      ],
+      "spec": "work/features/F009-invoice-editor/spec.md",
+      "note": "Lines carry tax codes; warn on tax/note contradictions (INV-06); invoices have issue_date and supply_date (decision 0018)."
+    },
+    {
+      "id": "F010",
+      "area": "pdf",
+      "title": "Typst rendering; default template matching the user's current invoice layout; simple/detailed mode; output path patterns",
+      "status": "passes",
+      "verify": [
+        "fixture invoice renders",
+        "snapshot test passes",
+        "PDF saved to the pattern path"
+      ],
+      "spec": "work/features/F010-pdf/spec.md"
+    },
+    {
+      "id": "F011",
+      "area": "email",
+      "title": "SMTP accounts with presets, keychain, test email, templates with logo/signature, compose + preview + send, BCC-self, record on invoice; 'Prepare email' fallback",
+      "status": "passes",
+      "verify": [
+        "test email arrives",
+        "invoice email arrives with PDF",
+        "password not present in vault"
+      ],
+      "spec": "work/features/F011-email/spec.md"
+    },
+    {
+      "id": "F012",
+      "area": "invoices",
+      "title": "Payments, statuses, overdue, mark paid, lock after send, unlock with history, credit notes, cancel",
+      "status": "passes",
+      "verify": [
+        "partial then full payment changes status",
+        "sent invoice can't be edited without unlock",
+        "credit note references original"
+      ],
+      "spec": "work/features/F012-payments/spec.md"
+    },
+    {
+      "id": "F013",
+      "area": "schedules",
+      "title": "Schedules: cadences, workweek display, catch-up review screen, batch generate drafts, combine option, issue date rule, manual range",
+      "status": "passes",
+      "verify": [
+        "weekly schedule 3 weeks behind produces 3 drafts with correct periods, numbers, dates",
+        "quantity 'ask' prompts per period"
+      ],
+      "spec": "work/features/F013-schedules/spec.md",
+      "note": "Catch-up issues today with the period as supply date; backdating rules, number-order check and terms.from as options (decision 0018, supersedes 0016)."
+    },
+    {
+      "id": "F014",
+      "area": "dashboard",
+      "title": "Dashboard: to bill, drafts, overdue, awaiting payment, coming up, totals; batch send",
+      "status": "passes",
+      "verify": [
+        "each section shows fixture data correctly"
+      ],
+      "spec": "work/features/F014-dashboard/spec.md",
+      "note": "Built as Overview, the first screen (2026-12-09). Coming up = due in the next 14 days."
+    },
+    {
+      "id": "F015",
+      "area": "import",
+      "title": "Import existing PDF invoices (simple layout) into the vault; continue numbering; set schedule last_billed_until; bulk mark paid",
+      "status": "todo",
+      "verify": [
+        "sample PDFs import to correct invoice files",
+        "next number continues the sequence"
+      ],
+      "spec": null
+    },
+    {
+      "id": "F016",
+      "area": "email",
+      "title": "Reminder emails for overdue invoices (1st, 2nd templates), recorded in history",
+      "status": "passes",
+      "verify": [
+        "reminder sent and logged"
+      ],
+      "spec": null
+    },
+    {
+      "id": "F017",
+      "area": "data",
+      "title": "Exports (CSV, backup zip, PDFs by range), file watcher refresh, sync-conflict detection and resolution, duplicate-number warning",
+      "status": "passes",
+      "verify": [
+        "conflict copy shows resolution dialog",
+        "backup zip restores as a working vault"
+      ],
+      "spec": "work/features/F017-exports/spec.md",
+      "note": "File watcher part moved to F030 (2026-12-06, user request); F017 keeps exports and conflict copies."
+    },
+    {
+      "id": "F018",
+      "area": "reports",
+      "title": "Reports: income by month/client, aging, tax summary for a period",
+      "status": "todo",
+      "verify": [
+        "totals match fixture data"
+      ],
+      "spec": null
+    },
+    {
+      "id": "F032",
+      "area": "reports",
+      "title": "VAT threshold watch: running total of invoices counted toward a company's registration threshold (in its currency, each invoice converted at its own date), warnings near and over it",
+      "status": "in_progress",
+      "verify": [
+        "invoices whose lines all use codes with counts_toward_threshold = false are left out (test)",
+        "a rolling 12-month window and a calendar-year window total the right invoices (test)",
+        "the dashboard shows the total against the threshold and warns at 80 % and over"
+      ],
+      "spec": "work/features/F032-vat-threshold/spec.md",
+      "note": "Decision 0020. Needs invoices (F009) and a stored conversion per invoice (rate and source decided in its spec)."
+    },
+    {
+      "id": "F019",
+      "area": "desktop",
+      "title": "Tray icon, start at login, daily check, OS notifications",
+      "status": "todo",
+      "verify": [
+        "notification for a due schedule"
+      ],
+      "spec": null
+    },
+    {
+      "id": "F020",
+      "area": "release",
+      "title": "Installers for macOS, Windows, Linux via CI; signing notes; auto-update decision",
+      "status": "passes",
+      "verify": [
+        "CI produces dmg, msi, deb, AppImage"
+      ],
+      "spec": "work/features/F020-installers/spec.md"
+    },
+    {
+      "id": "F021",
+      "area": "email",
+      "title": "OAuth sending: Gmail and Microsoft (XOAUTH2)",
+      "status": "later",
+      "verify": [],
+      "spec": null
+    },
+    {
+      "id": "F022",
+      "area": "invoices",
+      "title": "Quotes/estimates convertible to invoices",
+      "status": "later",
+      "verify": [],
+      "spec": null
+    },
+    {
+      "id": "F023",
+      "area": "invoices",
+      "title": "Bank statement CSV import and payment matching; proof file links",
+      "status": "later",
+      "verify": [],
+      "spec": null
+    },
+    {
+      "id": "F024",
+      "area": "invoices",
+      "title": "Client statement PDF (all open invoices)",
+      "status": "later",
+      "verify": [],
+      "spec": null
+    },
+    {
+      "id": "F025",
+      "area": "i18n",
+      "title": "Invoice languages: translated labels, number and date formats per client",
+      "status": "later",
+      "verify": [],
+      "spec": null
+    },
+    {
+      "id": "F026",
+      "area": "einvoice",
+      "title": "E-invoicing formats (Factur-X / Peppol) as needed",
+      "status": "later",
+      "verify": [],
+      "spec": null
+    },
+    {
+      "id": "F027",
+      "area": "vault",
+      "title": "Remote backend behind VaultStore (libSQL/Turso or Postgres)",
+      "status": "later",
+      "verify": [],
+      "spec": null
+    },
+    {
+      "id": "F028",
+      "area": "email",
+      "title": "Save sent mail to Sent folder via IMAP APPEND",
+      "status": "later",
+      "verify": [],
+      "spec": null
+    },
+    {
+      "id": "F029",
+      "area": "settings",
+      "title": "Appearance setting: light | dark | system (default system), stored per machine in app config",
+      "status": "passes",
+      "verify": [
+        "switching applies immediately",
+        "system choice follows macOS changes live",
+        "choice survives restart"
+      ],
+      "spec": null
+    },
+    {
+      "id": "F033",
+      "area": "agents",
+      "title": "Agent access: `duly` command-line tool and MCP server (stdio) on the same core as the UI, all switched in Settings → Agents (on/off, vaults allowed, install/remove the command, connect/disconnect agents, recent activity)",
+      "status": "passes",
+      "verify": [
+        "an agent lists clients and invoices, runs a report and prepares a draft invoice through MCP",
+        "the open app shows the draft at once (watcher)",
+        "no tool sends email or locks an invoice; it is queued for the user",
+        "with the switch off, the command and MCP server refuse and say where to turn it on",
+        "install and remove the command; connect and disconnect an agent, leaving the rest of its settings file untouched",
+        "a read-only vault refuses drafts; activity lists what agents did"
+      ],
+      "spec": "work/features/F033-agents/spec.md",
+      "note": "Decision 0021. After invoices (F009) and generation exist."
+    },
+    {
+      "id": "F034",
+      "area": "data",
+      "title": "Vault history in git, set up per vault in Settings → Vault → History: a commit per save with a plain message, git folder outside the vault, optional push to the user's own private repository",
+      "status": "passes",
+      "verify": [
+        "each save makes one commit naming what changed",
+        "a hand edit is committed as changed outside the app",
+        "an iCloud or Google Drive vault gets no .git folder",
+        "push is off until the user names a remote",
+        "stopping history asks whether to keep or delete it"
+      ],
+      "spec": "work/features/F034-history/spec.md",
+      "note": "Decision 0021."
+    },
+    {
+      "id": "F035",
+      "area": "import",
+      "title": "Import past invoices from a spreadsheet (CSV): checked on a copy first, numbered as they were, paid ones paid, numbering continues",
+      "status": "passes",
+      "verify": [
+        "a check changes nothing in the vault",
+        "imported invoices keep their numbers and the series continues",
+        "a number that doesn't fit is refused without numbering anything"
+      ],
+      "spec": "work/features/F035-import-csv/spec.md",
+      "note": "User asked 2026-12-09 to bring in their spreadsheet."
+    },
+    {
+      "id": "F036",
+      "area": "invoices",
+      "title": "A simpler invoice editor: client, lines as description and amount, total; the rest one click away",
+      "status": "passes",
+      "verify": [
+        "a short line saves the same numbers as the full one",
+        "every field is still reachable"
+      ],
+      "spec": "work/features/F036-simple-editor/spec.md",
+      "note": "User asked 2026-12-09: the invoice form is hard to understand."
+    },
+    {
+      "id": "F037",
+      "area": "agents",
+      "title": "Agent guard: full instructions for agents, an access level that allows editing vault files, and a hook (Claude Code, Codex) that asks once per session before an agent edits vault files directly",
+      "status": "passes",
+      "verify": [
+        "an agent editing a vault file is asked about once per session, then works",
+        "a vault set to edit files is never asked about",
+        "connecting adds the hook, the switch and disconnecting remove it, nothing else changes"
+      ],
+      "spec": "work/features/F037-agent-guard/spec.md",
+      "note": "User asked 2026-12-10: agents must not touch vault files unnoticed; fine when allowed."
+    },
+    {
+      "id": "F038",
+      "area": "ui",
+      "title": "Command palette: ⌘K finds any record, place or action and opens or runs it; > for actions only, ⌘O for records only; lists lose their own search boxes except Invoices",
+      "status": "passes",
+      "verify": [
+        "⌘K, part of a client's name, Enter opens that client; ⌘[ goes back",
+        "> lists only actions and New invoice makes a draft",
+        "⌘O finds a client by tag or country",
+        "unsaved changes are asked about before opening something else"
+      ],
+      "spec": "work/features/F038-command-palette/spec.md",
+      "note": "User asked 2026-12-10: one ⌘K search and actions instead of per-page search."
+    },
+    {
+      "id": "F039",
+      "area": "ui",
+      "title": "File menu: New ▸ Invoice (⌘N), Client, Service, Schedule, Company and Import Invoices; \"New X\" wording everywhere; a proper About",
+      "status": "passes",
+      "verify": [
+        "File ▸ New ▸ Client opens a new client form",
+        "⌘N makes a new invoice",
+        "About shows the app icon and one version"
+      ],
+      "spec": "work/features/F039-file-menu/spec.md",
+      "note": "User asked 2026-12-10."
+    },
+    {
+      "id": "F040",
+      "area": "ui",
+      "title": "Agents tab decluttered: an MCP server switch, vault access, agents with their ask-first switch, Advanced for the command, snippet and instructions; Switch and Disclosure components",
+      "status": "passes",
+      "verify": ["One switch turns agents on", "Advanced is closed and holds the command, snippet and instructions"],
+      "spec": "work/features/F040-agents-tab/spec.md",
+      "note": "User asked 2026-12-11."
+    },
+    {
+      "id": "F041",
+      "area": "ui",
+      "title": "Finding invoices: month, status and amount words in the palette; a filter row on the Invoices list instead of a search box",
+      "status": "passes",
+      "verify": ["⌘K 2026-02 lists that month's invoices", "the Invoices filters narrow the list and combine"],
+      "spec": "work/features/F041-invoice-search/spec.md",
+      "note": "User asked 2026-12-11."
+    },
+    {
+      "id": "F042",
+      "area": "ui",
+      "title": "App icon: an Icon Composer glass icon on macOS 26+ following the system's look, a flat icon elsewhere",
+      "status": "passes",
+      "verify": ["macOS 26+: glass icon following the system", "Windows and Linux: the flat icon"],
+      "spec": "work/features/F042-app-icon/spec.md",
+      "note": "User asked 2026-12-11."
+    }
+  ]
+}

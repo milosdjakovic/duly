@@ -1,0 +1,22 @@
+format_version = 2
+name = "ACME STUDIO DOO"
+display_name = "Acme Studio"
+country = "RS"
+address = ["Example Street 1", "11000 Belgrade", "Serbia"]
+email = "billing@example.com"
+default_currency = "EUR"
+ids = [
+  { label = "Company registration no.", value = "12345678" },
+]
+
+[numbering]
+pattern = "{{identity.prefix}}-{{seq}}/{{year}}"
+prefix = "AS"
+
+[[payment_accounts]]
+id = "eur"
+currencies = ["EUR"]
+fields = [
+  { label = "IBAN", value = "XX00 0000 0000 0000 0000 00" },
+  { label = "SWIFT", value = "EXAMPLXX" },
+]
