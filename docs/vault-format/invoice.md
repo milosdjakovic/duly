@@ -31,7 +31,7 @@
   currency can't. Sending it marks it sent with the number it has.
 
 ```toml
-format_version = 3
+format_version = 4
 number = "EX-37/2026"              # issued only
 kind = "invoice"                   # invoice | credit_note
 credits = ""                       # for credit notes: number of the invoice being corrected
@@ -118,6 +118,8 @@ amount = 30000
 method = "bank"
 note = ""
 proof = ""                         # optional path to a bank notice or statement
+received = 1170000                 # optional, paid in another currency: what arrived, minor units
+received_currency = "RSD"          # of this currency; a VAT limit counted by payments adds it (F043)
 
 [[history]]                        # append-only
 at = "2026-09-12T10:31:00+02:00"

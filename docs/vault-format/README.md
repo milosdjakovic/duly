@@ -1,7 +1,8 @@
-# Vault format (v3)
+# Vault format (v4)
 
-Status: **v3** (F032: a company's tax at home and abroad). Read and written by `src-tauri/src/vault/`; samples:
-`fixtures/vaults/v3-sample/` (current), `v2-sample/` and `v1-sample/` (migrated in tests).
+Status: **v4** (F043: a company's VAT limits as a list, what arrived for a payment). Read and
+written by `src-tauri/src/vault/`; samples: `fixtures/vaults/v4-sample/` (current), `v3-sample/`,
+`v2-sample/` and `v1-sample/` (migrated in tests).
 Record types beyond `vault.toml` are still drafts until their feature lands (F005+). Every change to
 an implemented record needs a `format_version` bump, a migration and a new fixture vault.
 
@@ -25,7 +26,7 @@ attachments/<invoice-number-slug>/…          optional files linked from invoic
 ```
 
 ## General rules for every file
-- TOML, UTF-8, `format_version = 3` at the top. A file without it is read as version 1.
+- TOML, UTF-8, `format_version = 4` at the top. A file without it is read as version 1.
 - Any key Duly doesn't know stays attached to the record or list item it's in, and is written back
   with it, also when the item is renamed, moved or edited (decision 0013). Deleting an item in Duly
   deletes its unknown keys too. Comments are kept by the merge rules in `architecture/storage.md`.
@@ -38,7 +39,7 @@ attachments/<invoice-number-slug>/…          optional files linked from invoic
 
 ## vault.toml
 ```toml
-format_version = 3
+format_version = 4
 name = "My invoices"
 default_identity = "acme-studio"
 date_format = "DD/MM/YYYY"          # default for placeholders; clients can override
@@ -80,3 +81,8 @@ bcc_self = true                     # optional: a copy of every invoice email to
   `exclude_blocks`, because in v1 its note replaced the group's. Then `note_groups` is removed.
   If that step fails (e.g. a client file it can't read), the vault still opens, the problem is
   listed, `note_groups` stays, and the step runs again next time. Other files are written as v2 the next time the app saves them.
+- **v3** (F032, decision 0026): a company may have `tax_abroad`, an invoice `tax`. A v2 file
+  reads unchanged; a hand-typed key that isn't text is kept as `<key>_v2`.
+- **v4** (F043, decision 0029): a company's `[tax_threshold]` becomes the first of
+  `[[tax_thresholds]]`, with `basis = "supplied"` so it counts what it did; a payment may have
+  `received` and `received_currency`. A hand-typed key of the wrong shape is kept as `<key>_v3`.

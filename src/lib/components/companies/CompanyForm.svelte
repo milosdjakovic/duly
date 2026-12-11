@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
 	import { onMount } from "svelte";
-	import { ArrowDown, ArrowUp, Plus, X } from "@lucide/svelte";
+	import { ArrowDown, ArrowUp, Plus, Trash2, X } from "@lucide/svelte";
 	import {
 		commands,
 		errorText,
@@ -16,8 +16,8 @@
 		type DeleteResult,
 		type ImageChange,
 	} from "$lib/api";
-	import { Button, Checkbox, Combobox, Dialog, Input, Loading, Select, Textarea } from "$lib/ui";
-	import { formatMoney, moneyInput, parseMoney } from "$lib/money";
+	import { Button, Combobox, Dialog, Input, Loading, Select, Textarea } from "$lib/ui";
+	import { formatMoney, parseMoney } from "$lib/money";
 	import { countryItems, countryName, currencyItems } from "$lib/data/countries";
 	import ManageButton from "../ManageButton.svelte";
 	import type { TaxCode, TaxFile } from "../tax/draft";
@@ -32,6 +32,7 @@
 		type Draft,
 		type Identity,
 		type Threshold,
+		limitDraft,
 	} from "./draft";
 
 	let {
@@ -165,9 +166,10 @@
 	let taxPresetCodes = $state<TaxCode[]>([]);
 	let taxRows = $state<{ country: string | null; code: string | null }[]>([]);
 	let taxLoads = $state(0);
-	let countryThreshold = $state<Threshold | null>(null);
-	let amountError = $state("");
-	let monthsError = $state("");
+	let countryLimits = $state<Threshold[]>([]);
+	/** Per limit, by index: what's wrong with its amount and months. */
+	let amountErrors = $state<string[]>([]);
+	let monthsErrors = $state<string[]>([]);
 	async function loadTax() {
 		try {
 			const state = await commands.loadTax();
@@ -220,11 +222,11 @@
 		commands
 			.taxPresets(country)
 			.then((p) => {
-				countryThreshold = (p.threshold as Threshold | null) ?? null;
+				countryLimits = country ? ((p.thresholds ?? []) as Threshold[]) : [];
 				taxPresetCodes = p.codes.map((c) => c.code as TaxCode);
 			})
 			.catch(() => {
-				countryThreshold = null;
+				countryLimits = [];
 				taxPresetCodes = [];
 			});
 	});
@@ -252,25 +254,41 @@
 		}
 		return items;
 	});
-	const windowItems = $derived.by(() => {
-		const items = [
-			{ value: "rolling", label: "Any months in a row" },
-			{ value: "calendar-year", label: "A calendar year" },
-		];
-		if (draft.thresholdWindow && !items.some((i) => i.value === draft.thresholdWindow)) {
-			items.push({ value: draft.thresholdWindow, label: draft.thresholdWindow });
-		}
-		return items;
-	});
-	function watchThreshold(on: boolean) {
-		draft.watch = on;
-		if (!on || draft.thresholdAmount || draft.thresholdWindow) return;
-		const t = countryThreshold;
-		draft.thresholdAmount = t ? moneyInput(t.amount, t.currency) : "";
-		draft.thresholdCurrency = t?.currency ?? draft.default_currency;
-		draft.thresholdWindow = t?.window ?? "rolling";
-		draft.thresholdMonths = t?.months != null ? String(t.months) : "12";
+	// VAT limits (F043): what each counts and over which days.
+	const WINDOWS = [
+		{ value: "rolling", label: "Last months, up to today" },
+		{ value: "calendar-year", label: "This calendar year" },
+		{ value: "previous-year", label: "Last calendar year" },
+	];
+	const BASES = [
+		{ value: "paid", label: "Payments received" },
+		{ value: "supplied", label: "Invoices supplied" },
+	];
+	/** The known windows, and one typed in the file by hand (kept as it is). */
+	const windowItems = (window: string) =>
+		WINDOWS.some((w) => w.value === window)
+			? WINDOWS
+			: [...WINDOWS, { value: window, label: window }];
+	function addLimit() {
+		draft.limits.push(
+			limitDraft({ currency: draft.default_currency || undefined, window: "rolling", months: 12 }),
+		);
 	}
+	function useCountryLimits() {
+		draft.limits = countryLimits.map(limitDraft);
+	}
+	const countryLimitsLabel = $derived(
+		`Use the ${countryLimits.length === 1 ? "limit" : "limits"} for ${countryName(draft.country)}`,
+	);
+	/** "8,000,000.00 RSD, last 12 months, payments received": what the preset button gives. */
+	const limitSummary = (t: Threshold) =>
+		[
+			formatMoney(t.amount ?? 0, t.currency),
+			t.window === "rolling"
+				? `last ${t.months ?? 12} months`
+				: (WINDOWS.find((w) => w.value === t.window)?.label.toLowerCase() ?? t.window),
+			(BASES.find((b) => b.value === (t.basis ?? "supplied"))?.label ?? "").toLowerCase(),
+		].join(", ");
 
 	onMount(() => {
 		if (slug) open(slug);
@@ -282,19 +300,16 @@
 	export async function save(overwrite = false): Promise<boolean> {
 		if (saving) return false;
 		nameError = draft.name.trim() ? "" : "A company needs a name.";
-		// Watching a threshold needs its amount; months, when shown, are a whole number.
-		amountError =
-			draft.watch && parseMoney(draft.thresholdAmount, draft.thresholdCurrency) == null
-				? "Enter an amount, like 8000000."
-				: "";
-		monthsError =
-			draft.watch &&
-			draft.thresholdWindow === "rolling" &&
-			draft.thresholdMonths.trim() !== "" &&
-			!/^[1-9]\d*$/.test(draft.thresholdMonths.trim())
+		// Each limit needs its amount; months, when shown, are a whole number.
+		amountErrors = draft.limits.map((l) =>
+			parseMoney(l.amount, l.currency) == null ? "Enter an amount, like 8000000." : "",
+		);
+		monthsErrors = draft.limits.map((l) =>
+			l.window === "rolling" && l.months.trim() !== "" && !/^[1-9]\d*$/.test(l.months.trim())
 				? "Enter a number of months, like 12."
-				: "";
-		if (nameError || amountError || monthsError) return false;
+				: "",
+		);
+		if (nameError || amountErrors.some(Boolean) || monthsErrors.some(Boolean)) return false;
 		saving = true;
 		error = "";
 		try {
@@ -693,7 +708,7 @@
 			{@render sectionHead(
 				"c-tax",
 				"Tax",
-				"Which tax code this company's invoices get, and a VAT registration threshold to watch.",
+				"Which tax code this company's invoices get, and the VAT registration limits to watch.",
 			)}
 			<div class="grid gap-4 sm:grid-cols-2">
 				<Select
@@ -756,62 +771,83 @@
 			<div>
 				<ManageButton tab="tax">Manage tax codes</ManageButton>
 			</div>
-			<Checkbox
-				label="Watch a VAT registration threshold"
-				checked={draft.watch}
-				onchange={watchThreshold}
-			/>
-			{#if draft.watch}
-				<div class="grid gap-4 sm:grid-cols-2">
-					<Input
-						label="Threshold"
-						inputmode="decimal"
-						bind:value={draft.thresholdAmount}
-						error={amountError}
-						description="Invoices whose tax codes count toward it are added up once invoices are in the app."
-					/>
-					<Combobox
-						label="Threshold currency"
-						items={currencies}
-						bind:value={draft.thresholdCurrency}
-						placeholder="Choose a currency"
-					/>
-					<Select
-						label="Counted over"
-						items={windowItems}
-						value={draft.thresholdWindow}
-						onchange={(v) => (draft.thresholdWindow = v)}
-					/>
-					{#if draft.thresholdWindow === "rolling"}
+			<h3 class="text-sm font-medium">VAT limits</h3>
+			{#each draft.limits as limit, i (limit)}
+				<div
+					role="group"
+					aria-label="VAT limit {i + 1}"
+					class="flex flex-col gap-4 rounded-field border border-border p-4"
+				>
+					<div class="grid gap-4 sm:grid-cols-2">
+						<Input label="Name" bind:value={limit.label} placeholder="Optional" />
 						<Input
-							label="Months"
-							inputmode="numeric"
-							bind:value={draft.thresholdMonths}
-							error={monthsError}
+							label="Amount"
+							inputmode="decimal"
+							bind:value={limit.amount}
+							error={amountErrors[i] ?? ""}
 						/>
-					{/if}
-				</div>
-				{#if countryThreshold && countryThreshold.amount != null}
+						<Combobox
+							label="Currency"
+							items={currencies}
+							bind:value={limit.currency}
+							placeholder="Choose a currency"
+						/>
+						<Select
+							label="What counts"
+							items={BASES}
+							value={limit.basis}
+							onchange={(v) => (limit.basis = v)}
+						/>
+						<Select
+							label="Counted over"
+							items={windowItems(limit.window)}
+							value={limit.window}
+							onchange={(v) => (limit.window = v)}
+						/>
+						{#if limit.window === "rolling"}
+							<Input
+								label="Months"
+								inputmode="numeric"
+								bind:value={limit.months}
+								error={monthsErrors[i] ?? ""}
+							/>
+						{/if}
+					</div>
 					<div>
 						<Button
-							variant="secondary"
+							variant="danger"
 							onclick={() => {
-								const t = countryThreshold!;
-								draft.thresholdAmount = moneyInput(t.amount, t.currency);
-								draft.thresholdCurrency = t.currency ?? "";
-								draft.thresholdWindow = t.window ?? "rolling";
-								draft.thresholdMonths = t.months != null ? String(t.months) : "";
+								draft.limits.splice(i, 1);
+								amountErrors = [];
+								monthsErrors = [];
 							}}
 						>
-							Use {formatMoney(
-								countryThreshold.amount,
-								countryThreshold.currency,
-							)}{countryThreshold.window === "rolling"
-								? `, any ${countryThreshold.months ?? 12} months`
-								: ""}
+							<Trash2 />Remove this limit
 						</Button>
 					</div>
+				</div>
+			{/each}
+			<p class="text-sm text-muted-foreground">
+				Each limit adds up, in its currency, what its tax codes count. "Payments received" counts
+				the money that came in, by its date; for a payment in another currency, what arrived.
+			</p>
+			<div class="flex flex-wrap gap-2">
+				<Button variant="secondary" onclick={addLimit}><Plus />Add a VAT limit</Button>
+				{#if countryLimits.length}
+					<Button
+						variant="secondary"
+						title={countryLimits.map(limitSummary).join("; ")}
+						onclick={useCountryLimits}
+					>
+						{countryLimitsLabel}
+					</Button>
 				{/if}
+			</div>
+			{#if countryLimits.length}
+				<p class="text-sm text-muted-foreground">
+					{countryName(draft.country)}: {countryLimits.map(limitSummary).join("; ")}. A starting
+					point: check it with your accountant.
+				</p>
 			{/if}
 		</section>
 

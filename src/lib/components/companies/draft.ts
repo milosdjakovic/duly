@@ -47,7 +47,7 @@ export type Identity = {
 	custom?: CustomField[];
 	tax?: string;
 	tax_abroad?: string;
-	tax_threshold?: Threshold;
+	tax_thresholds?: Threshold[];
 	[extra: string]: unknown;
 };
 export type Threshold = {
@@ -55,8 +55,55 @@ export type Threshold = {
 	currency?: string;
 	window?: string;
 	months?: number;
+	basis?: string;
+	label?: string;
 	[extra: string]: unknown;
 };
+
+/** One VAT limit as the form edits it (F043). */
+export type LimitDraft = {
+	/** The limit as read, so keys the form doesn't show are kept. */
+	base: Threshold;
+	label: string;
+	/** As typed, in `currency`. */
+	amount: string;
+	currency: string;
+	/** `rolling` | `calendar-year` | `previous-year` | something typed by hand (kept). */
+	window: string;
+	months: string;
+	/** `paid` | `supplied`. */
+	basis: string;
+};
+
+export function limitDraft(t: Threshold): LimitDraft {
+	return {
+		base: copy(t),
+		label: t.label ?? "",
+		amount: moneyInput(t.amount, t.currency),
+		currency: t.currency ?? "",
+		window: t.window ?? "rolling",
+		months: t.months == null ? (t.window && t.window !== "rolling" ? "" : "12") : String(t.months),
+		basis: t.basis ?? "supplied",
+	};
+}
+
+function fromLimit(l: LimitDraft): Threshold {
+	const t: Threshold = copy(l.base);
+	const amount = parseMoney(l.amount, l.currency);
+	if (amount != null) t.amount = amount;
+	else if (amount === null) delete t.amount;
+	put(t, "label", l.label);
+	put(t, "currency", l.currency);
+	put(t, "window", l.window);
+	// "supplied" is what an unset basis means: written only when it was there or differs.
+	if (l.basis !== "supplied" || "basis" in l.base) put(t, "basis", l.basis);
+	// Months belong to a rolling window; a window typed in the file keeps its months.
+	const months = l.months.trim();
+	if (l.window === "calendar-year" || l.window === "previous-year" || months === "")
+		delete t.months;
+	else if (/^[1-9]\d*$/.test(months)) t.months = Number(months);
+	return t;
+}
 
 /** "" = not set in the file (left as it is). */
 export type Format = "" | "slash" | "year" | "dash" | "client" | "custom";
@@ -81,14 +128,8 @@ export type Draft = {
 	tax: string;
 	/** Tax code id for clients abroad; "" = the same as at home. */
 	taxAbroad: string;
-	/** A VAT registration threshold is watched. */
-	watch: boolean;
-	/** The amount as typed, in `thresholdCurrency`. */
-	thresholdAmount: string;
-	thresholdCurrency: string;
-	/** `rolling` | `calendar-year` | something typed by hand (kept). */
-	thresholdWindow: string;
-	thresholdMonths: string;
+	/** VAT registration limits to watch. */
+	limits: LimitDraft[];
 };
 
 const FORMATS: Record<
@@ -152,11 +193,7 @@ export function toDraft(identity: Identity): Draft {
 		reset: base.numbering?.reset ?? "",
 		tax: base.tax ?? "",
 		taxAbroad: base.tax_abroad ?? "",
-		watch: base.tax_threshold != null,
-		thresholdAmount: moneyInput(base.tax_threshold?.amount, base.tax_threshold?.currency),
-		thresholdCurrency: base.tax_threshold?.currency ?? "",
-		thresholdWindow: base.tax_threshold?.window ?? "",
-		thresholdMonths: base.tax_threshold?.months == null ? "" : String(base.tax_threshold.months),
+		limits: (base.tax_thresholds ?? []).map(limitDraft),
 	};
 }
 
@@ -204,21 +241,8 @@ export function fromDraft(d: Draft): Identity {
 
 	put(out, "tax", d.tax);
 	put(out, "tax_abroad", d.taxAbroad);
-	if (d.watch) {
-		const t: Threshold = copy(d.base.tax_threshold ?? {});
-		const amount = parseMoney(d.thresholdAmount, d.thresholdCurrency);
-		if (amount != null) t.amount = amount;
-		else if (amount === null) delete t.amount;
-		put(t, "currency", d.thresholdCurrency);
-		put(t, "window", d.thresholdWindow);
-		// Months belong to a rolling window; a window typed in the file keeps its months.
-		const months = d.thresholdMonths.trim();
-		if (d.thresholdWindow === "calendar-year" || months === "") delete t.months;
-		else if (/^[1-9]\d*$/.test(months)) t.months = Number(months);
-		out.tax_threshold = t;
-	} else {
-		delete out.tax_threshold;
-	}
+	if (d.limits.length) out.tax_thresholds = d.limits.map(fromLimit);
+	else delete out.tax_thresholds;
 	return out;
 }
 

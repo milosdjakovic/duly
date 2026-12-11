@@ -374,6 +374,7 @@ fn one(
             note: when
                 .is_none()
                 .then(|| "Imported as paid; the day isn't known.".to_owned()),
+            ..Default::default()
         };
         payments::record(vault, &sent.path, &sent.revision, p, now, on).map_err(fail)?;
     }

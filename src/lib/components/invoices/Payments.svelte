@@ -1,7 +1,9 @@
 <!--
   Payments: what a sent invoice was paid and what is still owed (F012), with Mark as paid and a
   way to take back a payment recorded by mistake. The amounts and the status come from Rust.
-  <Payments payments={inv.payments} owed={file.owed} {currency} {busy} {error} onpay={pay} onremove={remove} />
+  `receivedIn`: the currency money arrives in, when not the invoice's own (its company's VAT limit
+  currency, F043): a payment then asks what arrived, and each payment can have it added later.
+  <Payments payments={inv.payments} owed={file.owed} {currency} receivedIn={file.received_in} {busy} {error} onpay={pay} onremove={remove} onreceived={setReceived} />
 -->
 <script lang="ts">
 	import type { Invoice, NewPayment } from "$lib/api";
@@ -14,32 +16,43 @@
 		payments,
 		owed,
 		currency,
+		receivedIn = null,
 		busy = false,
 		error = "",
 		onpay,
 		onremove,
+		onreceived,
 	}: {
 		payments: NonNullable<Invoice["payments"]>;
 		owed: number;
 		currency: string | null;
+		receivedIn?: string | null;
 		busy?: boolean;
 		error?: string;
 		/** Resolves true when it was recorded, so the dialog closes. */
 		onpay: (p: NewPayment) => Promise<boolean>;
 		onremove: (index: number) => void;
+		/** What arrived for payment `index` (null clears it). Resolves true when saved. */
+		onreceived?: (index: number, amount: number | null) => Promise<boolean>;
 	} = $props();
 
 	let open = $state(false);
 	let date = $state("");
 	let amount = $state("");
 	let note = $state("");
+	let arrived = $state("");
 	let typo = $state("");
+	/** The payment whose arrived amount is being added later. */
+	let arriving = $state<number | null>(null);
+	let arrivedLater = $state("");
+	let laterTypo = $state("");
 	let removing = $state<number | null>(null);
 
 	export function ask() {
 		date = localToday();
 		amount = moneyInput(owed, currency);
 		note = "";
+		arrived = "";
 		typo = "";
 		open = true;
 	}
@@ -50,9 +63,34 @@
 			typo = "Write the amount, like 300.00.";
 			return;
 		}
+		const got = receivedIn && arrived.trim() ? parseMoney(arrived, receivedIn) : null;
+		if (receivedIn && arrived.trim() && got == null) {
+			typo = `Write what arrived in ${receivedIn}, like 117000.00.`;
+			return;
+		}
 		typo = "";
-		const ok = await onpay({ date, amount: minor, method: null, note: note || null });
+		const p: NewPayment = { date, amount: minor, method: null, note: note || null };
+		if (got != null && receivedIn)
+			Object.assign(p, { received: got, received_currency: receivedIn });
+		const ok = await onpay(p);
 		if (ok) open = false;
+	}
+
+	function askArrived(i: number) {
+		const p = payments[i];
+		arrivedLater = p.received != null ? moneyInput(p.received, receivedIn) : "";
+		laterTypo = "";
+		arriving = i;
+	}
+
+	async function saveArrived() {
+		if (arriving === null || !onreceived) return;
+		const got = arrivedLater.trim() ? parseMoney(arrivedLater, receivedIn) : null;
+		if (arrivedLater.trim() && got == null) {
+			laterTypo = `Write what arrived in ${receivedIn}, like 117000.00.`;
+			return;
+		}
+		if (await onreceived(arriving, got ?? null)) arriving = null;
 	}
 </script>
 
@@ -73,6 +111,29 @@
 					<span class="text-muted-foreground">{formatDate(p.date ?? "")}</span>
 					<span class="flex-1 tabular-nums">{formatMoney(p.amount ?? 0, currency)}</span>
 					{#if p.note}<span class="min-w-0 break-words text-muted-foreground">{p.note}</span>{/if}
+					{#if receivedIn && onreceived}
+						{#if p.received != null}
+							<Button
+								variant="tertiary"
+								aria-label="Change what arrived for the payment of {formatDate(p.date ?? '')}"
+								disabled={busy}
+								onclick={() => askArrived(i)}
+							>
+								{formatMoney(p.received, p.received_currency ?? receivedIn)} arrived
+							</Button>
+						{:else}
+							<Button
+								variant="secondary"
+								aria-label="What arrived in {receivedIn} for the payment of {formatDate(
+									p.date ?? '',
+								)}"
+								disabled={busy}
+								onclick={() => askArrived(i)}
+							>
+								Add what arrived
+							</Button>
+						{/if}
+					{/if}
 					<Button
 						icon
 						variant="tertiary"
@@ -104,6 +165,14 @@
 			bind:value={amount}
 			description={currency ?? undefined}
 		/>
+		{#if receivedIn}
+			<Input
+				label="Arrived in {receivedIn}"
+				inputmode="decimal"
+				bind:value={arrived}
+				description="What the bank credited, for the VAT limit. Optional: it can be added later."
+			/>
+		{/if}
 		<Input
 			class="sm:col-span-2"
 			label="Note"
@@ -116,6 +185,21 @@
 	{/if}
 	{#snippet footer()}
 		<Button onclick={save} disabled={busy || !date}>Record payment</Button>
+	{/snippet}
+</Dialog>
+
+<Dialog
+	open={arriving !== null}
+	title="What arrived"
+	description="What the bank credited for this payment, in {receivedIn}. It counts toward the VAT limit."
+	onclose={() => (arriving = null)}
+>
+	<Input label="Arrived in {receivedIn}" inputmode="decimal" bind:value={arrivedLater} />
+	{#if laterTypo || error}
+		<p role="alert" class="text-sm text-destructive">{laterTypo || error}</p>
+	{/if}
+	{#snippet footer()}
+		<Button onclick={saveArrived} disabled={busy}>Save</Button>
 	{/snippet}
 </Dialog>
 

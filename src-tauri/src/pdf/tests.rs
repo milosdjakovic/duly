@@ -24,7 +24,7 @@ fn copy(from: &Path, to: &Path) {
 pub(crate) fn sample() -> (tempfile::TempDir, Vault) {
     let dir = tempfile::tempdir().unwrap();
     copy(
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/vaults/v3-sample"),
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/vaults/v4-sample"),
         dir.path(),
     );
     // AS-37/2026 gets the series facts a sent invoice has, so the next number is AS-38/2026.
@@ -559,6 +559,7 @@ fn a_paid_invoices_export_is_still_the_file_that_was_sent() {
         amount: None,
         method: None,
         note: None,
+        ..Default::default()
     };
     crate::invoices::payments::record(
         &vault,

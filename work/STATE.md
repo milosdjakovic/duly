@@ -2,8 +2,8 @@
 Updated: 2026-12-11
 
 ## Now
-Public since 2026-12-11: fresh repo `duly`, v0.1.0 tagged, notes only (0028); old history in
-`duly-private`. F040 to F042 pass; history clears on a vault change (NAV-13). Next: user's pick.
+F043 passes (VAT limits by payments, 0029, format v4). Next F044 email templates + placeholder
+picker, then F045 import with an agent. Public since 2026-12-11 (0028).
 
 ## Done 2026-12-09
 - Final pass: e2e 30/30 with screenshots seen; History push time reads "Pushed 2026-12-09 23:25".

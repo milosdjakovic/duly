@@ -7,7 +7,7 @@ tax codes (`tax.md`, decision 0017), so the wording always matches the tax on th
 app has no field for something, it can be a block. (Decision 0015, F031.)
 
 ```toml
-format_version = 3
+format_version = 4
 title = "Payment purpose code"      # name in the app
 heading = ""                         # optional heading printed above the block
 placement = "payment"                # from | to | before_lines | after_lines (default) | payment | footer

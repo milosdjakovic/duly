@@ -36,6 +36,7 @@ const api = vi.hoisted(() => ({
 		sendTogether: vi.fn(),
 		sendEach: vi.fn(),
 		removePayment: vi.fn(),
+		setPaymentReceived: vi.fn(),
 		cancelInvoice: vi.fn(),
 		makeCreditNote: vi.fn(),
 		unlockInvoice: vi.fn(),
@@ -354,7 +355,9 @@ describe("Invoices", () => {
 			await fireEvent.keyDown(window, { key: "k", metaKey: true });
 			const field = screen.getByRole("combobox", { name: "Go to or do" });
 			await fireEvent.input(field, { target: { value: text } });
-			await waitFor(() => expect(screen.getAllByRole("option")[0].textContent).toContain(text.slice(1)));
+			await waitFor(() =>
+				expect(screen.getAllByRole("option")[0].textContent).toContain(text.slice(1)),
+			);
 			await fireEvent.keyDown(field, { key: "Enter" });
 		};
 		await palette(">Import invoices");
@@ -1044,9 +1047,77 @@ describe("Invoices", () => {
 			note: null,
 		});
 		expect(await screen.findByText("700.00 EUR outstanding")).toBeTruthy();
-		expect(screen.getByRole("status", { name: "Status" }).textContent?.trim()).toBe("Partially paid");
+		expect(screen.getByRole("status", { name: "Status" }).textContent?.trim()).toBe(
+			"Partially paid",
+		);
 		// The dialog closes; it may still be fading out for a moment.
 		await waitFor(() => expect(screen.queryByRole("dialog", { name: "Mark as paid" })).toBeNull());
+	});
+
+	// scenario: TAX-16
+	it("asks what arrived when an EUR invoice is paid into RSD, then or later", async () => {
+		const eur = { ...SENT, received_in: "RSD" };
+		api.commands.listInvoices.mockResolvedValue([
+			card({ path: SENT.path, number: "EX-01/26", status: "sent", owed: 120000 }),
+		]);
+		api.commands.loadInvoice.mockResolvedValue(eur);
+		const paidFile = (payment: object) => ({
+			...eur,
+			revision: "r2",
+			owed: 0,
+			invoice: { ...eur.invoice, status: "paid", payments: [payment] },
+		});
+		api.commands.recordPayment.mockResolvedValue({
+			kind: "saved",
+			file: paidFile({ date: "2026-12-09", amount: 120000 }),
+		});
+		render(Harness);
+		await fireEvent.click(
+			await screen.findByRole("button", { name: "PDF EX-01/26 for Example Ltd" }),
+		);
+		const pdf = await screen.findByRole("dialog", { name: "PDF of EX-01/26" });
+		await fireEvent.click(within(pdf).getByRole("button", { name: "Close" }));
+		await fireEvent.click(await screen.findByRole("button", { name: "Mark as paid" }));
+		const dialog = await screen.findByRole("dialog", { name: "Mark as paid" });
+		await fireEvent.input(within(dialog).getByLabelText("Arrived in RSD"), {
+			target: { value: "140,400.00" },
+		});
+		await fireEvent.click(within(dialog).getByRole("button", { name: "Record payment" }));
+		await tick();
+		expect(api.commands.recordPayment).toHaveBeenCalledWith(
+			SENT.path,
+			"r1",
+			expect.objectContaining({
+				amount: 120000,
+				received: 14040000,
+				received_currency: "RSD",
+			}),
+		);
+
+		// Left out then, it's added later from the payment's row.
+		api.commands.setPaymentReceived.mockResolvedValue({
+			kind: "saved",
+			file: paidFile({
+				date: "2026-12-09",
+				amount: 120000,
+				received: 14040000,
+				received_currency: "RSD",
+			}),
+		});
+		const add = await screen.findByRole("button", { name: /What arrived in RSD/ });
+		await fireEvent.click(add);
+		const later = await screen.findByRole("dialog", { name: "What arrived" });
+		await fireEvent.input(within(later).getByLabelText("Arrived in RSD"), {
+			target: { value: "140400" },
+		});
+		await fireEvent.click(within(later).getByRole("button", { name: "Save" }));
+		await waitFor(() =>
+			expect(api.commands.setPaymentReceived).toHaveBeenCalledWith(SENT.path, "r2", 0, {
+				amount: 14040000,
+				currency: "RSD",
+			}),
+		);
+		expect(await screen.findByText("140,400.00 RSD arrived")).toBeTruthy();
 	});
 
 	// scenario: PAY-04
@@ -1071,7 +1142,9 @@ describe("Invoices", () => {
 		await fireEvent.input(within(dialog).getByLabelText("Amount"), { target: { value: "5000" } });
 		await fireEvent.click(within(dialog).getByRole("button", { name: "Record payment" }));
 		expect(await within(dialog).findByRole("alert")).toBeTruthy();
-		expect(within(dialog).getByRole("alert").textContent).toMatch(/more than the outstanding amount/);
+		expect(within(dialog).getByRole("alert").textContent).toMatch(
+			/more than the outstanding amount/,
+		);
 	});
 
 	// scenario: PAY-05
@@ -1276,8 +1349,21 @@ describe("Invoices", () => {
 	// scenario: INV-23
 	it("narrows the list with a row of filters instead of a search box; they combine and Clear resets", async () => {
 		api.commands.listInvoices.mockResolvedValue([
-			card({ path: "i/1.toml", number: "EX-01", status: "sent", issue_date: "2026-02-03", total: 25000, owed: 25000 }),
-			card({ path: "i/2.toml", number: "EX-02", status: "paid", issue_date: "2026-03-03", total: 10000 }),
+			card({
+				path: "i/1.toml",
+				number: "EX-01",
+				status: "sent",
+				issue_date: "2026-02-03",
+				total: 25000,
+				owed: 25000,
+			}),
+			card({
+				path: "i/2.toml",
+				number: "EX-02",
+				status: "paid",
+				issue_date: "2026-03-03",
+				total: 10000,
+			}),
 			card({
 				path: "i/3.toml",
 				number: "SA-01",
@@ -1301,7 +1387,9 @@ describe("Invoices", () => {
 
 		const choose = async (label: string, option: string) => {
 			await fireEvent.click(screen.getByLabelText(label));
-			await fireEvent.pointerUp(await screen.findByRole("option", { name: option }), { pointerType: "mouse" });
+			await fireEvent.pointerUp(await screen.findByRole("option", { name: option }), {
+				pointerType: "mouse",
+			});
 		};
 		await choose("Status", "Outstanding");
 		await waitFor(() => expect(numbers()).toEqual(["EX-01", "SA-01"]));
@@ -1313,7 +1401,9 @@ describe("Invoices", () => {
 		// Dates: presets, or a custom range whose fields show only then.
 		expect(screen.queryByLabelText("Issued from")).toBeNull();
 		await choose("Date", "Custom range");
-		await fireEvent.input(await screen.findByLabelText("Issued from"), { target: { value: "2026-02-10" } });
+		await fireEvent.input(await screen.findByLabelText("Issued from"), {
+			target: { value: "2026-02-10" },
+		});
 		await fireEvent.input(screen.getByLabelText("Issued to"), { target: { value: "2026-12-31" } });
 		await waitFor(() => expect(numbers()).toEqual(["EX-02", "SA-01"]));
 		await fireEvent.input(screen.getByLabelText("Amount from"), { target: { value: "200" } });

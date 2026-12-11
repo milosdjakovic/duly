@@ -465,6 +465,33 @@
       "verify": ["macOS 26+: glass icon following the system", "Windows and Linux: the flat icon"],
       "spec": "work/features/F042-app-icon/spec.md",
       "note": "User asked 2026-12-11."
+    },
+    {
+      "id": "F043",
+      "area": "tax",
+      "title": "VAT limits: counted by payments received or invoices supplied, several per company, what arrived in another currency, presets by country",
+      "status": "passes",
+      "verify": ["Paid basis over a rolling 12 months", "Received amounts for other currencies", "Last year and this year limits", "Company form, payment dialog, Overview"],
+      "spec": "work/features/F043-threshold-limits/spec.md",
+      "note": "User asked 2026-12-11; decision 0029."
+    },
+    {
+      "id": "F044",
+      "area": "email",
+      "title": "Email templates in the app with a live preview; a placeholder picker on every field that takes placeholders (button at the label, / inline)",
+      "status": "todo",
+      "verify": ["Edit subject and body, see the email", "Placeholder + lists and inserts", "/ opens inline, Space or Esc keeps the text"],
+      "spec": "work/features/F044-email-templates/spec.md",
+      "note": "User asked 2026-12-11."
+    },
+    {
+      "id": "F045",
+      "area": "agents",
+      "title": "Import with an agent: instructions and a deterministic check for turning any sheet into the import format, import over MCP, each step committed to the vault history",
+      "status": "todo",
+      "verify": ["Agent instructions and check", "Import tools over MCP", "History commit per step"],
+      "spec": "work/features/F045-agent-import/spec.md",
+      "note": "User asked 2026-12-11."
     }
   ]
 }

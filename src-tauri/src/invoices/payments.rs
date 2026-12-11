@@ -21,6 +21,48 @@ pub struct NewPayment {
     pub amount: Option<i64>,
     pub method: Option<String>,
     pub note: Option<String>,
+    /// What arrived, when it was paid in another currency (F043): minor units of
+    /// `received_currency`.
+    #[specta(type = Option<f64>)]
+    #[serde(default)]
+    pub received: Option<i64>,
+    #[serde(default)]
+    pub received_currency: Option<String>,
+}
+
+/// What arrived for a payment in another currency, as the app sends it.
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+pub struct Received {
+    /// Minor units of `currency`.
+    #[specta(type = f64)]
+    pub amount: i64,
+    pub currency: String,
+}
+
+/// What arrived in another currency, checked: both or neither, more than zero, a currency other
+/// than the invoice's own (in its own, the payment's amount says it already).
+fn received_pair(
+    path: &str,
+    received: Option<i64>,
+    currency: Option<String>,
+    own: &str,
+) -> Result<(Option<i64>, Option<String>)> {
+    let currency = currency
+        .map(|c| c.trim().to_uppercase())
+        .filter(|c| !c.is_empty());
+    match (received, currency) {
+        (None, None) => Ok((None, None)),
+        (Some(r), Some(c)) if r > 0 && c != own => Ok((Some(r), Some(c))),
+        (Some(r), Some(_)) if r <= 0 => Err(refuse(path, "What arrived is more than zero.")),
+        (Some(_), Some(c)) => Err(refuse(
+            path,
+            format!("The invoice is in {c} already: the payment's amount is what arrived."),
+        )),
+        _ => Err(refuse(
+            path,
+            "What arrived needs both an amount and its currency.",
+        )),
+    }
 }
 
 /// The invoice's total.
@@ -238,12 +280,16 @@ pub fn record(
             ),
         ));
     }
+    let (received, received_currency) =
+        received_pair(path, new.received, new.received_currency, &currency)?;
     let text_or_none = |s: Option<String>| s.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty());
     inv.payments.push(Payment {
         date: date.format("%Y-%m-%d").to_string(),
         amount,
         method: text_or_none(new.method),
         note: text_or_none(new.note),
+        received,
+        received_currency,
         ..Default::default()
     });
     inv.status = status_from_payments(&inv, credited).into();
@@ -256,6 +302,53 @@ pub fn record(
             date.format("%Y-%m-%d")
         )),
     ));
+    vault.save(&p, &inv)?;
+    Ok(InvoiceSave::Saved {
+        file: Box::new(load(vault, path, today)?),
+    })
+}
+
+/// Sets or clears what arrived for payment number `index` (0 = the first): filled in later, from
+/// the bank statement (F043). The payment itself doesn't change.
+#[allow(clippy::too_many_arguments)]
+pub fn set_received(
+    vault: &Vault,
+    path: &str,
+    base: &str,
+    index: usize,
+    received: Option<i64>,
+    received_currency: Option<String>,
+    now: &str,
+    today: NaiveDate,
+) -> Result<InvoiceSave> {
+    let p = parse_path(path)?;
+    let Some((mut inv, text)) = vault.load_with_text::<Invoice>(&p)? else {
+        return Err(VaultError::NotFound {
+            path: path.to_owned(),
+        });
+    };
+    if revision(&text) != base {
+        return Ok(InvoiceSave::ChangedOnDisk);
+    }
+    let own = inv.currency.clone().unwrap_or_default();
+    let (received, received_currency) = received_pair(path, received, received_currency, &own)?;
+    let Some(payment) = inv.payments.get_mut(index) else {
+        return Err(refuse(path, "There's no such payment."));
+    };
+    payment.received = received;
+    payment.received_currency = received_currency.clone();
+    let detail = match (received, &received_currency) {
+        (Some(r), Some(c)) => format!(
+            "{} {c} arrived for the payment on {}",
+            money(r, c),
+            payment.date
+        ),
+        _ => format!(
+            "What arrived for the payment on {} was taken back",
+            payment.date
+        ),
+    };
+    inv.history.push(event(now, "received", Some(detail)));
     vault.save(&p, &inv)?;
     Ok(InvoiceSave::Saved {
         file: Box::new(load(vault, path, today)?),

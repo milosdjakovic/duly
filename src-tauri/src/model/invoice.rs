@@ -278,6 +278,13 @@ pub struct Payment {
     /// Path to a bank notice or statement.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proof: Option<String>,
+    /// What arrived, when it was paid in another currency: minor units of `received_currency`
+    /// (F043). A VAT limit counted by payments adds this.
+    #[specta(type = Option<f64>)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub received: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub received_currency: Option<String>,
     /// Keys the app doesn't know, kept with this item.
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
     pub extra: Extra,

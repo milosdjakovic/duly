@@ -63,7 +63,7 @@ fn adding_a_client_needs_only_a_name() {
     assert_eq!(slug, "example-technologies-ltd");
     assert_eq!(
         f.read("clients/example-technologies-ltd.toml"),
-        "format_version = 3\nname = \"Example Technologies Ltd\"\n"
+        "format_version = 4\nname = \"Example Technologies Ltd\"\n"
     );
     let cards = list(&f.vault).unwrap();
     assert_eq!(cards.len(), 1);
@@ -164,7 +164,7 @@ fn settings_that_differ_are_written_only_when_filled_in() {
     save(&f.vault, Some(&slug), client, None).unwrap();
     assert_eq!(
         f.read(&format!("clients/{slug}.toml")),
-        "format_version = 3\nname = \"Example\"\n"
+        "format_version = 4\nname = \"Example\"\n"
     );
 }
 
@@ -210,7 +210,7 @@ fn the_form_gets_each_companys_defaults() {
 #[test]
 fn keys_of_later_features_and_comments_are_kept() {
     let f = Fixture::new();
-    let original = r#"format_version = 3
+    let original = r#"format_version = 4
 name = "Example"   # as on their contract
 tax = "rs-services-abroad"
 language = "en"

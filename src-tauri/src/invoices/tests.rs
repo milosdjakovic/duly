@@ -13,11 +13,11 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// A copy of v3-sample: Acme Studio (RS) bills Example Technologies (GB, EUR, net 21 days).
+    /// A copy of v4-sample: Acme Studio (RS) bills Example Technologies (GB, EUR, net 21 days).
     fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
         copy(
-            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/vaults/v3-sample"),
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/vaults/v4-sample"),
             dir.path(),
         );
         let vault = Vault::new(FileVault::open(dir.path()).unwrap());
@@ -177,7 +177,7 @@ fn a_one_off_invoice_with_a_week_and_a_piece_of_work_saves_and_reads_back() {
     assert_eq!(file.path, "drafts/2026-12-08-example-tech.toml");
     assert_eq!(
         f.read("drafts/2026-12-08-example-tech.toml"),
-        r#"format_version = 3
+        r#"format_version = 4
 status = "draft"
 client = "example-tech"
 
@@ -983,8 +983,8 @@ fn a_sent_invoice_keeps_no_tax_and_no_due_date_when_rules_are_added_later() {
     // Later a 20 % default and terms of 14 days.
     f.edit(
         "tax.toml",
-        "format_version = 3\n",
-        "format_version = 3\ndefault = \"rs-standard\"\n",
+        "format_version = 4\n",
+        "format_version = 4\ndefault = \"rs-standard\"\n",
     );
     f.edit("vault.toml", "[old_terms]", "[terms]");
     let later = load(&f.vault, &sent.path, day("2026-12-20")).unwrap();
@@ -1094,6 +1094,7 @@ mod paying {
             amount,
             method: Some("bank".into()),
             note: None,
+            ..Default::default()
         };
         payments::record(
             &f.vault,
@@ -1124,6 +1125,120 @@ mod paying {
         assert!(
             text.contains("[[payments]]") && text.contains("status = \"paid\""),
             "{text}"
+        );
+    }
+
+    // scenario: TAX-16
+    #[test]
+    fn a_payment_can_record_what_arrived_in_another_currency_then_or_later() {
+        let f = Fixture::per_client();
+        let file = sent(&f);
+        // The company watches no limit in another currency: nothing to ask.
+        assert_eq!(file.received_in, None);
+        f.append(
+            "identities/acme-studio/identity.toml",
+            "\n[[tax_thresholds]]\namount = 800000000\ncurrency = \"RSD\"\nbasis = \"paid\"\n",
+        );
+        let file = crate::invoices::load(&f.vault, &file.path, day("2026-12-08")).unwrap();
+        assert_eq!(
+            file.received_in.as_deref(),
+            Some("RSD"),
+            "an EUR invoice, an RSD limit"
+        );
+        let p = NewPayment {
+            date: "2026-09-25".into(),
+            amount: Some(10000),
+            received: Some(1170000),
+            received_currency: Some("rsd".into()),
+            ..Default::default()
+        };
+        let paid = saved(
+            payments::record(
+                &f.vault,
+                &file.path,
+                &file.revision,
+                p,
+                NOW,
+                day("2026-12-08"),
+            )
+            .unwrap(),
+        );
+        let first = &paid.invoice.payments[0];
+        assert_eq!(
+            (first.received, first.received_currency.as_deref()),
+            (Some(1170000), Some("RSD"))
+        );
+
+        // In the invoice's own currency it says nothing new: refused.
+        let same = NewPayment {
+            date: "2026-09-26".into(),
+            amount: Some(100),
+            received: Some(100),
+            received_currency: Some("EUR".into()),
+            ..Default::default()
+        };
+        assert!(
+            payments::record(
+                &f.vault,
+                &paid.path,
+                &paid.revision,
+                same,
+                NOW,
+                day("2026-12-08")
+            )
+            .is_err()
+        );
+
+        // Filled in later, or taken back, on a payment already recorded.
+        let later = saved(
+            payments::set_received(
+                &f.vault,
+                &paid.path,
+                &paid.revision,
+                0,
+                Some(1180000),
+                Some("RSD".into()),
+                NOW,
+                day("2026-12-08"),
+            )
+            .unwrap(),
+        );
+        assert_eq!(later.invoice.payments[0].received, Some(1180000));
+        assert_eq!(
+            later.invoice.payments[0].amount, 10000,
+            "the payment itself stays"
+        );
+        let cleared = saved(
+            payments::set_received(
+                &f.vault,
+                &later.path,
+                &later.revision,
+                0,
+                None,
+                None,
+                NOW,
+                day("2026-12-08"),
+            )
+            .unwrap(),
+        );
+        assert_eq!(cleared.invoice.payments[0].received, None);
+        assert!(
+            !f.read(&cleared.path).contains("received ="),
+            "nothing left in the file"
+        );
+        assert!(
+            payments::set_received(
+                &f.vault,
+                &cleared.path,
+                &cleared.revision,
+                5,
+                Some(1),
+                Some("RSD".into()),
+                NOW,
+                day("2026-12-08")
+            )
+            .is_err(),
+            "no such payment"
         );
     }
 

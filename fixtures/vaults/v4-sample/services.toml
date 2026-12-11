@@ -1,0 +1,23 @@
+# Fictional sample price list for tests.
+format_version = 4
+
+[[services]]
+slug = "software-development"
+name = "Software Development Services"
+description = "Software Development Services ({{period.start}} - {{period.end}})"
+unit = "week"
+rate = 30000                     # 300.00 EUR
+currency = "EUR"
+internal_ref = "SD-1"            # a key the app doesn't know
+
+[[services]]
+slug = "product-development"
+name = "Product Development Services"
+unit = "fixed"
+currency = "EUR"
+
+[[client_rates]]
+client = "example-tech"
+service = "software-development"
+rate = 25000
+currency = "EUR"

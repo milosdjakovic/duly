@@ -133,7 +133,7 @@ fn every_fixture_file_parses_and_is_current_or_older() {
 // scenario: VAULT-06
 #[test]
 fn vault_settings_load_and_round_trip_byte_identical() {
-    let (_d, v) = sample("v3-sample");
+    let (_d, v) = sample("v4-sample");
     let path = VaultSettings::path();
     let before = text(&v, &path);
     let settings: VaultSettings = v.load(&path).unwrap().unwrap();
@@ -147,7 +147,7 @@ fn vault_settings_load_and_round_trip_byte_identical() {
 // scenario: VAULT-04
 #[test]
 fn changing_a_value_keeps_comments_and_other_lines() {
-    let (_d, v) = sample("v3-sample");
+    let (_d, v) = sample("v4-sample");
     let path = VaultSettings::path();
     let before = text(&v, &path);
     let mut settings: VaultSettings = v.load(&path).unwrap().unwrap();
@@ -163,7 +163,7 @@ fn unknown_keys_survive_at_top_level_and_nested() {
     v.store()
         .write(
             &path,
-            "format_version = 3\nname = \"A\"\nfrom_future = true # keep me\n\n\
+            "format_version = 4\nname = \"A\"\nfrom_future = true # keep me\n\n\
              [terms]\ntype = \"net\"\ndays = 14\ngrace = 3\n\n\
              [[items]]\nlabel = \"one\"\ncolor = \"red\"\n\n[extra]\nx = 1\n",
         )
@@ -175,7 +175,7 @@ fn unknown_keys_survive_at_top_level_and_nested() {
     v.save(&path, &thing).unwrap();
     assert_eq!(
         text(&v, &path),
-        "format_version = 3\nname = \"B\"\nfrom_future = true # keep me\n\n\
+        "format_version = 4\nname = \"B\"\nfrom_future = true # keep me\n\n\
          [terms]\ntype = \"net\"\ndays = 30\ngrace = 3\n\n\
          [[items]]\nlabel = \"uno\"\ncolor = \"red\"\n\n[extra]\nx = 1\n"
     );
@@ -189,7 +189,7 @@ fn clearing_a_known_field_removes_it() {
     v.store()
         .write(
             &path,
-            "format_version = 3\nname = \"A\"\nnote = \"hi\"\nmine = 1\n",
+            "format_version = 4\nname = \"A\"\nnote = \"hi\"\nmine = 1\n",
         )
         .unwrap();
     let mut thing: Thing = v.load(&path).unwrap().unwrap();
@@ -197,7 +197,7 @@ fn clearing_a_known_field_removes_it() {
     v.save(&path, &thing).unwrap();
     assert_eq!(
         text(&v, &path),
-        "format_version = 3\nname = \"A\"\nmine = 1\n"
+        "format_version = 4\nname = \"A\"\nmine = 1\n"
     );
 }
 
@@ -206,14 +206,14 @@ fn the_format_version_stays_when_a_record_is_saved_without_its_extras() {
     let (_d, v) = empty();
     let path = VaultSettings::path();
     v.store()
-        .write(&path, "format_version = 3\nname = \"A\"\n")
+        .write(&path, "format_version = 4\nname = \"A\"\n")
         .unwrap();
     let fresh = VaultSettings {
         name: Some("B".into()),
         ..VaultSettings::default()
     };
     v.save(&path, &fresh).unwrap();
-    assert_eq!(text(&v, &path), "format_version = 3\nname = \"B\"\n");
+    assert_eq!(text(&v, &path), "format_version = 4\nname = \"B\"\n");
 }
 
 #[test]
@@ -229,7 +229,7 @@ fn only_label_value_lists_are_written_inline() {
     v.save(&path, &thing).unwrap();
     assert_eq!(
         text(&v, &path),
-        "format_version = 3\nname = \"A\"\nitems = [\n  { label = \"x\" },\n]\n"
+        "format_version = 4\nname = \"A\"\nitems = [\n  { label = \"x\" },\n]\n"
     );
     let groups = Groups {
         groups: vec![Group {
@@ -241,7 +241,7 @@ fn only_label_value_lists_are_written_inline() {
     v.save(&p("things/g.toml"), &groups).unwrap();
     assert_eq!(
         text(&v, &p("things/g.toml")),
-        "format_version = 3\n\n[[groups]]\nname = \"eu\"\n"
+        "format_version = 4\n\n[[groups]]\nname = \"eu\"\n"
     );
 }
 
@@ -252,7 +252,7 @@ fn inline_tables_stay_inline() {
     v.store()
         .write(
             &path,
-            "format_version = 3\nname = \"A\"\nterms = { type = \"net\", days = 14, grace = 3 }\n",
+            "format_version = 4\nname = \"A\"\nterms = { type = \"net\", days = 14, grace = 3 }\n",
         )
         .unwrap();
     let mut thing: Thing = v.load(&path).unwrap().unwrap();
@@ -260,7 +260,7 @@ fn inline_tables_stay_inline() {
     v.save(&path, &thing).unwrap();
     assert_eq!(
         text(&v, &path),
-        "format_version = 3\nname = \"A\"\nterms = { type = \"net\", days = 30, grace = 3 }\n"
+        "format_version = 4\nname = \"A\"\nterms = { type = \"net\", days = 30, grace = 3 }\n"
     );
 }
 
@@ -284,7 +284,7 @@ fn adding_and_removing_array_elements_replaces_the_array() {
     assert_eq!(v.load::<Thing>(&path).unwrap().unwrap(), thing);
     thing.items.clear();
     v.save(&path, &thing).unwrap();
-    assert_eq!(text(&v, &path), "format_version = 3\nname = \"A\"\n");
+    assert_eq!(text(&v, &path), "format_version = 4\nname = \"A\"\n");
 }
 
 #[test]
@@ -298,7 +298,7 @@ fn new_file_has_version_first_and_new_tables_go_last() {
         items: vec![],
     };
     assert_eq!(v.save(&path, &thing).unwrap(), Saved::Written);
-    assert_eq!(text(&v, &path), "format_version = 3\nname = \"A\"\n");
+    assert_eq!(text(&v, &path), "format_version = 4\nname = \"A\"\n");
     thing.note = Some("n".into());
     thing.terms = Some(DueTerms {
         kind: "net".into(),
@@ -308,7 +308,7 @@ fn new_file_has_version_first_and_new_tables_go_last() {
     v.save(&path, &thing).unwrap();
     assert_eq!(
         text(&v, &path),
-        "format_version = 3\nname = \"A\"\nnote = \"n\"\n\n[terms]\ntype = \"net\"\ndays = 7\n"
+        "format_version = 4\nname = \"A\"\nnote = \"n\"\n\n[terms]\ntype = \"net\"\ndays = 7\n"
     );
 }
 
@@ -325,7 +325,7 @@ fn an_older_file_gets_the_current_version_when_saved_and_keeps_its_formatting() 
     v.save(&path, &thing).unwrap();
     assert_eq!(
         text(&v, &path),
-        "format_version = 3\nname = 'A'   # literal string\nnote = \"n\"\n"
+        "format_version = 4\nname = 'A'   # literal string\nnote = \"n\"\n"
     );
 }
 
@@ -440,16 +440,16 @@ fn clearing_a_table_keeps_keys_the_record_type_does_not_carry() {
     v.store()
         .write(
             &path,
-            "format_version = 3\nname = \"A\"\n\n[terms]\ntype = \"net\"\ngrace = 3\n",
+            "format_version = 4\nname = \"A\"\n\n[terms]\ntype = \"net\"\ngrace = 3\n",
         )
         .unwrap();
     let mut thing: Thing = v.load(&path).unwrap().unwrap();
     thing.terms = None;
     v.save(&path, &thing).unwrap();
     // `grace` is carried by DueTerms.extra, so it goes with the table.
-    assert_eq!(text(&v, &path), "format_version = 3\nname = \"A\"\n");
+    assert_eq!(text(&v, &path), "format_version = 4\nname = \"A\"\n");
     v.store()
-        .write(&path, "format_version = 3\nname = \"A\"\nmine = 1\n")
+        .write(&path, "format_version = 4\nname = \"A\"\nmine = 1\n")
         .unwrap();
     let thing: Thing = v.load(&path).unwrap().unwrap();
     v.save(
@@ -462,7 +462,7 @@ fn clearing_a_table_keeps_keys_the_record_type_does_not_carry() {
     .unwrap();
     assert_eq!(
         text(&v, &path),
-        "format_version = 3\nname = \"A\"\nmine = 1\nnote = \"n\"\n"
+        "format_version = 4\nname = \"A\"\nmine = 1\nnote = \"n\"\n"
     );
 }
 
@@ -506,7 +506,7 @@ fn extras_survive_a_trip_through_the_ui() {
     // The UI gets records as JSON and sends them back; dates and nested tables must survive.
     let (_d, v) = empty();
     let path = VaultSettings::path();
-    let original = "format_version = 3\nname = \"A\"\nsince = 2026-01-31\nlimits = { max = 3, tags = [\"x\"] }\n";
+    let original = "format_version = 4\nname = \"A\"\nsince = 2026-01-31\nlimits = { max = 3, tags = [\"x\"] }\n";
     v.store().write(&path, original).unwrap();
     let s: VaultSettings = v.load(&path).unwrap().unwrap();
     let json = serde_json::to_string(&s).unwrap();
@@ -518,7 +518,7 @@ fn extras_survive_a_trip_through_the_ui() {
 
 #[test]
 fn concurrent_saves_do_not_corrupt_the_file() {
-    let (_d, v) = sample("v3-sample");
+    let (_d, v) = sample("v4-sample");
     let v = std::sync::Arc::new(v);
     let threads: Vec<_> = (0..8)
         .map(|i| {
@@ -593,7 +593,7 @@ fn broken_files_give_errors_not_data_loss() {
 
 #[test]
 fn missing_record_loads_as_none_and_delete_moves_to_trash() {
-    let (d, v) = sample("v3-sample");
+    let (d, v) = sample("v4-sample");
     assert_eq!(v.load::<Thing>(&p("things/none.toml")).unwrap(), None);
     v.delete(&VaultSettings::path()).unwrap();
     assert_eq!(
@@ -628,6 +628,6 @@ fn a_v2_company_reads_as_v3_and_its_tax_keeps_its_meaning() {
     assert_eq!(company.tax_for(Some("GB")), Some("rs-not-vat-registered"));
     v.save(&path, &company).unwrap();
     let written = text(&v, &path);
-    assert!(written.starts_with("format_version = 3\n"), "{written}");
+    assert!(written.starts_with("format_version = 4\n"), "{written}");
     assert!(!written.contains("tax_abroad"), "{written}");
 }

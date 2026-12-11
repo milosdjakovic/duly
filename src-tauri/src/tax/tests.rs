@@ -26,7 +26,7 @@ impl Fixture {
     fn sample(&self) {
         let text = fs::read_to_string(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../fixtures/vaults/v3-sample/tax.toml"),
+                .join("../fixtures/vaults/v4-sample/tax.toml"),
         )
         .unwrap();
         self.put("tax.toml", &text);
@@ -58,11 +58,11 @@ fn without_a_file_there_are_no_codes_and_presets_for_the_companys_country() {
         ids.contains(&"eu-reverse-charge"),
         "any-country presets too"
     );
-    assert_eq!(rs.threshold.unwrap().amount, Some(800_000_000));
+    assert_eq!(rs.thresholds[0].amount, Some(800_000_000));
 
     let de = presets(Some("DE"));
     assert!(de.codes.iter().all(|p| p.country.is_none()));
-    assert!(de.threshold.is_none());
+    assert_eq!(de.thresholds.len(), 2, "last year and this year");
     // Every preset's wording is marked as not yet confirmed, and is consistent.
     for p in presets(Some("RS")).codes {
         let c = check(&p.code);
@@ -418,7 +418,7 @@ fn a_us_company_gets_presets_for_clients_at_home_and_abroad() {
     let ids: Vec<&str> = own.iter().map(|c| c.id.as_str()).collect();
     assert_eq!(ids, ["us-no-sales-tax", "us-outside-us-tax"]);
     assert!(us.codes.iter().all(|p| p.country.as_deref() != Some("RS")));
-    assert!(us.threshold.is_none(), "no VAT, no single threshold");
+    assert!(us.thresholds.is_empty(), "no VAT, no single threshold");
     for c in own {
         let checked = check(c);
         assert!(checked.unconfirmed, "{}", c.id);
@@ -448,4 +448,41 @@ fn a_company_naming_a_code_for_clients_abroad_uses_it() {
         uses(&f.vault, "rs-services-abroad").unwrap(),
         ["identities/acme/identity.toml"]
     );
+}
+
+// scenario: TAX-18
+#[test]
+fn limits_come_preset_by_the_company_s_country() {
+    let short = |c: &str| {
+        presets(Some(c))
+            .thresholds
+            .iter()
+            .map(|t| {
+                format!(
+                    "{} {} {} {}",
+                    t.amount.unwrap_or(0),
+                    t.currency.as_deref().unwrap_or(""),
+                    t.window.as_deref().unwrap_or(""),
+                    t.basis.as_deref().unwrap_or("")
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(short("rs"), ["800000000 RSD rolling paid"]);
+    assert_eq!(short("GB"), ["9000000 GBP rolling supplied"]);
+    assert_eq!(
+        short("DE"),
+        [
+            "2500000 EUR previous-year supplied",
+            "10000000 EUR calendar-year supplied"
+        ]
+    );
+    assert_eq!(
+        short("HR"),
+        [
+            "6000000 EUR previous-year supplied",
+            "6000000 EUR calendar-year supplied"
+        ]
+    );
+    assert!(short("FR").is_empty(), "not known: none");
 }

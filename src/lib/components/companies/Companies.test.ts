@@ -23,7 +23,7 @@ const api = vi.hoisted(() => ({
 		taxForCompany: vi.fn(async (): Promise<unknown> => []),
 		taxPresets: vi.fn<(country?: string | null) => Promise<unknown>>(async () => ({
 			codes: [],
-			threshold: null,
+			thresholds: [],
 		})),
 		clientPrices: vi.fn<(client?: string) => Promise<unknown>>(async () => []),
 		setUnsaved: vi.fn(async () => null),
@@ -86,7 +86,6 @@ async function saveWhenReady(call: { mock: { calls: unknown[] } }) {
 	await fireEvent.click(save());
 	await waitFor(() => expect(call.mock.calls.length).toBeGreaterThan(0));
 }
-
 
 describe("Companies list", () => {
 	// scenario: COMP-01
@@ -383,8 +382,8 @@ describe("Editing a company", () => {
 		});
 	});
 
-	// scenario: TAX-08
-	it("sets the company's tax code and the VAT threshold for its country", async () => {
+	// scenario: TAX-08, TAX-18
+	it("sets the company's tax code and the VAT limit preset for its country", async () => {
 		api.commands.loadTax.mockResolvedValue({
 			file: {
 				codes: [{ id: "rs-not-vat-registered", label: "Not in the VAT system", category: "O" }],
@@ -393,24 +392,61 @@ describe("Editing a company", () => {
 		});
 		api.commands.taxPresets.mockResolvedValue({
 			codes: [],
-			threshold: { amount: 800000000, currency: "RSD", window: "rolling", months: 12 },
+			thresholds: [
+				{ amount: 800000000, currency: "RSD", window: "rolling", months: 12, basis: "paid" },
+			],
 		});
 		await openAcme({ name: "Acme", country: "RS" });
 		await fireEvent.click(screen.getByLabelText("Clients in Serbia"));
 		const option = await screen.findByRole("option", { name: "Not in the VAT system" });
 		await fireEvent.pointerUp(option, { pointerType: "mouse" });
-		await fireEvent.click(screen.getByLabelText("Watch a VAT registration threshold"));
-		expect((screen.getByLabelText("Threshold") as HTMLInputElement).value).toBe("8000000.00");
+		await fireEvent.click(await screen.findByRole("button", { name: "Use the limit for Serbia" }));
+		const limit = screen.getByRole("group", { name: "VAT limit 1" });
+		expect((within(limit).getByLabelText("Amount") as HTMLInputElement).value).toBe("8000000.00");
+		expect(within(limit).getByLabelText("What counts").textContent).toContain("Payments received");
 		api.commands.saveCompany.mockResolvedValue({ result: "saved", slug: "acme", revision: "r2" });
 		await fireEvent.click(save());
 		const identity = api.commands.saveCompany.mock.calls[0][1];
 		expect(identity.tax).toBe("rs-not-vat-registered");
-		expect(identity.tax_threshold).toEqual({
-			amount: 800000000,
-			currency: "RSD",
-			window: "rolling",
-			months: 12,
+		expect(identity.tax_thresholds).toEqual([
+			{ amount: 800000000, currency: "RSD", window: "rolling", months: 12, basis: "paid" },
+		]);
+	});
+
+	// scenario: TAX-17
+	it("watches last year and this year as two limits", async () => {
+		await openAcme({ name: "Acme" });
+		await fireEvent.click(screen.getByRole("button", { name: "Add a VAT limit" }));
+		await fireEvent.click(screen.getByRole("button", { name: "Add a VAT limit" }));
+		const [first, second] = [
+			screen.getByRole("group", { name: "VAT limit 1" }),
+			screen.getByRole("group", { name: "VAT limit 2" }),
+		];
+		const pickIn = async (group: HTMLElement, field: string, name: string) => {
+			await fireEvent.click(within(group).getByLabelText(field));
+			await fireEvent.pointerUp(await screen.findByRole("option", { name }), {
+				pointerType: "mouse",
+			});
+			await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+		};
+		await fireEvent.input(within(first).getByLabelText("Name"), { target: { value: "Last year" } });
+		await fireEvent.input(within(first).getByLabelText("Amount"), { target: { value: "25000" } });
+		await pickIn(first, "Counted over", "Last calendar year");
+		expect(within(first).queryByLabelText("Months")).toBeNull();
+		await fireEvent.input(within(second).getByLabelText("Amount"), { target: { value: "100000" } });
+		await pickIn(second, "Counted over", "This calendar year");
+		await pickIn(second, "What counts", "Payments received");
+		api.commands.saveCompany.mockResolvedValue({ result: "saved", slug: "acme", revision: "r2" });
+		await fireEvent.click(save());
+		const limits = api.commands.saveCompany.mock.calls[0][1].tax_thresholds;
+		expect(limits).toHaveLength(2);
+		expect(limits[0]).toMatchObject({
+			label: "Last year",
+			amount: 2500000,
+			window: "previous-year",
 		});
+		expect(limits[0].months).toBeUndefined();
+		expect(limits[1]).toMatchObject({ amount: 10000000, window: "calendar-year", basis: "paid" });
 	});
 
 	// scenario: TAX-11
@@ -469,38 +505,46 @@ describe("Editing a company", () => {
 	});
 
 	// scenario: TAX-08
-	it("refuses a threshold that isn't an amount, and turning it off removes it", async () => {
+	it("refuses a limit that isn't an amount, keeps what it doesn't show, and Remove drops it", async () => {
 		await openAcme({
 			name: "Acme",
-			tax_threshold: { amount: 100, currency: "EUR", window: "calendar-year", note: "mine" },
+			tax_thresholds: [{ amount: 100, currency: "EUR", window: "calendar-year", note: "mine" }],
 		});
-		await fireEvent.input(screen.getByLabelText("Threshold"), { target: { value: "lots" } });
+		const limit = screen.getByRole("group", { name: "VAT limit 1" });
+		await fireEvent.input(within(limit).getByLabelText("Amount"), { target: { value: "lots" } });
 		await fireEvent.click(save());
 		expect(screen.getByText("Enter an amount, like 8000000.")).toBeTruthy();
 		expect(api.commands.saveCompany).not.toHaveBeenCalled();
 
-		await fireEvent.input(screen.getByLabelText("Threshold"), { target: { value: "85,000" } });
+		await fireEvent.input(within(limit).getByLabelText("Amount"), { target: { value: "85,000" } });
 		api.commands.saveCompany.mockResolvedValue({ result: "saved", slug: "acme", revision: "r2" });
 		await fireEvent.click(save());
-		expect(api.commands.saveCompany.mock.calls[0][1].tax_threshold).toEqual({
-			amount: 8500000,
-			currency: "EUR",
-			window: "calendar-year",
-			note: "mine",
-		});
+		expect(api.commands.saveCompany.mock.calls[0][1].tax_thresholds).toEqual([
+			{ amount: 8500000, currency: "EUR", window: "calendar-year", note: "mine" },
+		]);
+
+		// Saved, the form reads the company again: find the limit anew.
+		const again = await screen.findByRole("group", { name: "VAT limit 1" });
+		await fireEvent.click(within(again).getByRole("button", { name: "Remove this limit" }));
+		expect(screen.queryByRole("group", { name: "VAT limit 1" })).toBeNull();
+		api.commands.saveCompany.mockResolvedValue({ result: "saved", slug: "acme", revision: "r3" });
+		await fireEvent.click(save());
+		await waitFor(() => expect(api.commands.saveCompany).toHaveBeenCalledTimes(2));
+		expect("tax_thresholds" in api.commands.saveCompany.mock.calls[1][1]).toBe(false);
 	});
 
 	// scenario: TAX-08
-	it("needs an amount and whole months to watch a threshold", async () => {
+	it("needs an amount and whole months to watch a limit", async () => {
 		await openAcme({
 			name: "Acme",
-			tax_threshold: { amount: 100, currency: "EUR", window: "rolling" },
+			tax_thresholds: [{ amount: 100, currency: "EUR", window: "rolling" }],
 		});
-		await fireEvent.input(screen.getByLabelText("Threshold"), { target: { value: "" } });
+		const limit = screen.getByRole("group", { name: "VAT limit 1" });
+		await fireEvent.input(within(limit).getByLabelText("Amount"), { target: { value: "" } });
 		await fireEvent.click(save());
 		expect(screen.getByText("Enter an amount, like 8000000.")).toBeTruthy();
-		await fireEvent.input(screen.getByLabelText("Threshold"), { target: { value: "100" } });
-		await fireEvent.input(screen.getByLabelText("Months"), { target: { value: "12abc" } });
+		await fireEvent.input(within(limit).getByLabelText("Amount"), { target: { value: "100" } });
+		await fireEvent.input(within(limit).getByLabelText("Months"), { target: { value: "12abc" } });
 		await fireEvent.click(save());
 		expect(screen.getByText("Enter a number of months, like 12.")).toBeTruthy();
 		expect(api.commands.saveCompany).not.toHaveBeenCalled();
@@ -717,7 +761,7 @@ describe("Leaving with unsaved edits", () => {
 		const NOT_REG = { id: "rs-not-vat-registered", label: "Not in the VAT system", category: "O" };
 		api.commands.taxPresets.mockResolvedValue({
 			codes: [{ country: "RS", code: NOT_REG }],
-			threshold: null,
+			thresholds: [],
 		});
 		api.commands.loadTax.mockResolvedValue({ file: {}, revision: "none" });
 		api.commands.taxForCompany.mockResolvedValue([]);

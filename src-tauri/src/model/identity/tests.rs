@@ -36,11 +36,13 @@ fn the_documented_example_is_fully_understood() {
     assert_eq!(sending.account.as_deref(), Some("work-gmail"));
     assert_eq!(sending.template.as_deref(), Some("default"));
     assert_eq!(identity.tax.as_deref(), Some("rs-not-vat-registered"));
-    let threshold = identity.tax_threshold.as_ref().unwrap();
+    let threshold = &identity.tax_thresholds[0];
     assert_eq!(threshold.amount, Some(800_000_000));
     assert_eq!(threshold.currency.as_deref(), Some("RSD"));
     assert_eq!(threshold.window.as_deref(), Some("rolling"));
     assert_eq!(threshold.months, Some(12));
+    assert_eq!(threshold.basis.as_deref(), Some("paid"));
+    assert_eq!(threshold.label.as_deref(), Some("Last 12 months"));
     assert!(threshold.extra.is_empty());
     assert!(identity.ids.iter().all(|i| i.extra.is_empty()));
     assert!(
@@ -57,7 +59,7 @@ fn the_documented_example_is_fully_understood() {
 
 #[test]
 fn the_sample_company_saves_back_unchanged() {
-    let text = repo("fixtures/vaults/v3-sample/identities/acme-studio/identity.toml");
+    let text = repo("fixtures/vaults/v4-sample/identities/acme-studio/identity.toml");
     let (_d, vault) = vault_with(&text);
     let identity: Identity = vault.load(&path()).unwrap().unwrap();
     assert_eq!(identity.name, "ACME STUDIO DOO");
@@ -67,7 +69,7 @@ fn the_sample_company_saves_back_unchanged() {
 #[test]
 fn hand_edits_survive_an_edit_in_the_app() {
     let (d, vault) = vault_with(
-        r#"format_version = 3
+        r#"format_version = 4
 name = "Acme Studio"
 email = "old@example.com"   # billing inbox
 favourite_colour = "teal"
@@ -86,7 +88,7 @@ bank_note = "the old branch"
     let text = fs::read_to_string(d.path().join("identities/acme-studio/identity.toml")).unwrap();
     assert_eq!(
         text,
-        r#"format_version = 3
+        r#"format_version = 4
 name = "Acme Studio"
 email = "billing@example.com"   # billing inbox
 favourite_colour = "teal"

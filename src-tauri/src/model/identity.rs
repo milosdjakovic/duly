@@ -38,9 +38,9 @@ pub struct Identity {
     /// Tax code id for clients in any other country; none = the same as `tax`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tax_abroad: Option<String>,
-    /// A VAT registration threshold to watch (F032 shows the running total).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tax_threshold: Option<TaxThreshold>,
+    /// VAT registration limits to watch (F032, F043): Overview shows each one's running total.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tax_thresholds: Vec<TaxThreshold>,
     /// Registration and tax numbers, in print order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ids: Vec<Labeled>,
@@ -131,11 +131,19 @@ pub struct TaxThreshold {
     /// ISO 4217.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub currency: Option<String>,
-    /// `rolling` (any `months` in a row) | `calendar-year`.
+    /// `rolling` (any `months` in a row, up to today) | `calendar-year` (this one) |
+    /// `previous-year` (last calendar year).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub window: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub months: Option<u32>,
+    /// What counts: `paid` (payments by their date) or `supplied` (invoices by date of supply,
+    /// the default).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub basis: Option<String>,
+    /// A name for it, when a company watches more than one ("This year").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
     /// Keys the app doesn't know, kept with this table.
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
     pub extra: Extra,

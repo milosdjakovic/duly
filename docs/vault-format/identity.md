@@ -3,7 +3,7 @@
 One of the user's own companies (the FROM side). Logo and signature files sit next to it.
 
 ```toml
-format_version = 3
+format_version = 4
 name = "ACME STUDIO DOO"
 display_name = "Acme Studio"           # optional, for UI and emails
 country = "RS"
@@ -36,11 +36,13 @@ seq_padding = 2                        # minimum digits: 01 … 99, 100
 type = "net"
 days = 21
 
-[tax_threshold]                        # optional: watch a VAT registration threshold (F032 shows it)
+[[tax_thresholds]]                     # optional, any number: VAT registration limits (Overview shows each)
 amount = 800000000                     # minor units of `currency`: 8,000,000.00
 currency = "RSD"
-window = "rolling"                     # rolling (any `months` in a row) | calendar-year
+window = "rolling"                     # rolling (`months` up to today) | calendar-year | previous-year
 months = 12
+basis = "paid"                         # paid (payments by their date) | supplied (invoices by date of supply, the default)
+label = "Last 12 months"               # optional: a name, when there's more than one
 
 [sending]                              # how invoices from this company are emailed (F011)
 account = "work-gmail"                 # an [[email_accounts]] id in vault.toml; none = the first
@@ -91,7 +93,7 @@ show_on_pdf = "from"
 - **Tax (decision 0026):** `tax` names the code in `tax.toml` for clients in the company's
   country, `tax_abroad` the one for clients in any other country (step 5 of the chain in tax.md).
   Without `tax_abroad`, `tax` is for every client; a client with no country is at home. Leave
-  both out to let the rules by country decide. `[tax_threshold]` only records the threshold;
+  both out to let the rules by country decide. `[[tax_thresholds]]` only record the limits;
   codes say what counts toward it.
 - The default company is `default_identity` in `vault.toml`.
 

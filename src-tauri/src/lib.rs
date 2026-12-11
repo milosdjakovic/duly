@@ -114,6 +114,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::check_import,
             commands::run_import,
             commands::remove_payment,
+            commands::set_payment_received,
             commands::make_credit_note,
             commands::cancel_invoice,
             commands::unlock_invoice,

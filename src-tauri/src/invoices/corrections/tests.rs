@@ -81,6 +81,7 @@ fn nothing_paid_is_the_condition_for_cancelling_or_unlocking() {
         amount: Some(100),
         method: None,
         note: None,
+        ..Default::default()
     };
     let f = saved(payments::record(&vault, &f.path, &f.revision, new, NOW, day(TODAY)).unwrap());
     for err in [
@@ -254,6 +255,7 @@ fn a_sent_credit_note_lowers_what_is_owed_and_billed() {
                 amount: Some(amount),
                 method: None,
                 note: None,
+                ..Default::default()
             },
             NOW,
             day(TODAY),
@@ -315,6 +317,7 @@ fn pay(vault: &Vault, f: &InvoiceFile, amount: i64) -> InvoiceFile {
         amount: Some(amount),
         method: None,
         note: None,
+        ..Default::default()
     };
     saved(payments::record(vault, &f.path, &f.revision, new, NOW, day(TODAY)).unwrap())
 }

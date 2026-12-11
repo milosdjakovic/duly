@@ -707,6 +707,29 @@ pub async fn remove_payment(
     )
 }
 
+/// Sets or clears what arrived in another currency for payment number `index` (F043).
+#[tauri::command]
+#[specta::specta]
+pub async fn set_payment_received(
+    state: AppState<'_>,
+    path: String,
+    base: String,
+    index: u32,
+    received: Option<invoices::payments::Received>,
+) -> Result<InvoiceSave> {
+    let (amount, currency) = received.map_or((None, None), |r| (Some(r.amount), Some(r.currency)));
+    invoices::payments::set_received(
+        &lock(&state).records()?,
+        &path,
+        &base,
+        index as usize,
+        amount,
+        currency,
+        &now(),
+        today(),
+    )
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn delete_invoice_draft(state: AppState<'_>, path: String) -> Result<()> {

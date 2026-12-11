@@ -13,12 +13,13 @@ use super::{Result, VaultError, VaultPath};
 
 mod v1_to_v2;
 mod v2_to_v3;
+mod v3_to_v4;
 
 /// One migration step: upgrades a document of the given record kind by one version.
 type Migration = fn(kind: &str, doc: &mut DocumentMut) -> std::result::Result<(), String>;
 
 /// `MIGRATIONS[i]` upgrades version `i + 1` to `i + 2`.
-const MIGRATIONS: &[Migration] = &[v1_to_v2::migrate, v2_to_v3::migrate];
+const MIGRATIONS: &[Migration] = &[v1_to_v2::migrate, v2_to_v3::migrate, v3_to_v4::migrate];
 
 /// The format version this build reads and writes.
 pub const CURRENT: u32 = MIGRATIONS.len() as u32 + 1;

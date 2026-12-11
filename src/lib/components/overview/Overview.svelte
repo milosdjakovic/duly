@@ -64,11 +64,20 @@
 	const empty = $derived(
 		data && nothingToDo && !data.unpaid.length && !data.totals.length && !data.vat_limits.length,
 	);
-	/** "Last 12 months, 10 Dec 2025 to 9 Dec 2026", or "2026 so far". */
+	/** "Last 12 months, 10 Dec 2025 to 9 Dec 2026", "2026 so far" or "2025, last year", and what it
+	 * counts. */
 	const windowText = (l: VatLimit) =>
-		l.window === "calendar-year"
+		(l.window === "calendar-year"
 			? `${l.to.slice(0, 4)} so far`
-			: `Last ${l.months} months, ${formatDate(l.from)} to ${formatDate(l.to)}`;
+			: l.window === "previous-year"
+				? `${l.from.slice(0, 4)}, last year`
+				: `Last ${l.months} months, ${formatDate(l.from)} to ${formatDate(l.to)}`) +
+		(l.basis === "paid" ? ", payments received" : ", invoices supplied");
+	/** "VAT threshold", with the company when there are several, and the limit's own name. */
+	const limitTitle = (l: VatLimit, all: VatLimit[]) =>
+		["VAT threshold", new Set(all.map((x) => x.company)).size > 1 ? l.name : null, l.label]
+			.filter(Boolean)
+			.join(", ");
 	const percent = (bp: number) => `${Math.floor(bp / 100)} %`;
 
 	function made(paths: string[]) {
@@ -202,8 +211,8 @@
 			</section>
 		{/each}
 
-		{#each data.vat_limits as l (l.company)}
-			{@const title = data.vat_limits.length > 1 ? `VAT threshold, ${l.name}` : "VAT threshold"}
+		{#each data.vat_limits as l, i (`${l.company}-${i}`)}
+			{@const title = limitTitle(l, data.vat_limits)}
 			<section
 				aria-label={title}
 				class="flex flex-col gap-3 rounded-lg border border-border bg-card p-4"
@@ -258,6 +267,33 @@
 						{o.invoices === 1 ? "invoice" : "invoices"} in {o.currency}, not converted to {l.currency}.
 					</p>
 				{/each}
+				{#if l.missing.length}
+					{@const byCurrency = [...new Set(l.missing.map((m) => m.currency))].join(" and ")}
+					<p class="text-sm text-muted-foreground">
+						Not in the total: {l.missing.length}
+						{l.missing.length === 1 ? "payment" : "payments"} in {byCurrency} without what arrived in
+						{l.currency}. Add it from the invoice's payments.
+					</p>
+					<ul class="flex flex-col gap-2">
+						{#each l.missing as m, j (`${m.path}-${j}`)}
+							<li class="flex flex-wrap items-center justify-between gap-3 text-sm">
+								<span>
+									<span class="font-medium">{m.number}</span>
+									<span class="text-muted-foreground">
+										{formatMoney(Number(m.amount), m.currency)} paid {formatDate(m.date)}
+									</span>
+								</span>
+								<Button
+									variant="secondary"
+									aria-label="Open {m.number}"
+									onclick={() => shell?.openInvoice(m.path)}
+								>
+									Open
+								</Button>
+							</li>
+						{/each}
+					</ul>
+				{/if}
 			</section>
 		{/each}
 

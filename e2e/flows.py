@@ -664,22 +664,36 @@ def credit_note(ui):
 
 @flow
 def vat_limit(ui):
-    """TAX-08, TAX-13: watch the VAT limit from the company, then see it on Overview."""
+    """TAX-08, TAX-16, TAX-18: Serbia's limit from the company (payments received, last 12 months),
+    then on Overview, with an EUR payment's RSD added from the invoice."""
     go(ui, "Companies")
     ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await wait(300); return true')
     ui.js('await click("Edit ACME STUDIO DOO"); await until(() => field("Name").value === "ACME STUDIO DOO");'
           ' document.getElementById("c-tax").scrollIntoView(); await wait(300); return true')
-    ui.js('await click(field("Watch a VAT registration threshold")); await until(() => field("Threshold")?.value); return true')
-    ui.see("Use 8,000,000.00 RSD")
-    ui.js('await click("Use 8,000,000.00 RSD"); await wait(200);'
-          ' await click("Save"); await until(() => button("Save").disabled); return true')
+    ui.see("Use the limit for Serbia", "8,000,000.00 RSD, last 12 months, payments received")
+    ui.js('await click("Use the limit for Serbia"); await until(() => field("Amount")?.value); await wait(200); return true')
+    ui.shot("company limits")
+    ui.js('await click("Save"); await until(() => button("Save").disabled); return true')
     text = ui.file("identities/acme-studio/identity.toml")
-    for want in ("[tax_threshold]", "amount = 800000000", 'currency = "RSD"', 'window = "rolling"'):
+    for want in ("[[tax_thresholds]]", "amount = 800000000", 'currency = "RSD"', 'window = "rolling"', 'basis = "paid"'):
         ui.check(want in text, f"{want} in the company:\n{text}")
     ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); return true')
     go(ui, "Overview")
-    ui.see("VAT threshold", "of 8,000,000.00 RSD", "Last 12 months", "Not counted:", "like services abroad")
+    ui.see("VAT threshold", "of 8,000,000.00 RSD", "Last 12 months", "payments received")
     ui.shot("overview")
+    # Services abroad don't count here (their code says so), so nothing is missing. What arrived
+    # can still be added to an EUR payment: from the paid invoice's payments.
+    ui.js('await press("o", {metaKey: true}, window); await until(() => document.querySelector("[data-palette] [role=combobox]"));'
+          ' await fill(document.querySelector("[data-palette] [role=combobox]"), "EX-02/26"); await wait(300);'
+          ' await press("Enter", {}, document.querySelector("[data-palette] [role=combobox]"));'
+          ' await until(() => text().includes("Paid in full"), 10000); return true')
+    ui.js('[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Add what arrived").click();'
+          ' await until(() => field("Arrived in RSD")); await fill("Arrived in RSD", "4685.50");'
+          ' await click("Save"); await until(() => text().includes("4,685.50 RSD arrived"), 10000); return true')
+    ui.shot("payment arrived")
+    text = ui.file("invoices/acme-studio/2026/ex-02-26.toml")
+    for want in ("received = 468550", 'received_currency = "RSD"', 'event = "received"'):
+        ui.check(want in text, f"{want} in the invoice:\n{text}")
 
 
 @flow

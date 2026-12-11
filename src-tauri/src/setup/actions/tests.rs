@@ -48,7 +48,7 @@ fn creating_a_vault_in_a_new_folder_writes_only_the_vault_files() {
     assert_eq!(create(&root, "Invoices", false).unwrap(), ready("Invoices"));
     assert_eq!(
         fs::read_to_string(root.join("vault.toml")).unwrap(),
-        "format_version = 3\nname = \"Invoices\"\n"
+        "format_version = 4\nname = \"Invoices\"\n"
     );
     assert_eq!(
         names(d.path()),
@@ -122,7 +122,7 @@ fn making_a_folder_a_vault_adds_only_vault_toml_and_the_guide() {
     expected.push(("CLAUDE.md".into(), "@AGENTS.md\n".into()));
     expected.push((
         "vault.toml".into(),
-        "format_version = 3\nname = \"Invoices Drive\"\n".into(),
+        "format_version = 4\nname = \"Invoices Drive\"\n".into(),
     ));
     expected.sort();
     assert_eq!(listing(&root), expected);
@@ -163,7 +163,7 @@ fn repair_keeps_the_broken_file_and_writes_a_fresh_one() {
     );
     assert_eq!(
         fs::read_to_string(root.join("vault.toml")).unwrap(),
-        "format_version = 3\nname = \"Invoices\"\n"
+        "format_version = 4\nname = \"Invoices\"\n"
     );
     assert_eq!(
         fs::read_to_string(root.join("clients/a.toml")).unwrap(),

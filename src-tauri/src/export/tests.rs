@@ -23,7 +23,7 @@ fn the_csv_has_a_row_per_invoice_issued_in_the_range_and_no_drafts() {
     fs::create_dir_all(_dir.path().join("drafts")).unwrap();
     fs::write( // allow-direct-write
         _dir.path().join("drafts/d1.toml"),
-        "format_version = 3\nstatus = \"draft\"\nidentity = \"acme-studio\"\nclient = \"example-tech\"\ncurrency = \"EUR\"\nissue_date = \"2026-09-15\"\n",
+        "format_version = 4\nstatus = \"draft\"\nidentity = \"acme-studio\"\nclient = \"example-tech\"\ncurrency = \"EUR\"\nissue_date = \"2026-09-15\"\n",
     )
     .unwrap();
     let csv = invoices_csv(

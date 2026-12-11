@@ -135,6 +135,8 @@ export const commands = {
 	runImport: (file: string, options?: InvokeOptions) => __TAURI_INVOKE<ImportRow_Serialize[]>("run_import", { file }, options),
 	/**  Takes back payment number `index` (from 0) on an invoice. */
 	removePayment: (path: string, base: string, index: number, options?: InvokeOptions) => __TAURI_INVOKE<InvoiceSave_Serialize>("remove_payment", { path, base, index }, options),
+	/**  Sets or clears what arrived in another currency for payment number `index` (F043). */
+	setPaymentReceived: (path: string, base: string, index: number, received: Received | null, options?: InvokeOptions) => __TAURI_INVOKE<InvoiceSave_Serialize>("set_payment_received", { path, base, index, received }, options),
 	/**  A draft credit note correcting the sent invoice at `path` (F012). */
 	makeCreditNote: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<InvoiceFile_Serialize>("make_credit_note", { path }, options),
 	/**  Cancels a sent invoice with nothing paid; `reason` goes into its history (F012). */
@@ -1465,8 +1467,8 @@ export type Identity_Deserialize = {
 	tax?: string | null,
 	/**  Tax code id for clients in any other country; none = the same as `tax`. */
 	tax_abroad?: string | null,
-	/**  A VAT registration threshold to watch (F032 shows the running total). */
-	tax_threshold?: TaxThreshold_Deserialize | null,
+	/**  VAT registration limits to watch (F032, F043): Overview shows each one's running total. */
+	tax_thresholds?: TaxThreshold_Deserialize[],
 	/**  Registration and tax numbers, in print order. */
 	ids?: Labeled_Deserialize[],
 	numbering?: Numbering_Deserialize | null,
@@ -1501,8 +1503,8 @@ export type Identity_Serialize = {
 	tax?: string,
 	/**  Tax code id for clients in any other country; none = the same as `tax`. */
 	tax_abroad?: string,
-	/**  A VAT registration threshold to watch (F032 shows the running total). */
-	tax_threshold?: TaxThreshold_Serialize,
+	/**  VAT registration limits to watch (F032, F043): Overview shows each one's running total. */
+	tax_thresholds?: TaxThreshold_Serialize[],
 	/**  Registration and tax numbers, in print order. */
 	ids?: Labeled_Serialize[],
 	numbering?: Numbering_Serialize,
@@ -1534,8 +1536,8 @@ export type Identity_Serialize = {
 	tax?: string,
 	/**  Tax code id for clients in any other country; none = the same as `tax`. */
 	tax_abroad?: string,
-	/**  A VAT registration threshold to watch (F032 shows the running total). */
-	tax_threshold?: TaxThreshold_Serialize,
+	/**  VAT registration limits to watch (F032, F043): Overview shows each one's running total. */
+	tax_thresholds?: TaxThreshold_Serialize[],
 	/**  Registration and tax numbers, in print order. */
 	ids?: Labeled_Serialize[],
 	numbering?: Numbering_Serialize,
@@ -1748,6 +1750,11 @@ export type InvoiceFile_Deserialize = {
 	overdue: boolean,
 	/**  What its sent credit notes take off. */
 	credited: number | null,
+	/**
+	 *  The currency money arrives in when it's paid, if that isn't the invoice's own: its
+	 *  company's VAT limit currency (F043). A payment then asks what arrived.
+	 */
+	received_in?: string | null,
 };
 
 /**  An invoice and what it shows. */
@@ -1762,6 +1769,11 @@ export type InvoiceFile_Serialize = {
 	overdue: boolean,
 	/**  What its sent credit notes take off. */
 	credited: number | null,
+	/**
+	 *  The currency money arrives in when it's paid, if that isn't the invoice's own: its
+	 *  company's VAT limit currency (F043). A payment then asks what arrived.
+	 */
+	received_in: string | null,
 };
 
 /**  What a number was made from, so the next one in its series is found without parsing numbers. */
@@ -2149,6 +2161,17 @@ export type MenuPicked = {
 	action: MenuAction,
 };
 
+/**  A payment in another currency whose amount in the limit's currency isn't known. */
+export type Missing = {
+	/**  The invoice's number and file. */
+	number: string,
+	path: string,
+	/**  The payment's date and amount, in the invoice's currency. */
+	date: string,
+	amount: number | null,
+	currency: string,
+};
+
 /**  Why a number can't be given yet. */
 export type Need = Need_Serialize | Need_Deserialize;
 
@@ -2189,6 +2212,12 @@ export type NewPayment_Deserialize = {
 	amount?: number | null,
 	method?: string | null,
 	note?: string | null,
+	/**
+	 *  What arrived, when it was paid in another currency (F043): minor units of
+	 *  `received_currency`.
+	 */
+	received?: number | null,
+	received_currency?: string | null,
 };
 
 /**  A payment as typed in the app. */
@@ -2199,6 +2228,12 @@ export type NewPayment_Serialize = {
 	amount: number | null,
 	method: string | null,
 	note: string | null,
+	/**
+	 *  What arrived, when it was paid in another currency (F043): minor units of
+	 *  `received_currency`.
+	 */
+	received: number | null,
+	received_currency: string | null,
 };
 
 /**  The last vault couldn't be opened at start. */
@@ -2365,6 +2400,12 @@ export type Payment_Deserialize = {
 	note?: string | null,
 	/**  Path to a bank notice or statement. */
 	proof?: string | null,
+	/**
+	 *  What arrived, when it was paid in another currency: minor units of `received_currency`
+	 *  (F043). A VAT limit counted by payments adds this.
+	 */
+	received?: number | null,
+	received_currency?: string | null,
 } & Extra;
 
 /**  Money received for an invoice, in its currency. */
@@ -2378,6 +2419,12 @@ export type Payment_Serialize = {
 	note?: string,
 	/**  Path to a bank notice or statement. */
 	proof?: string,
+	/**
+	 *  What arrived, when it was paid in another currency: minor units of `received_currency`
+	 *  (F043). A VAT limit counted by payments adds this.
+	 */
+	received?: number | null,
+	received_currency?: string,
 } & Extra | {
 	/**  YYYY-MM-DD. */
 	date: string,
@@ -2388,6 +2435,12 @@ export type Payment_Serialize = {
 	note?: string,
 	/**  Path to a bank notice or statement. */
 	proof?: string,
+	/**
+	 *  What arrived, when it was paid in another currency: minor units of `received_currency`
+	 *  (F043). A VAT limit counted by payments adds this.
+	 */
+	received?: number | null,
+	received_currency?: string,
 };
 
 /**  What a PDF export by range did. */
@@ -2456,6 +2509,13 @@ export type Problem_Serialize = {
 
 /**  The user asked to quit or close the window while the UI has unsaved edits. */
 export type QuitRequested = null;
+
+/**  What arrived for a payment in another currency, as the app sends it. */
+export type Received = {
+	/**  Minor units of `currency`. */
+	amount: number | null,
+	currency: string,
+};
 
 export type RecentEntry = {
 	path: string,
@@ -2980,15 +3040,15 @@ export type TaxPresets = TaxPresets_Serialize | TaxPresets_Deserialize;
 /**  Presets for the company's country, plus ones for any country. Copies, never links. */
 export type TaxPresets_Deserialize = {
 	codes: TaxPreset_Deserialize[],
-	/**  The country's VAT registration threshold, if the app knows it. */
-	threshold?: TaxThreshold_Deserialize | null,
+	/**  The country's VAT registration limits, if the app knows them: starting points to check. */
+	thresholds: TaxThreshold_Deserialize[],
 };
 
 /**  Presets for the company's country, plus ones for any country. Copies, never links. */
 export type TaxPresets_Serialize = {
 	codes: TaxPreset_Serialize[],
-	/**  The country's VAT registration threshold, if the app knows it. */
-	threshold: TaxThreshold_Serialize | null,
+	/**  The country's VAT registration limits, if the app knows them: starting points to check. */
+	thresholds: TaxThreshold_Serialize[],
 };
 
 /**  `tax.toml` opened for editing. A missing file is an empty one. */
@@ -3050,9 +3110,19 @@ export type TaxThreshold_Deserialize = {
 	amount?: number | null,
 	/**  ISO 4217. */
 	currency?: string | null,
-	/**  `rolling` (any `months` in a row) | `calendar-year`. */
+	/**
+	 *  `rolling` (any `months` in a row, up to today) | `calendar-year` (this one) |
+	 *  `previous-year` (last calendar year).
+	 */
 	window?: string | null,
 	months?: number | null,
+	/**
+	 *  What counts: `paid` (payments by their date) or `supplied` (invoices by date of supply,
+	 *  the default).
+	 */
+	basis?: string | null,
+	/**  A name for it, when a company watches more than one ("This year"). */
+	label?: string | null,
 } & Extra;
 
 /**  Turnover above which VAT registration becomes mandatory. Codes say what counts toward it. */
@@ -3061,17 +3131,37 @@ export type TaxThreshold_Serialize = {
 	amount?: number | null,
 	/**  ISO 4217. */
 	currency?: string,
-	/**  `rolling` (any `months` in a row) | `calendar-year`. */
+	/**
+	 *  `rolling` (any `months` in a row, up to today) | `calendar-year` (this one) |
+	 *  `previous-year` (last calendar year).
+	 */
 	window?: string,
 	months?: number,
+	/**
+	 *  What counts: `paid` (payments by their date) or `supplied` (invoices by date of supply,
+	 *  the default).
+	 */
+	basis?: string,
+	/**  A name for it, when a company watches more than one ("This year"). */
+	label?: string,
 } & Extra | {
 	/**  Minor units of `currency`. */
 	amount?: number | null,
 	/**  ISO 4217. */
 	currency?: string,
-	/**  `rolling` (any `months` in a row) | `calendar-year`. */
+	/**
+	 *  `rolling` (any `months` in a row, up to today) | `calendar-year` (this one) |
+	 *  `previous-year` (last calendar year).
+	 */
 	window?: string,
 	months?: number,
+	/**
+	 *  What counts: `paid` (payments by their date) or `supplied` (invoices by date of supply,
+	 *  the default).
+	 */
+	basis?: string,
+	/**  A name for it, when a company watches more than one ("This year"). */
+	label?: string,
 };
 
 /**  Every list given must match. */
@@ -3130,12 +3220,16 @@ export type VatLimit_Deserialize = {
 	/**  The company's slug and name. */
 	company: string,
 	name: string,
+	/**  The limit's own name, when the company has more than one. */
+	label?: string | null,
+	/**  `paid` or `supplied`. */
+	basis: string,
 	amount: number | null,
 	currency: string,
 	/**  The window, both days in it: YYYY-MM-DD. */
 	from: string,
 	to: string,
-	/**  `rolling` or `calendar-year`, and the months of a rolling one. */
+	/**  `rolling`, `calendar-year` or `previous-year`, and the months of a rolling one. */
 	window: string,
 	months?: number | null,
 	/**  What counts, in `currency`. */
@@ -3152,6 +3246,8 @@ export type VatLimit_Deserialize = {
 	level: string,
 	/**  Invoices in other currencies whose lines would count: not converted, so not added. */
 	other_currencies: OtherCurrency[],
+	/**  Paid limits: payments in another currency without what arrived, so not added. */
+	missing: Missing[],
 };
 
 /**  One company's limit and where it stands. */
@@ -3159,12 +3255,16 @@ export type VatLimit_Serialize = {
 	/**  The company's slug and name. */
 	company: string,
 	name: string,
+	/**  The limit's own name, when the company has more than one. */
+	label: string | null,
+	/**  `paid` or `supplied`. */
+	basis: string,
 	amount: number | null,
 	currency: string,
 	/**  The window, both days in it: YYYY-MM-DD. */
 	from: string,
 	to: string,
-	/**  `rolling` or `calendar-year`, and the months of a rolling one. */
+	/**  `rolling`, `calendar-year` or `previous-year`, and the months of a rolling one. */
 	window: string,
 	months: number | null,
 	/**  What counts, in `currency`. */
@@ -3181,6 +3281,8 @@ export type VatLimit_Serialize = {
 	level: string,
 	/**  Invoices in other currencies whose lines would count: not converted, so not added. */
 	other_currencies: OtherCurrency[],
+	/**  Paid limits: payments in another currency without what arrived, so not added. */
+	missing: Missing[],
 };
 
 /**  One commit, for Settings → Vault → History. */

@@ -46,8 +46,8 @@ pub struct TaxPreset {
 #[derive(Debug, Clone, PartialEq, Serialize, specta::Type)]
 pub struct TaxPresets {
     pub codes: Vec<TaxPreset>,
-    /// The country's VAT registration threshold, if the app knows it.
-    pub threshold: Option<TaxThreshold>,
+    /// The country's VAT registration limits, if the app knows them: starting points to check.
+    pub thresholds: Vec<TaxThreshold>,
 }
 
 /// What deleting a code did.
@@ -331,17 +331,57 @@ pub fn presets(country: Option<&str>) -> TaxPresets {
         .into_iter()
         .filter(|p| p.country.is_none() || p.country == country)
         .collect();
-    let threshold = match country.as_deref() {
-        Some("RS") => Some(TaxThreshold {
-            amount: Some(800_000_000),
-            currency: Some("RSD".into()),
-            window: Some("rolling".into()),
-            months: Some(12),
+    let limit = |amount: i64, currency: &str, window: &str, basis: &str, label: Option<&str>| {
+        TaxThreshold {
+            amount: Some(amount),
+            currency: Some(currency.into()),
+            window: Some(window.into()),
+            months: (window == "rolling").then_some(12),
+            basis: Some(basis.into()),
+            label: label.map(Into::into),
             ..Default::default()
-        }),
-        _ => None,
+        }
     };
-    TaxPresets { codes, threshold }
+    // Starting points (F043, decision 0029): amounts and rules as published, to check with an
+    // accountant.
+    let thresholds = match country.as_deref() {
+        Some("RS") => vec![limit(800_000_000, "RSD", "rolling", "paid", None)],
+        Some("GB") => vec![limit(9_000_000, "GBP", "rolling", "supplied", None)],
+        Some("DE") => vec![
+            limit(
+                2_500_000,
+                "EUR",
+                "previous-year",
+                "supplied",
+                Some("Last year"),
+            ),
+            limit(
+                10_000_000,
+                "EUR",
+                "calendar-year",
+                "supplied",
+                Some("This year"),
+            ),
+        ],
+        Some("HR") => vec![
+            limit(
+                6_000_000,
+                "EUR",
+                "previous-year",
+                "supplied",
+                Some("Last year"),
+            ),
+            limit(
+                6_000_000,
+                "EUR",
+                "calendar-year",
+                "supplied",
+                Some("This year"),
+            ),
+        ],
+        _ => Vec::new(),
+    };
+    TaxPresets { codes, thresholds }
 }
 
 fn all_presets() -> Vec<TaxPreset> {

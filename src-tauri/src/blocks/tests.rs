@@ -66,12 +66,12 @@ fn a_v1_vault_gets_a_block_for_each_note_group_once() {
     assert_eq!(block.when.unwrap().country_groups, ["eu"]);
     assert!(
         f.read("blocks/eu-note.toml")
-            .starts_with("format_version = 3\n")
+            .starts_with("format_version = 4\n")
     );
 
     let settings = f.read("vault.toml");
     assert!(!settings.contains("note_groups"), "{settings}");
-    assert!(settings.contains("format_version = 3"), "{settings}");
+    assert!(settings.contains("format_version = 4"), "{settings}");
     assert!(settings.contains("[country_groups]"), "{settings}");
     // The rest of the file is as it was, comments included.
     assert!(settings.contains("date_format = \"DD/MM/YYYY\"          # default for placeholders"));
@@ -332,7 +332,7 @@ fn a_new_block_gets_a_file_named_after_its_title_and_only_what_was_filled_in() {
     assert_eq!(slug, "purpose-code");
     assert_eq!(
         f.read("blocks/purpose-code.toml"),
-        "format_version = 3\ntitle = \"Purpose code\"\ntext = \"\"\"\nLine one\nLine two\"\"\"\n\n[[fields]]\nkey = \"purpose_code\"\nlabel = \"Purpose code\"\nvalue = \"280\"\n\n[when]\ncountries = [\"DE\"]\n"
+        "format_version = 4\ntitle = \"Purpose code\"\ntext = \"\"\"\nLine one\nLine two\"\"\"\n\n[[fields]]\nkey = \"purpose_code\"\nlabel = \"Purpose code\"\nvalue = \"280\"\n\n[when]\ncountries = [\"DE\"]\n"
     );
     // A second one with the same title gets its own file.
     let SaveResult::Saved { slug: second, .. } = save(&f.vault, None, block, None).unwrap() else {
@@ -357,7 +357,7 @@ fn a_new_block_gets_a_file_named_after_its_title_and_only_what_was_filled_in() {
 
 #[test]
 fn hand_written_keys_survive_an_edit() {
-    let f = Fixture::sample("v3-sample");
+    let f = Fixture::sample("v4-sample");
     let opened = load(&f.vault, "purpose-code").unwrap();
     let mut block = opened.block;
     block.order = Some(20);
@@ -375,7 +375,7 @@ fn hand_written_keys_survive_an_edit() {
 
 #[test]
 fn the_list_is_in_print_order_with_unreadable_files_last() {
-    let f = Fixture::sample("v3-sample");
+    let f = Fixture::sample("v4-sample");
     f.put("blocks/broken.toml", "title = \n");
     let list = list(&f.vault).unwrap();
     let slugs: Vec<_> = list.iter().map(|c| c.slug.as_str()).collect();
@@ -385,7 +385,7 @@ fn the_list_is_in_print_order_with_unreadable_files_last() {
 
 #[test]
 fn a_block_a_client_lists_or_leaves_out_is_not_deleted() {
-    let f = Fixture::sample("v3-sample");
+    let f = Fixture::sample("v4-sample");
     assert_eq!(
         delete(&f.vault, "purpose-code").unwrap(),
         BlockDeleteResult::InUse {
@@ -429,7 +429,7 @@ fn presets_are_editable_copies_for_any_country() {
 
 #[test]
 fn chosen_reads_the_vault() {
-    let f = Fixture::sample("v3-sample");
+    let f = Fixture::sample("v4-sample");
     let c = client("DE");
     let chosen = chosen(
         &f.vault,
@@ -445,7 +445,7 @@ fn chosen_reads_the_vault() {
 // scenario: INV-08
 #[test]
 fn country_groups_are_added_edited_and_deleted_unless_a_block_names_them() {
-    let f = Fixture::sample("v3-sample");
+    let f = Fixture::sample("v4-sample");
     let state = load_groups(&f.vault).unwrap();
     assert_eq!(state.groups["eu"].len(), 5);
     let GroupChange::Done { revision } = save_group(
@@ -489,7 +489,7 @@ fn country_groups_are_added_edited_and_deleted_unless_a_block_names_them() {
 
 #[test]
 fn the_client_form_sees_which_automatic_blocks_apply_to_them() {
-    let f = Fixture::sample("v3-sample");
+    let f = Fixture::sample("v4-sample");
     let rows = for_client(&f.vault, Some("example-tech"), &client("FR")).unwrap();
     let view: Vec<_> = rows
         .iter()

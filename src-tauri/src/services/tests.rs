@@ -26,7 +26,7 @@ impl Fixture {
     fn sample(&self, name: &str) {
         let text = fs::read_to_string(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../fixtures/vaults/v3-sample")
+                .join("../fixtures/vaults/v4-sample")
                 .join(name),
         )
         .unwrap();
@@ -73,7 +73,7 @@ fn adding_a_service_needs_only_a_name() {
     let text = f.read("services.toml");
     assert_eq!(
         text,
-        "format_version = 3\n\n[[services]]\nslug = \"software-development\"\nname = \"Software Development\"\n"
+        "format_version = 4\n\n[[services]]\nslug = \"software-development\"\nname = \"Software Development\"\n"
     );
     assert_eq!(
         list(&f.vault).unwrap().cards[0].name,
@@ -160,7 +160,7 @@ fn a_comment_stays_with_its_client_price() {
     let f = Fixture::new();
     f.put(
         "services.toml",
-        "format_version = 3\n\n[[services]]\nslug = \"dev\"\nname = \"Dev\"\n\n\
+        "format_version = 4\n\n[[services]]\nslug = \"dev\"\nname = \"Dev\"\n\n\
          # price for a\n[[client_rates]]\nclient = \"a\"\nservice = \"dev\"\nrate = 100\n\n\
          # price for b\n[[client_rates]]\nclient = \"b\"\nservice = \"dev\"\nrate = 200\n",
     );

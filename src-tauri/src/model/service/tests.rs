@@ -30,7 +30,7 @@ fn the_documented_example_is_fully_understood() {
 #[test]
 fn the_sample_price_list_saves_back_unchanged() {
     let dir = tempfile::tempdir().unwrap();
-    let text = repo("fixtures/vaults/v3-sample/services.toml");
+    let text = repo("fixtures/vaults/v4-sample/services.toml");
     fs::write(dir.path().join("services.toml"), &text).unwrap(); // allow-direct-write
     let vault = Vault::new(FileVault::open(dir.path()).unwrap());
     let list: ServiceList = vault.load(&ServiceList::path()).unwrap().unwrap();

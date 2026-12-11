@@ -1,0 +1,23 @@
+format_version = 4
+number = "AS-37/2026"
+kind = "invoice"
+status = "draft"
+identity = "acme-studio"
+client = "example-tech"
+currency = "EUR"
+issue_date = "2026-09-11"
+due_date = "2026-10-02"
+period = { start = "2026-09-07", end = "2026-09-11" }
+
+[snapshot.from]
+name = "ACME STUDIO DOO"
+
+[snapshot.to]
+name = "EXAMPLE TECHNOLOGIES LTD"
+
+[[lines]]
+description = "Software Development Services (07/09/2026 - 11/09/2026)"
+quantity = 1
+unit = "week"
+rate = 30000
+amount = 30000

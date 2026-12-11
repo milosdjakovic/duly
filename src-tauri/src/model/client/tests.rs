@@ -61,7 +61,7 @@ fn the_documented_example_is_understood_and_later_keys_are_kept() {
 
 #[test]
 fn the_sample_client_saves_back_unchanged() {
-    let text = repo("fixtures/vaults/v3-sample/clients/example-tech.toml");
+    let text = repo("fixtures/vaults/v4-sample/clients/example-tech.toml");
     let (_d, vault) = vault_with(&text);
     let client: Client = vault.load(&path()).unwrap().unwrap();
     assert_eq!(client.name, "EXAMPLE TECHNOLOGIES LTD");

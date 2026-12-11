@@ -65,6 +65,9 @@ pub struct InvoiceFile {
     /// What its sent credit notes take off.
     #[specta(type = f64)]
     pub credited: i64,
+    /// The currency money arrives in when it's paid, if that isn't the invoice's own: its
+    /// company's VAT limit currency (F043). A payment then asks what arrived.
+    pub received_in: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, specta::Type)]
@@ -355,15 +358,28 @@ pub fn load(vault: &Vault, path: &str, today: NaiveDate) -> Result<InvoiceFile> 
         })?;
     let computed = computed(vault, &inv, today)?;
     let credited = payments::credited(vault, &inv)?;
+    let received_in = received_in(vault, &inv);
     Ok(InvoiceFile {
         path: p.to_string(),
         owed: payments::owed(&inv, credited),
         overdue: payments::overdue(&inv, credited, today),
         credited,
+        received_in,
         invoice: inv,
         computed,
         revision: revision(&text),
     })
+}
+
+/// The first VAT limit currency of `inv`'s company that isn't the invoice's own, if any.
+fn received_in(vault: &Vault, inv: &Invoice) -> Option<String> {
+    let slug = inv.identity.as_deref()?;
+    let company = vault.load::<Identity>(&Identity::path(slug).ok()?).ok()??;
+    company
+        .tax_thresholds
+        .iter()
+        .filter_map(|t| t.currency.clone())
+        .find(|c| Some(c.as_str()) != inv.currency.as_deref())
 }
 
 /// What `inv` would show, without saving (the editor calls it as the user types).

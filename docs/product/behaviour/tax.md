@@ -77,6 +77,32 @@ When I open Overview
 Then I see the counted total against 8,000,000 RSD and its share, what isn't counted (codes that
 don't count, and the EUR invoice, not converted), and a warning from 80 % and when over
 
+### TAX-15 A limit from before keeps counting what it did · auto
+Given a company file from format 3 with one `[tax_threshold]`
+When the app reads it
+Then it is the first of the company's limits, counting invoices supplied in its window as before
+
+### TAX-16 A limit counted by payments received · auto
+Given my company in Serbia watches 8,000,000 RSD, payments received over the last 12 months
+When invoices are paid in RSD, or in EUR with what arrived in RSD typed with the payment (then or
+later, from the payment's row)
+Then Overview adds each payment in the window, whatever the invoice's date, by the share of the
+invoice whose codes count; RSD that arrived for an EUR payment counts; an EUR payment without it
+is listed with its invoice to open, not added; credit notes don't change what arrived
+
+### TAX-17 Several limits, last year and this year · auto
+Given a company with two limits, 25,000 EUR last calendar year and 100,000 EUR this year
+When I open Overview
+Then each has its own bar, named, with its own days and what it counts
+
+### TAX-18 Limits preset by country · auto
+Given a company in Serbia, the UK, Germany or Croatia
+When I open its Tax section
+Then "Use the limit for <country>" (or "limits") fills in what is published there, as a starting
+point to check with an accountant: Serbia 8,000,000 RSD over the last 12 months by payments
+received; the UK 90,000 GBP over the last 12 months; Germany 25,000 EUR last year and 100,000 EUR
+this year; Croatia 60,000 EUR last year and this year
+
 ### TAX-14 A US company's presets · auto
 Given a company in the US with no tax codes
 When I open its Tax section

@@ -126,6 +126,9 @@ const limit = (over: object = {}) => ({
 	share_bp: 1550,
 	level: "ok",
 	other_currencies: [],
+	label: null,
+	basis: "supplied",
+	missing: [],
 	...over,
 });
 
@@ -245,6 +248,46 @@ describe("Overview", () => {
 		expect(screen.queryByRole("heading", { name: "To do" })).toBeNull();
 		expect(screen.getByRole("heading", { name: "Overdue" })).toBeTruthy();
 		expect(screen.queryByText(/All caught up/)).toBeNull();
+	});
+
+	// scenario: TAX-16, TAX-17
+	it("names each limit, says what it counts, and lists payments missing what arrived", async () => {
+		api.commands.dashboard.mockResolvedValue({
+			...full,
+			vat_limits: [
+				limit({
+					label: "Last 12 months",
+					basis: "paid",
+					missing: [
+						{
+							number: "EX-07/26",
+							path: "invoices/acme/2026/ex-07-26.toml",
+							date: "2026-06-01",
+							amount: 200000,
+							currency: "EUR",
+						},
+					],
+				}),
+				limit({
+					label: "Last year",
+					window: "previous-year",
+					months: null,
+					from: "2025-01-01",
+					to: "2025-12-31",
+				}),
+			],
+		});
+		render(Overview);
+		await tick();
+		const paid = screen.getByRole("region", { name: "VAT threshold, Last 12 months" });
+		expect(paid.textContent).toContain("payments received");
+		expect(paid.textContent?.replace(/\s+/g, " ")).toContain(
+			"Not in the total: 1 payment in EUR without what arrived in RSD",
+		);
+		expect(within(paid).getByRole("button", { name: "Open EX-07/26" })).toBeTruthy();
+		const last = screen.getByRole("region", { name: "VAT threshold, Last year" });
+		expect(last.textContent).toContain("2025");
+		expect(last.textContent).toContain("invoices supplied");
 	});
 
 	// scenario: TAX-13

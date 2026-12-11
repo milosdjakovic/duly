@@ -62,6 +62,8 @@
 	let error = $state("");
 	let changed = $state(false);
 	let owed = $state(0);
+	/** The currency money arrives in, when not the invoice's own (F043). */
+	let receivedIn = $state<string | null>(null);
 	/** What its sent credit notes take off; while any do, it's neither cancelled nor unlocked. */
 	let credited = $state(0);
 	let overdue = $state(false);
@@ -139,6 +141,7 @@
 		computed = file.computed as Computed;
 		revision = file.revision;
 		owed = file.owed ?? 0;
+		receivedIn = file.received_in ?? null;
 		credited = file.credited ?? 0;
 		overdue = file.overdue;
 		snapshot = JSON.stringify(inv);
@@ -315,6 +318,27 @@
 			reason = "";
 		} catch (e) {
 			correctError = errorText(e);
+		} finally {
+			busy = false;
+		}
+	}
+
+	/** What arrived for a payment in another currency, added or changed later (F043). */
+	async function setReceived(index: number, amount: number | null): Promise<boolean> {
+		busy = true;
+		payError = "";
+		try {
+			const received = amount != null && receivedIn ? { amount, currency: receivedIn } : null;
+			const r = await commands.setPaymentReceived(path, revision, index, received);
+			if (r.kind === "changed_on_disk") {
+				changed = true;
+				return false;
+			}
+			show(r.file as InvoiceFile);
+			return true;
+		} catch (e) {
+			payError = errorText(e);
+			return false;
 		} finally {
 			busy = false;
 		}
@@ -841,10 +865,12 @@
 			payments={inv.payments ?? []}
 			{owed}
 			{currency}
+			{receivedIn}
 			{busy}
 			error={payError}
 			onpay={pay}
 			onremove={removePayment}
+			onreceived={setReceived}
 		/>
 	{/if}
 	{#if inv && !creditNote && ["sent", "partially_paid"].includes(status) && owed > 0}

@@ -6,7 +6,7 @@ is generated from the codes used, so the numbers and the wording can't contradic
 reports can total by category, and e-invoicing (EN 16931, Peppol, Factur-X) gets the data it needs.
 
 ```toml
-format_version = 3
+format_version = 4
 default = "rs-not-vat-registered"      # used when nothing more specific is set
 
 [[codes]]

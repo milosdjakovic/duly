@@ -111,7 +111,7 @@ fn a_new_company_needs_only_a_name() {
     assert_eq!(f.add("Acme Studio"), "acme-studio");
     assert_eq!(
         f.read("identities/acme-studio/identity.toml"),
-        "format_version = 3\nname = \"Acme Studio\"\n"
+        "format_version = 4\nname = \"Acme Studio\"\n"
     );
     let cards = list(&f.vault).unwrap();
     assert_eq!(
@@ -175,7 +175,7 @@ fn renaming_keeps_the_folder() {
     assert!(matches!(r, SaveResult::Saved { ref slug, .. } if slug == "acme-studio"));
     assert_eq!(
         f.read("identities/acme-studio/identity.toml"),
-        "format_version = 3\nname = \"Acme Design\"\n"
+        "format_version = 4\nname = \"Acme Design\"\n"
     );
     assert!(!f.exists("identities/acme-design"));
 }
@@ -189,7 +189,7 @@ fn the_first_company_becomes_the_default() {
     assert_eq!(f.default().as_deref(), Some("zeta"));
     assert_eq!(
         f.read("vault.toml"),
-        "format_version = 3\nname = \"Invoices\"\ndefault_identity = \"zeta\"\n"
+        "format_version = 4\nname = \"Invoices\"\ndefault_identity = \"zeta\"\n"
     );
     let cards = list(&f.vault).unwrap();
     let names: Vec<(&str, bool)> = cards
@@ -263,7 +263,7 @@ fn a_file_changed_since_opening_is_not_overwritten_unless_asked() {
     let f = Fixture::new();
     let slug = f.add("Acme");
     let opened = load(&f.vault, &slug).unwrap();
-    let elsewhere = "format_version = 3\nname = \"Acme (edited on the laptop)\"\n";
+    let elsewhere = "format_version = 4\nname = \"Acme (edited on the laptop)\"\n";
     f.put("identities/acme/identity.toml", elsewhere.as_bytes());
 
     let r = save(
@@ -287,7 +287,7 @@ fn a_file_changed_since_opening_is_not_overwritten_unless_asked() {
     .unwrap();
     assert_eq!(
         f.read("identities/acme/identity.toml"),
-        "format_version = 3\nname = \"Acme here\"\n"
+        "format_version = 4\nname = \"Acme here\"\n"
     );
 }
 
@@ -352,7 +352,7 @@ fn a_logo_is_copied_into_the_company_folder() {
     );
     assert_eq!(
         f.read("identities/acme/identity.toml"),
-        "format_version = 3\nname = \"Acme\"\nlogo = \"logo.png\"\n"
+        "format_version = 4\nname = \"Acme\"\nlogo = \"logo.png\"\n"
     );
     assert_eq!(fs::read(&source).unwrap(), PNG);
 }
@@ -451,7 +451,7 @@ fn replacing_or_removing_the_logo_keeps_the_old_one_in_the_trash() {
     );
     assert_eq!(
         f.read("identities/acme/identity.toml"),
-        "format_version = 3\nname = \"Acme\"\n"
+        "format_version = 4\nname = \"Acme\"\n"
     );
 }
 
@@ -510,7 +510,7 @@ fn a_signature_can_be_an_image_text_or_both() {
     .unwrap();
     assert_eq!(
         f.read("identities/acme/identity.toml"),
-        "format_version = 3\nname = \"Acme\"\nsignature = \"signature.png\"\nsignature_text = \"\"\"\nJane Doe\nAcme\"\"\"\n"
+        "format_version = 4\nname = \"Acme\"\nsignature = \"signature.png\"\nsignature_text = \"\"\"\nJane Doe\nAcme\"\"\"\n"
     );
 }
 
@@ -573,7 +573,7 @@ fn deleting_the_default_moves_it_to_the_trash_and_passes_the_default_on() {
     assert_eq!(f.default(), None);
     assert_eq!(
         f.read("vault.toml"),
-        "format_version = 3\nname = \"Invoices\"\n"
+        "format_version = 4\nname = \"Invoices\"\n"
     );
 }
 
@@ -593,7 +593,7 @@ fn hand_written_parts_of_the_file_survive_saving_from_the_form() {
     save(&f.vault, Some("acme"), acme, None, &ImageChanges::default()).unwrap();
     assert_eq!(
         f.read("identities/acme/identity.toml"),
-        "# my company\nformat_version = 3\nname = \"Acme\"\nids = [\n  { label = \"PIB (tax ID)\", value = \"100000000\" },\n]\n\n[sending]\naccount = \"default\"\n"
+        "# my company\nformat_version = 4\nname = \"Acme\"\nids = [\n  { label = \"PIB (tax ID)\", value = \"100000000\" },\n]\n\n[sending]\naccount = \"default\"\n"
     );
 }
 
@@ -650,7 +650,7 @@ fn a_full_company_is_written_like_the_docs() {
     save(&f.vault, None, acme, None, &ImageChanges::default()).unwrap();
     assert_eq!(
         f.read("identities/acme-studio/identity.toml"),
-        r#"format_version = 3
+        r#"format_version = 4
 name = "Acme Studio"
 address = ["Example Street 1", "11000 Belgrade"]
 ids = [
@@ -852,6 +852,6 @@ fn custom_fields_stay_tables_even_when_short() {
     save(&f.vault, None, acme, None, &ImageChanges::default()).unwrap();
     assert_eq!(
         f.read("identities/acme/identity.toml"),
-        "format_version = 3\nname = \"Acme\"\n\n[[custom]]\nkey = \"k\"\nlabel = \"K\"\nvalue = \"\"\n"
+        "format_version = 4\nname = \"Acme\"\n\n[[custom]]\nkey = \"k\"\nlabel = \"K\"\nvalue = \"\"\n"
     );
 }

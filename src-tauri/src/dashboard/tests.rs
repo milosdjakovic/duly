@@ -24,6 +24,7 @@ fn pay(vault: &Vault, f: &InvoiceFile, on: &str, amount: Option<i64>) {
         amount,
         method: None,
         note: None,
+        ..Default::default()
     };
     match payments::record(vault, &f.path, &f.revision, new, NOW, day(on)).unwrap() {
         InvoiceSave::Saved { .. } => {}
