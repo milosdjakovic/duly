@@ -18,8 +18,9 @@ All but the app flows run in `scripts/agent/check.sh` (also the Stop hook), toge
 `test-rules.sh`. The app flows open a window, so they run on request and before a feature passes.
 
 ## App flows (`pnpm e2e`)
-- Builds a debug app with the UI built in, in its own target folder (`src-tauri/target/e2e`), so
-  it runs beside `pnpm tauri dev`. `--no-build` reuses the last build; `--only <name>` picks flows;
+- Builds a debug app with the UI built in, in the shared cache (`src-tauri/target`, so compiled
+  dependencies are reused) and copies it to `src-tauri/target/e2e-app`, so it runs beside
+  `pnpm tauri dev`. `--no-build` reuses the last build; `--only <name>` picks flows;
   `--keep` leaves the app open on the temp vault.
 - Starts it with `AGENT_CONFIG_DIR` (debug builds only) pointing at a temp settings folder that opens
   the temp vault: the user's vaults and recent list are never seen.
@@ -68,3 +69,10 @@ All but the app flows run in `scripts/agent/check.sh` (also the Stop hook), toge
 - rules files (`AGENTS.md`/`CLAUDE.md` files, `.agents/`, `.claude/`, `scripts/agent/`, behaviour docs, spec template) don't
   name the product; they say "the app"
 - no `unwrap()`/`expect()` in app code (`clippy::unwrap_used`, `expect_used`; tests are allowed)
+
+## Build cache
+- `scripts/trim-cache.sh` clears `src-tauri/target` once it passes 10 GB (`CACHE_LIMIT_GB`); the
+  checks and `pnpm e2e` run it first. The cache only grows, since each rebuild with other settings
+  leaves its old output.
+- The library is built as an `rlib` only: the `staticlib` and `cdylib` Tauri adds for iOS and
+  Android were ~700 MB a build.

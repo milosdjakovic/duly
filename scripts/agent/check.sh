@@ -14,6 +14,7 @@ step "repo test rules"
 scripts/agent/test-rules.sh
 
 if [ -f src-tauri/Cargo.toml ]; then
+  [ -x scripts/trim-cache.sh ] && scripts/trim-cache.sh
   step "rust: fmt, clippy, test"
   (cd src-tauri && cargo fmt --check && cargo clippy --all-targets --quiet -- -D warnings && cargo test --quiet)
 fi

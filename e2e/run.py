@@ -9,7 +9,8 @@
   pnpm e2e --vault DIR --flows FILE   a copy of another vault, other flows (e.g. a look at real data)
 
 What it does:
-1. Builds a debug app with the UI built in (its own target folder, so `pnpm tauri dev` is untouched).
+1. Builds a debug app with the UI built in (in the shared cache, then copied to target/e2e-app, so
+   `pnpm tauri dev` is untouched).
 2. Copies fixtures/vaults/v3-sample to a temp folder and points a temp settings folder at it
    (AGENT_CONFIG_DIR): your own vaults and recent list are never seen or changed.
 3. Starts the app with the driver on (AGENT_DRIVE), runs the flows in e2e/flows.py in order,
@@ -25,7 +26,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "e2e" / "out"
-TARGET = ROOT / "src-tauri" / "target" / "e2e"
+# The app builds in the same cache as tests and the dev app, so the compiled dependencies are
+# shared (a cache of its own was a second 3 GB), then is copied here, where a dev build can't
+# replace it.
+TARGET = ROOT / "src-tauri" / "target"
+APP = TARGET / "e2e-app"
 PORT = 47811
 
 sys.path.insert(0, str(ROOT / "e2e"))
@@ -124,6 +129,7 @@ class UI:
 
 
 def build():
+    subprocess.run([str(ROOT / "scripts" / "trim-cache.sh")], check=True)
     print("▸ building the app (debug, UI built in)…", flush=True)
     # Its own UI folders (svelte.config.js), so a dev window running beside it isn't reloaded.
     env = dict(os.environ, CARGO_TARGET_DIR=str(TARGET), E2E_BUILD="1")
@@ -135,14 +141,19 @@ def build():
     if r.returncode:
         print(r.stdout[-4000:])
         sys.exit("build failed")
+    for name in ("Duly", "duly"):
+        built = TARGET / "debug" / name
+        if built.exists():
+            APP.mkdir(exist_ok=True)
+            shutil.copy2(built, APP / name)
 
 
 def binary() -> Path:
     for name in ("Duly", "duly"):
-        p = TARGET / "debug" / name
+        p = APP / name
         if p.exists():
             return p
-    sys.exit(f"no app binary in {TARGET / 'debug'}; run without --no-build")
+    sys.exit(f"no app binary in {APP}; run without --no-build")
 
 
 def front_app() -> str:
