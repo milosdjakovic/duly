@@ -2,6 +2,8 @@
 # Run by hand (Actions, Release, Run workflow): the installers are attached to the run.
 # Push a tag like v0.1.0: the same, plus a draft GitHub release with them, to check and publish.
 # Unsigned for now: docs/architecture/release.md says what that means and how to sign.
+# The `duly` command on its own (F047): archives for five platforms with checksums, and the
+# install scripts, attached the same way.
 name: Release
 
 on:
@@ -86,3 +88,109 @@ jobs:
             src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
             src-tauri/target/${{ matrix.target }}/release/bundle/rpm/*.rpm
             src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
+
+  # The `duly` command on its own, without the app (F047, decision 0031).
+  cli:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            native: true
+          - os: macos-latest
+            target: x86_64-apple-darwin
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            native: true
+          - os: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            native: true
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            native: true
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libdbus-1-dev libssl-dev pkg-config
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: . -> src-tauri/target
+          key: cli-${{ matrix.target }}
+
+      - name: Build duly
+        run: cargo build --release --locked -p duly-cli --features standalone --target ${{ matrix.target }}
+
+      - name: Package it with its checksum
+        run: |
+          mkdir -p dist
+          bin=src-tauri/target/${{ matrix.target }}/release
+          name=duly-${{ matrix.target }}
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z a -tzip "dist/$name.zip" "./$bin/duly.exe" > /dev/null
+            file=$name.zip
+            sum=$(pwsh -NoProfile -Command "(Get-FileHash dist/$file -Algorithm SHA256).Hash.ToLower()")
+          else
+            tar -czf "dist/$name.tar.gz" -C "$bin" duly
+            file=$name.tar.gz
+            sum=$(shasum -a 256 "dist/$file" | cut -d' ' -f1)
+          fi
+          printf '%s  %s\n' "$sum" "$file" > "dist/$file.sha256"
+          ls -l dist
+
+      # Installs it the way people will, through the install script, from a local copy of the
+      # release; tests install.ps1 on Windows, where it can run.
+      - name: Install it with its script
+        if: matrix.native
+        run: |
+          mkdir -p site/latest/download
+          cp dist/* site/latest/download/
+          python3 -m http.server 8765 --directory site > /dev/null 2>&1 &
+          sleep 2
+          export DULY_DOWNLOAD_URL=http://127.0.0.1:8765
+          export DULY_INSTALL_DIR="$RUNNER_TEMP/duly-bin"
+          if [ "$RUNNER_OS" = Windows ]; then
+            pwsh -NoProfile -File install/install.ps1
+            "$DULY_INSTALL_DIR/duly.exe" --version
+            "$DULY_INSTALL_DIR/duly.exe" agents
+          else
+            sh install/install.sh
+            "$DULY_INSTALL_DIR/duly" --version
+            "$DULY_INSTALL_DIR/duly" agents
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: duly-cli-${{ matrix.target }}
+          if-no-files-found: error
+          path: dist/*
+
+  # On a tag: the archives and install scripts join the app's draft release.
+  cli-release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [build, cli]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: duly-cli-*
+          path: dist
+          merge-multiple: true
+      - name: Attach to the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.ref_name }}" dist/* install/install.sh install/install.ps1 --clobber
