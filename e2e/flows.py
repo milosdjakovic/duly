@@ -1146,12 +1146,12 @@ def command_palette(ui):
                    'document.querySelector("[data-palette] [role=combobox]").dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true})); await frame(); '
                    'const closing = list.isConnected ? anim(list) : ["gone at once"]; await wait(300); '
                    'return {opening, closing, gone: !list.isConnected}')
-    ui.check(motion["opening"][:3] == ["enter", "0.1s", ".95"] and "-1" in motion["opening"][3]
-             and motion["closing"][:3] == ["exit", "0.1s", ".95"] and motion["gone"],
-             f"the results zoom and slide in, zoom out, then go, like every dropdown: {motion}")
-    # Closing goes one step at a time, frame by frame: the results fade out at their full width
-    # while the field stays wide and the bar stays hidden; only then the field shrinks back into
-    # the button and the bar comes back. Never the field and the button at once.
+    ui.check(motion["opening"][:3] == ["enter", "0.24s", ".95"] and "-1" in motion["opening"][3]
+             and motion["closing"][:3] == ["exit", "0.24s", ".95"] and motion["gone"],
+             f"the results zoom and slide in, zoom out, then go, at the field's pace (240 ms): {motion}")
+    # Closing moves as one, frame by frame: the results fade while the field shrinks, the list
+    # always as wide as the field, and the bar stays hidden until they have gone; then the field
+    # is the button again. Never the field and the button at once.
     frames = ui.js('const frame = () => new Promise((r) => requestAnimationFrame(r)); '
                    'await press("k", {metaKey: true}); await until(() => document.querySelector("[data-palette] .top-full")); await wait(300); '
                    'const lead = document.querySelector("[role=group][aria-label=History]").parentElement; '
@@ -1163,9 +1163,9 @@ def command_palette(ui):
                    'field: !!field, button: !!document.querySelector("[data-palette] > button, [data-palette] button[title]"), '
                    'bar: +getComputedStyle(lead).opacity}); } return out')
     with_list = [f for f in frames if f["list"]]
-    ui.check(len(with_list) > 0 and len({f["list"] for f in with_list}) == 1 and all(f["box"] == with_list[0]["list"] for f in with_list)
-             and all(f["bar"] == 0 for f in with_list),
-             f"while the results fade, nothing else moves: {with_list[:3]} ({len(with_list)} frames)")
+    ui.check(len(with_list) > 1 and all(abs(f["box"] - f["list"]) <= 1 for f in with_list)
+             and with_list[-1]["box"] < with_list[0]["box"] and all(f["bar"] == 0 for f in with_list),
+             f"the results fade as the field shrinks, as wide as it, the bar hidden: {with_list[:3]} ({len(with_list)} frames)")
     ui.check(not any(f["field"] and f["button"] for f in frames), "never the field and the button at once")
     ui.check(frames[-1]["box"] == 256 and frames[-1]["button"] and frames[-1]["bar"] == 1,
              f"then it is the Search button again, with the bar back: {frames[-1]}")
@@ -1210,6 +1210,17 @@ def command_palette(ui):
         seen = ui.js('await press("k", {metaKey: true}); await until(() => document.querySelector("[data-palette] [role=option]")); await wait(250); '
                      + fade.replace("@SHOWN@", results).replace("@CLOSE@", 'document.querySelector("[data-palette] [role=combobox]")'))
         ui.check(not flashed(seen), f"the palette's results fade out once and go: {seen}")
+    # The results and the field move as one: halfway through the results' fade, the field is
+    # already shrinking (it used to wait for them), and the results stay as wide as it.
+    mid = ui.js('await press("k", {metaKey: true}); await until(() => document.querySelector("[data-palette] [role=option]")); await wait(400); '
+                'const box = document.querySelector("[data-palette]"), r = () => document.querySelector("[data-palette] .top-full"); '
+                'const full = box.getBoundingClientRect().width; '
+                'document.querySelector("[data-palette] [role=combobox]").dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true, cancelable: true})); '
+                'for (;;) { await new Promise((ok) => setTimeout(ok, 5)); const e = r(); if (!e) return null; '
+                'const o = +getComputedStyle(e).opacity; if (o < 0.6) return {opacity: o, full, now: box.getBoundingClientRect().width, '
+                'results: e.offsetWidth}; }')
+    ui.check(mid is not None and mid["now"] < mid["full"] - 60 and abs(mid["results"] - mid["now"]) < 2,
+             f"the field shrinks with the results, as wide as each other: {mid}")
     # Opened again while still closing: it opens fully, and closes as cleanly.
     seen = ui.js('await press("k", {metaKey: true}); await until(() => document.querySelector("[data-palette] [role=option]")); await wait(250); '
                  'await press("Escape", {}, document.querySelector("[data-palette] [role=combobox]")); await wait(40); '

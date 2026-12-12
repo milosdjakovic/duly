@@ -58,11 +58,11 @@
 		onselect: (item: PaletteItem) => void;
 	} = $props();
 
-	// The results move like every dropdown (the vendor's menus and popovers, same classes): in, a
-	// fade, a zoom from 95 % and a slide down from above; out, a fade and a zoom back; 100 ms each.
-	// So the field and its results stay for the closing animation (`closing`), inert, then go
-	// (the fade keeps its end state, app.css, so they never show again in between):
-	// the results fade out first, then the field shrinks back into the button (one thing at a time).
+	// The results move with the field, as one: the same 240 ms and easing as its width. Opening, the
+	// field grows while the results fade in, zoom from 95 % and slide down from above (and widen
+	// with it, being as wide); closing, the field shrinks while they fade and zoom back. The field
+	// stays a field (inert) until the fade ends (`closing`), then is the Search button again; the
+	// fade keeps its end state (app.css), so the results never show again in between.
 	let closing = $state(false);
 	$effect.pre(() => {
 		active = open || closing;
@@ -81,7 +81,7 @@
 			if (shownBefore && !now) {
 				closing = true;
 				clearTimeout(fallback);
-				fallback = setTimeout(closed, 300);
+				fallback = setTimeout(closed, 450);
 			}
 			if (now) closed();
 			shownBefore = now;
@@ -184,8 +184,8 @@
 	data-palette
 	class={[
 		"relative transition-[width] duration-240 ease-slide",
-		// Wide until the results have gone, then back into the button.
-		open || closing ? "w-[min(36rem,calc(100vw-10rem))]" : "w-64",
+		// Shrinks as soon as it closes, with the results, not after them.
+		open ? "w-[min(36rem,calc(100vw-10rem))]" : "w-64",
 	]}
 	{onfocusout}
 >
@@ -222,7 +222,7 @@
 				onanimationend={(e) => {
 					if (!open && e.target === e.currentTarget) closed();
 				}}
-				class="absolute inset-x-0 top-full origin-top duration-100 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:slide-in-from-top-2 z-50 mt-1 rounded-field bg-popover p-menu text-popover-foreground shadow-md ring-1 ring-foreground/10"
+				class="absolute inset-x-0 top-full origin-top duration-240 ease-slide data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:slide-in-from-top-2 z-50 mt-1 rounded-field bg-popover p-menu text-popover-foreground shadow-md ring-1 ring-foreground/10"
 			>
 				{#if groups.some((g) => g.items.length)}
 					<Command.List class="max-h-[min(60vh,26rem)]">

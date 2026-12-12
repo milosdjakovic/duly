@@ -205,10 +205,12 @@
 			return;
 		}
 		// Not over another dialog (a question about unsaved changes, a form in a dialog), nor an
-		// open menu or list; a dialog on its way out (the palette closing) doesn't count.
+		// open menu or list; a dialog on its way out doesn't count, nor the palette's own list
+		// still fading out (⌘K pressed again while it closes opens it again).
 		const over =
 			"[role=dialog]:not([data-state=closed]), [role=alertdialog]:not([data-state=closed]), [role=menu], [role=listbox]";
-		if (!palette.open && document.querySelector(over)) return;
+		const blocking = [...document.querySelectorAll(over)].some((e) => !e.closest("[data-palette]"));
+		if (!palette.open && blocking) return;
 		palette = { ...palette, open: true, query: "", records };
 	}
 	/** Opens a section, a Settings tab or a record, asking first about unsaved edits. */

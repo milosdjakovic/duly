@@ -122,7 +122,7 @@ describe("CommandPalette", () => {
 		try {
 			const { view } = palette();
 			await view.rerender({ open: false });
-			await vi.advanceTimersByTimeAsync(400);
+			await vi.advanceTimersByTimeAsync(500);
 			expect(screen.getByRole("button", { name: /Search/ })).toBeTruthy();
 		} finally {
 			vi.useRealTimers();

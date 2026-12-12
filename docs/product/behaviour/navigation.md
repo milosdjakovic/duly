@@ -82,4 +82,5 @@ Then Back and Forward have nowhere to go: places in the old vault aren't offered
 Given the palette, or any dropdown (a Select, a menu, a popover)
 When I close it (Esc, a click outside, a pick), quickly and again, or open it while it's closing
 Then its list fades out once and is gone: no frame shows it again before it goes, and opened again
-mid-close it shows fully
+mid-close it shows fully; the palette's field and its list grow and shrink together, at
+the same pace
