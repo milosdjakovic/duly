@@ -194,7 +194,7 @@
 		<!-- The glass of the bar's other controls; quieter text, like a field's placeholder. -->
 		<Button
 			class="w-full text-muted-foreground hover:text-foreground"
-			title={shortcut ? `${placeholder} (${shortcut})` : placeholder}
+			title={shortcut ? `${placeholder}, ${shortcut}` : placeholder}
 			onclick={() => (open = true)}
 		>
 			<Search />{trigger}{#if shortcut}<Keys {shortcut} class="ml-auto" />{/if}

@@ -282,7 +282,7 @@
 	bind:active
 	label={records ? "Open a record" : "Go to or do"}
 	shortcut="⌘K"
-	placeholder={records ? "Find a client, invoice or other record" : "Search, or type > for actions"}
+	placeholder={records ? "Find a client, invoice or other record" : "Search (type > for commands)"}
 	{groups}
 	empty={typed ? `Nothing matches “${typed}”.` : "Nothing here yet."}
 	onselect={(item) => entries.get(item.id)?.pick()}

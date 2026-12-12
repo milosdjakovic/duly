@@ -104,6 +104,13 @@ describe("Command palette", () => {
 	});
 
 	// scenario: NAV-06
+	it("says how to reach the commands in parentheses", async () => {
+		render(NavShell);
+		await key("k");
+		expect(screen.getByRole("combobox").getAttribute("placeholder")).toBe("Search (type > for commands)");
+	});
+
+	// scenario: NAV-06
 	it("> lists only actions, with their shortcuts, and runs the one picked", async () => {
 		render(NavShell);
 		await key("k");
