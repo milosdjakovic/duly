@@ -17,11 +17,12 @@ function archive(): string {
 }
 
 /** A release folder (`latest/download` or `download/vX`) with a `duly` answering `version`. */
-function release(root: string, where: string, version: string, checksum?: string) {
+function release(root: string, where: string, version: string, checksum?: string, runs = true) {
 	const dir = join(root, where);
 	const stage = mkdtempSync(join(tmpdir(), "duly-stage-"));
 	mkdirSync(dir, { recursive: true });
-	writeFileSync(join(stage, "duly"), `#!/bin/sh\necho 'duly ${version}'\n`);
+	// One that can't run here (built for a newer system) fails, like a loader error would.
+	writeFileSync(join(stage, "duly"), runs ? `#!/bin/sh\necho 'duly ${version}'\n` : "#!/bin/sh\nexit 127\n");
 	chmodSync(join(stage, "duly"), 0o755);
 	execFileSync("tar", ["-czf", join(dir, archive()), "-C", stage, "duly"]);
 	const sum = checksum ?? createHash("sha256").update(readFileSync(join(dir, archive()))).digest("hex");
@@ -57,6 +58,18 @@ describe.runIf(unix)("install.sh", () => {
 		expect(r.status).toBe(1);
 		expect(r.stderr).toContain("checksum doesn't match");
 		expect(existsSync(join(dir, "duly"))).toBe(false);
+	});
+
+	// scenario: AGENT-10
+	it("a duly that can't run on this system installs nothing and keeps the one there", () => {
+		const root = mkdtempSync(join(tmpdir(), "duly-release-"));
+		release(root, "latest/download", "3.0.0", undefined, false);
+		const dir = mkdtempSync(join(tmpdir(), "duly-bin-"));
+		writeFileSync(join(dir, "duly"), "old");
+		const r = install(root, { DULY_INSTALL_DIR: dir });
+		expect(r.status).toBe(1);
+		expect(r.stderr).toContain("doesn't run on this system");
+		expect(readFileSync(join(dir, "duly"), "utf8")).toBe("old");
 	});
 
 	// scenario: AGENT-10

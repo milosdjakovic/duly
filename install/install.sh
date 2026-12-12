@@ -59,13 +59,16 @@ got=$(sha256 "$tmp/$name")
 
 tar -xzf "$tmp/$name" -C "$tmp"
 [ -f "$tmp/duly" ] || fail "the archive has no duly in it. Nothing was installed."
+chmod 755 "$tmp/duly"
+# Run it before it replaces anything: a build too new for this system (an older glibc) fails here.
+version=$("$tmp/duly" --version 2>/dev/null) || fail "the downloaded duly doesn't run on this system. Nothing was installed."
 mkdir -p "$dir"
 # Into place in one step, so a running duly is never half replaced.
 cp "$tmp/duly" "$dir/.duly.new"
 chmod 755 "$dir/.duly.new"
 mv -f "$dir/.duly.new" "$dir/duly"
 
-say "Installed $("$dir/duly" --version) at $dir/duly."
+say "Installed $version at $dir/duly."
 case ":$PATH:" in
 *":$dir:"*) ;;
 *) say "$dir isn't on your PATH yet: add it in your shell's settings (e.g. export PATH=\"$dir:\$PATH\")." ;;

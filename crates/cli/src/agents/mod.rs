@@ -66,7 +66,7 @@ pub fn gate(config: &AppConfig, wanted: Option<&str>) -> Result<(Vault, Access, 
             .clone()
             .ok_or("No vault is open in Duly; name one with --vault.")?,
     };
-    let same = |a: &str| Path::new(a) == Path::new(&path);
+    let same = |a: &str| same_folder(a, &path);
     let allowed = agents
         .vaults
         .iter()
@@ -167,3 +167,18 @@ pub fn say(text: &str) {
 mod manage_tests;
 #[cfg(test)]
 mod tests;
+
+/// A folder's real path: links and `..` resolved; on Windows without the `\\?\` prefix.
+pub fn real_path(path: &str) -> Option<String> {
+    let real = std::fs::canonicalize(path).ok()?.display().to_string();
+    Some(
+        real.strip_prefix(r"\\?\")
+            .map(str::to_owned)
+            .unwrap_or(real),
+    )
+}
+
+/// Whether two paths name the same folder, however each is written.
+pub fn same_folder(a: &str, b: &str) -> bool {
+    Path::new(a) == Path::new(b) || real_path(a).is_some_and(|r| Some(r) == real_path(b))
+}

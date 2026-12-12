@@ -617,3 +617,29 @@ fn a_standalone_duly_is_shown_and_never_installed_over() {
     assert!(install::remove_command_in(home.path(), &exe, None).is_ok());
     assert!(local.exists(), "never removed either");
 }
+
+// scenario: AGENT-11
+#[cfg(unix)]
+#[test]
+fn a_duly_that_never_answers_doesnt_hold_the_app_up() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = tempfile::tempdir().unwrap();
+    let exe = home.path().join("Duly.app/Contents/MacOS/Duly");
+    let dir = home.path().join("bin");
+    fs::create_dir_all(&dir).unwrap();
+    let stuck = dir.join("duly");
+    fs::write(&stuck, "#!/bin/sh\nsleep 30\n").unwrap(); // allow-direct-write
+    fs::set_permissions(&stuck, fs::Permissions::from_mode(0o755)).unwrap();
+    let started = std::time::Instant::now();
+    let s = install::command_state_in(
+        home.path(),
+        &exe,
+        Some(std::env::join_paths([&dir]).unwrap()),
+    );
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(5),
+        "{:?}",
+        started.elapsed()
+    );
+    assert_eq!((s.state.as_str(), s.version.as_str()), ("standalone", ""));
+}

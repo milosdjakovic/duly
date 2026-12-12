@@ -36,7 +36,7 @@ Each step comes only when it's wanted. Folders move at the step that needs them,
 
 | Step | What | Structure change |
 |---|---|---|
-| 0. Now | The core and the `duly` command as crates of their own (F046); a standalone `duly` release next | `crates/core`, `crates/cli`, done |
+| 0. Now | The core and the `duly` command as crates of their own (F046); `duly` released on its own for five platforms, with install scripts (F047) | `crates/core`, `crates/cli`, `install/`, done |
 | 1. Server | Vault as a git repository on the user's own server; passkeys, device keys, management page, sending on schedule | new `apps/server` |
 | 2. Desktop adapts | "Move vault to server", "Download vault"; `$lib/api` gets the HTTP implementation | none |
 | 3. Web app | The same screens in a browser, served by the server | pnpm workspace: `packages/ui` and the screens become packages; `apps/web` |

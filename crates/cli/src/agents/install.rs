@@ -29,7 +29,19 @@ pub struct CommandState {
 }
 
 pub fn command_state(home: &Path, exe: &Path) -> CommandState {
-    command_state_in(home, exe, std::env::var_os("PATH"))
+    command_state_in(home, exe, search_path())
+}
+
+/// The PATH to look for a standalone `duly` in. An app started from the Finder gets a short one
+/// without Homebrew's folders, so on macOS those are added after it.
+fn search_path() -> Option<std::ffi::OsString> {
+    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).collect())
+        .unwrap_or_default();
+    if cfg!(target_os = "macos") {
+        dirs.extend(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
+    }
+    std::env::join_paths(dirs).ok()
 }
 
 /// As `command_state`, with the PATH given (tests).
@@ -59,7 +71,10 @@ pub fn command_state_in(
     };
     match linked {
         Some(true) => return state("installed", &link, String::new()),
-        Some(false) if !is_duly(&link) => return state("other", &link, String::new()),
+        // On Windows the link is `duly.cmd`, named like a standalone duly: never one itself.
+        Some(false) if cfg!(windows) || !is_duly(&link) => {
+            return state("other", &link, String::new());
+        }
         _ => {}
     }
     // A `duly` installed on its own (F047): by its script into the same folder, or anywhere on
@@ -86,15 +101,34 @@ fn is_duly(path: &Path) -> bool {
     })
 }
 
-/// `duly --version` reads `duly 0.2.0`; `None` if it doesn't answer like that.
+/// `duly --version` reads `duly 0.2.0`; `None` if it doesn't answer like that within two
+/// seconds. Whatever is called `duly` on the PATH runs here, so one that never exits is killed
+/// rather than holding Settings up.
 fn version_of(path: &Path) -> Option<String> {
-    let out = std::process::Command::new(path)
+    use std::io::Read;
+    let mut child = std::process::Command::new(path)
         .arg("--version")
         .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
-        .output()
+        .spawn()
         .ok()?;
-    let text = String::from_utf8_lossy(&out.stdout);
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if std::time::Instant::now() < until => {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    }
+    let mut text = String::new();
+    child.stdout.take()?.read_to_string(&mut text).ok()?;
     text.trim().strip_prefix("duly ").map(str::to_owned)
 }
 
@@ -104,7 +138,7 @@ fn io(path: &Path, e: impl std::fmt::Display) -> String {
 
 /// Makes `duly` run this app (replacing a link to another copy, never another file).
 pub fn install_command(home: &Path, exe: &Path) -> Result<CommandState, String> {
-    install_command_in(home, exe, std::env::var_os("PATH"))
+    install_command_in(home, exe, search_path())
 }
 
 /// As `install_command`, with the PATH given (tests).
@@ -142,7 +176,7 @@ pub fn install_command_in(
 
 /// Removes the command if it's the app's.
 pub fn remove_command(home: &Path, exe: &Path) -> Result<CommandState, String> {
-    remove_command_in(home, exe, std::env::var_os("PATH"))
+    remove_command_in(home, exe, search_path())
 }
 
 /// As `remove_command`, with the PATH given (tests).

@@ -40,7 +40,8 @@ send the same invoice twice.
   container platforms are out.
 - **The `duly` command on its own:** the core (`crates/core`) and the command (`crates/cli`) are
   crates of their own; the desktop app uses both and keeps bundling `duly`. Standalone, it comes from
-  release binaries with an install script (built by `dist`), then our own Homebrew tap; apt, Scoop
+  release binaries with an install script (built by our own release job, not `dist`, which would
+  have to own the app's release too), then our own Homebrew tap; apt, Scoop
   and winget only when asked. With both installed, the app uses the standalone `duly` and shows
   its version. Without the app, granting agents a vault (`duly agents allow`) asks a person at a
   terminal, so an agent can't grant itself access.

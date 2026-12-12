@@ -38,6 +38,25 @@ The installers aren't signed yet, so your system warns on first open:
 To update, install the new version over the old one. Your vault, settings, saved passwords and
 history stay.
 
+### Just the `duly` command
+
+For agents and your terminal, without the app (it's also inside the app: Settings, Agents):
+
+```sh
+# macOS, Linux
+curl -fsSL https://github.com/milosdjakovic/duly/releases/latest/download/install.sh | sh
+```
+
+```powershell
+# Windows
+irm https://github.com/milosdjakovic/duly/releases/latest/download/install.ps1 | iex
+```
+
+It goes into `~/.local/bin` (Windows: `%LOCALAPPDATA%\Programs\duly`), checked against its
+checksum, without admin rights. Run the same line again to update. Then
+`duly agents allow /path/to/your/vault` and `duly agents on`, both of which ask you to confirm.
+Linux needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36).
+
 ## Build from source
 
 You need [Rust](https://rustup.rs), [Node.js](https://nodejs.org) 22 or newer and

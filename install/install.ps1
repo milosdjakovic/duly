@@ -5,6 +5,8 @@
 # replaces the releases address (mirrors, tests). The x64 build also runs on Windows on ARM.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+# Windows PowerShell 5.1 may not offer TLS 1.2 by default, which GitHub needs.
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $root = if ($env:DULY_DOWNLOAD_URL) { $env:DULY_DOWNLOAD_URL } else { 'https://github.com/milosdjakovic/duly/releases' }
 $base = if ($env:DULY_VERSION) { "$root/download/v$($env:DULY_VERSION.TrimStart('v'))" } else { "$root/latest/download" }
@@ -25,15 +27,23 @@ try {
     Expand-Archive -Path (Join-Path $tmp $name) -DestinationPath (Join-Path $tmp 'out') -Force
     $exe = Join-Path $tmp 'out\duly.exe'
     if (-not (Test-Path $exe)) { throw 'duly: the archive has no duly.exe in it. Nothing was installed.' }
+    # Run it before it replaces anything.
+    $version = & $exe --version 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $version) {
+        throw "duly: the downloaded duly doesn't run on this system. Nothing was installed."
+    }
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    Move-Item -Force -Path $exe -Destination (Join-Path $dir 'duly.exe')
+    # Copied next to the old one first, then swapped in one step.
+    $next = Join-Path $dir '.duly.new.exe'
+    Copy-Item -Force -Path $exe -Destination $next
+    Move-Item -Force -Path $next -Destination (Join-Path $dir 'duly.exe')
 
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     if (-not (($userPath -split ';') -contains $dir)) {
-        [Environment]::SetEnvironmentVariable('Path', (($userPath, $dir) -ne '' -join ';'), 'User')
+        $parts = @($userPath -split ';' | Where-Object { $_ }) + $dir
+        [Environment]::SetEnvironmentVariable('Path', ($parts -join ';'), 'User')
         Write-Host "Added $dir to your PATH: open a new terminal to use duly."
     }
-    $version = & (Join-Path $dir 'duly.exe') --version
     Write-Host "Installed $version at $(Join-Path $dir 'duly.exe')."
     Write-Host 'Next: duly agents allow C:\path\to\your\vault, then duly agents on (both ask you to confirm).'
 }

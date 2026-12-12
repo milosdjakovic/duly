@@ -92,7 +92,9 @@ pub fn run(
                 ));
                 return 1;
             }
-            let full = full.display().to_string();
+            // Stored as the real folder, so `..` or a link in the path never makes a second entry.
+            let full = super::real_path(&full.display().to_string())
+                .unwrap_or_else(|| full.display().to_string());
             let question = format!(
                 "Let agents use the vault at {full} ({})?",
                 access_words(access)
@@ -100,7 +102,12 @@ pub fn run(
             if !confirmed(ask, &question) {
                 return 1;
             }
-            match config.agents.vaults.iter_mut().find(|v| v.path == full) {
+            match config
+                .agents
+                .vaults
+                .iter_mut()
+                .find(|v| super::same_folder(&v.path, &full))
+            {
                 Some(v) => v.access = access.to_owned(),
                 None => config.agents.vaults.push(AgentVault {
                     path: full.clone(),
@@ -122,7 +129,7 @@ pub fn run(
             config
                 .agents
                 .vaults
-                .retain(|v| v.path != full && v.path != *path);
+                .retain(|v| !super::same_folder(&v.path, &full) && v.path != *path);
             if config.agents.vaults.len() == before {
                 let _ = writeln!(out, "Agents weren't allowed {full}.");
                 return 0;

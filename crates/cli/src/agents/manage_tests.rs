@@ -64,7 +64,8 @@ fn granting_needs_a_person_and_a_yes() {
     assert_eq!(
         c.agents.vaults,
         vec![AgentVault {
-            path: vault.clone(),
+            // Stored as the real folder (on macOS the temp folder's /var is /private/var).
+            path: fs::canonicalize(&vault).unwrap().display().to_string(),
             access: "drafts".into(),
             ..Default::default()
         }]
@@ -123,5 +124,43 @@ fn only_a_vault_and_a_known_access_are_allowed() {
     );
     assert_eq!(agents(&["allow"], cfg.path(), Ok(true)).0, 2);
     assert_eq!(agents(&["sideways"], cfg.path(), Ok(true)).0, 2);
+    assert!(read(cfg.path()).agents.vaults.is_empty());
+}
+
+// scenario: AGENT-09
+#[cfg(unix)]
+#[test]
+fn a_vault_is_the_same_however_its_path_is_written() {
+    let (vault, _v) = sample();
+    let real = fs::canonicalize(vault.path()).unwrap();
+    let cfg = tempfile::tempdir().unwrap();
+    let links = tempfile::tempdir().unwrap();
+    let link = links.path().join("vault-link");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+
+    // Allowed through `..`: stored as the real folder, the path agents ask with.
+    let roundabout = real.join("..").join(real.file_name().unwrap());
+    let (code, _, _) = agents(
+        &["allow", &roundabout.display().to_string()],
+        cfg.path(),
+        Ok(true),
+    );
+    assert_eq!(code, 0);
+    let stored: Vec<String> = read(cfg.path())
+        .agents
+        .vaults
+        .iter()
+        .map(|v| v.path.clone())
+        .collect();
+    assert_eq!(stored, [real.display().to_string()]);
+
+    // Removed through a link to it: gone, not "wasn't allowed".
+    let (code, said, _) = agents(
+        &["remove", &link.display().to_string()],
+        cfg.path(),
+        Ok(true),
+    );
+    assert_eq!(code, 0);
+    assert!(said.contains("no longer"), "{said}");
     assert!(read(cfg.path()).agents.vaults.is_empty());
 }

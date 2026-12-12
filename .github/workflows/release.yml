@@ -134,13 +134,13 @@ jobs:
       - name: Build duly
         run: cargo build --release --locked -p duly-cli --features standalone --target ${{ matrix.target }}
 
-      # On Linux it may need only glibc, OpenSSL 3 and D-Bus, which every desktop has.
+      # On Linux it links only glibc and zlib today; OpenSSL 3 and D-Bus would be acceptable too.
       - name: What it links against
         if: runner.os == 'Linux'
         run: |
           needed=$(readelf -d src-tauri/target/${{ matrix.target }}/release/duly | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p')
           echo "$needed"
-          extra=$(echo "$needed" | grep -vE '^(libc|libm|libgcc_s|libpthread|libdl|librt|ld-linux.*|libssl|libcrypto|libdbus-1)\.so' || true)
+          extra=$(echo "$needed" | grep -vE '^(libc|libm|libgcc_s|libpthread|libdl|librt|ld-linux.*|libz|libssl|libcrypto|libdbus-1)\.so' || true)
           [ -z "$extra" ] || { echo "unexpected libraries: $extra"; exit 1; }
 
       - name: Package it with its checksum

@@ -13,6 +13,19 @@ How installers are made (F020, decision 0027).
   release with them. Check it, then publish it on GitHub.
 - The version comes from `src-tauri/tauri.conf.json` (`version`); bump it, together with
   `package.json` and the workspace `Cargo.toml`, before tagging.
+- The `duly` command on its own (F047, decision 0031), in the same run (`cli` job):
+  - Archives for `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`,
+    `aarch64-unknown-linux-gnu` (`.tar.gz`) and `x86_64-pc-windows-msvc` (`.zip`, also runs on
+    Windows on ARM), each with a `.sha256`. Built with `-p duly-cli --features standalone`.
+  - Each native build is installed through its install script from a local copy of the release
+    and run, so `install/install.sh` and `install/install.ps1` are tested there (`install.sh` also
+    by `src/lib/install-script.test.ts`).
+  - On a tag, `cli-release` attaches the archives and both scripts to the draft release. The
+    scripts fetch from `releases/latest/download`, so they work once the release is published.
+  - Linux builds on Ubuntu 22.04, so it needs glibc 2.35 or newer; it links only glibc and zlib
+    (checked in the job: anything else fails it).
+  - Unsigned, like the app. Downloaded by `curl` or PowerShell it gets no quarantine flag, so
+    macOS and Windows don't warn.
 - Locally: `pnpm tauri build` makes the installers for the machine it runs on, in
   `src-tauri/target/release/bundle/`.
 
