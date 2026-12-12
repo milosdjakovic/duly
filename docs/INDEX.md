@@ -10,6 +10,7 @@ One line per doc: what question it answers. Open only what the task needs.
 
 ## Architecture
 - `architecture/overview.md`: layers, Rust/UI split, Tauri commands, where code goes.
+- `architecture/platforms.md`: why the project is shaped this way: one core, one door (`$lib/api`), shared screens; the road to a vault server, web and mobile (decision 0031).
 - `architecture/ui-layer.md`: the `$lib/ui` wrapper layer, tokens, lint rule, how to add a component.
 - `architecture/storage.md`: VaultStore, file vault, atomic writes, merge rules on save, format versions, conflicts, app config, opening folders and the agent guide.
 - `architecture/release.md`: installers from CI, installing unsigned builds, signing later.

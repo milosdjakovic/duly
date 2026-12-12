@@ -4,6 +4,7 @@ Status: companies, clients, services, tax, blocks and invoices are in (F003 to F
 Update this file as code lands.
 
 ## Split
+Why it's shaped like this, and where it's going (server, web, mobile): `platforms.md`.
 - **Rust (`src-tauri/`)** owns all logic and I/O: vault read/write, validation, migrations,
   numbering, periods and schedules, placeholders, PDF rendering, email, keychain, file watching.
 - **Svelte (`src/`)** owns presentation only. It calls Rust through typed Tauri commands and

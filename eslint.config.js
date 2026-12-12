@@ -19,6 +19,17 @@ const vendorImportBan = {
 	],
 };
 
+// Only src/lib/api/ may talk to Tauri, so the screens can later run on a server's HTTP API.
+// See docs/architecture/platforms.md (decision 0031).
+const tauriImportBan = {
+	patterns: [
+		{
+			group: ["@tauri-apps/*"],
+			message: "Call the core through $lib/api, not Tauri directly (docs/architecture/platforms.md).",
+		},
+	],
+};
+
 export default defineConfig(
 	{
 		ignores: [
@@ -44,7 +55,21 @@ export default defineConfig(
 	},
 	{
 		files: ["src/**/*.{ts,js,svelte}"],
-		ignores: ["src/lib/ui/**"],
+		ignores: ["src/lib/ui/**", "src/lib/api/**"],
+		rules: {
+			"no-restricted-imports": [
+				"error",
+				{ patterns: [...vendorImportBan.patterns, ...tauriImportBan.patterns] },
+			],
+		},
+	},
+	{
+		files: ["src/lib/ui/**/*.{ts,js,svelte}"],
+		ignores: ["src/lib/ui/vendor/**"],
+		rules: { "no-restricted-imports": ["error", tauriImportBan] },
+	},
+	{
+		files: ["src/lib/api/**/*.{ts,js,svelte}"],
 		rules: { "no-restricted-imports": ["error", vendorImportBan] },
 	},
 );

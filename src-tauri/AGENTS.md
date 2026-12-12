@@ -2,6 +2,11 @@
 
 Tauri 2, edition 2024. All logic and I/O live here. Module map: `docs/architecture/overview.md`.
 
+## The core stays free of Tauri
+Only the desktop shell (`lib.rs`, `main.rs`, `commands.rs`, `events.rs`, `window.rs`, `menu.rs`, `drive.rs`)
+may use Tauri. Every other module is the core, which a server will reuse later
+(`docs/architecture/platforms.md`, checked by `boundary_tests.rs`). The shell passes what the core needs in.
+
 ## Commands
 - `src/commands.rs` (later a folder): thin handlers with `#[tauri::command] #[specta::specta]`.
   Validate input, call a domain module, map errors. No logic of their own.

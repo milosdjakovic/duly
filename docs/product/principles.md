@@ -27,17 +27,21 @@ Only these are required: identity name, client name, invoice number, dates, curr
 Never make a country-specific field required.
 
 ## 2. The user owns the data
-Plain files in a folder they chose. Readable without Duly. No account, no server, no lock-in.
+Plain files in a folder they chose. Readable without Duly. No account needed and no lock-in.
+A vault server (decision 0031, later) is optional and the user's own, and a vault can always be
+downloaded back as plain files with their git history.
 
 ## 3. Nothing irreversible happens without a click
-Generated invoices are drafts. Sending is explicit unless enabled per schedule.
+Generated invoices are drafts. Sending is explicit unless enabled per schedule, and automatic
+sending runs only on a vault server, never on the user's machines (decision 0031).
 Sent invoices are locked; corrections go through credit notes or a recorded unlock.
 
 ## 4. Safe on synced folders
 Small files, atomic writes, conflict copies detected and shown. Never a database as the source of truth in the vault.
 
 ## 5. Secrets stay on the machine
-Passwords and tokens go to the OS keychain, never into the vault.
+Passwords and tokens go to the OS keychain, never into the vault. On a vault server they go to the
+server's own encrypted store.
 
 ## 6. Native and theme-aware
 Native window controls, never custom ones. Light and dark mode everywhere, following the system by

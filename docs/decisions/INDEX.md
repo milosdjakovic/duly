@@ -6,13 +6,13 @@
 | 0002 | Svelte 5 + shadcn-svelte behind our own UI layer | accepted |
 | 0003 | Vault of plain TOML files; no database as source of truth | accepted |
 | 0004 | Typst for PDF rendering | accepted |
-| 0005 | Email via SMTP, secrets in OS keychain, OAuth later | accepted |
+| 0005 | Email via SMTP, secrets in OS keychain, OAuth later | accepted, amended by 0031 |
 | 0006 | Escape hatches everywhere | accepted |
 | 0007 | Own agent workflow instead of OpenSpec / Spec Kit | accepted |
 | 0008 | App config in OS config folder; vault visible and user-chosen | accepted |
 | 0009 | Money as integer minor units | accepted |
 | 0010 | Sent invoices are immutable snapshots | accepted |
-| 0011 | Generated invoices are drafts; automatic sending is opt-in | accepted |
+| 0011 | Generated invoices are drafts; automatic sending is opt-in | accepted, amended by 0031 |
 | 0012 | Native macOS window controls; light and dark mode from the system | accepted |
 | 0013 | Unknown keys travel with their record or list item (`extra`), not re-matched at save | accepted |
 | 0015 | Invoice content as blocks with rules and editable presets; no legal text hard-coded | accepted, amended by 0017 |
@@ -31,6 +31,7 @@
 | 0028 | Going public: a fresh repository, v0.1.0 without installers | accepted |
 | 0029 | VAT limits: counted by payments, several per company, no exchange rates | accepted |
 | 0030 | Agents import past invoices: a checked CSV, the highest access, each step in the history | accepted |
+| 0031 | A vault server later (sending, git history, passkeys), then web and mobile; Tauri kept out of the core now | accepted |
 | 0014 | Tool-neutral agent files: AGENTS.md and `.agents/`; `.claude/` only points there | accepted |
 
 New decision: `.agents/workflows/decide.md`. Superseding one: set the old one's status to `superseded by NNNN`.

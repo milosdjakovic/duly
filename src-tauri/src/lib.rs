@@ -1,5 +1,7 @@
 pub mod agents;
 mod blocks;
+#[cfg(test)]
+mod boundary_tests;
 mod clients;
 mod cloud;
 mod commands;

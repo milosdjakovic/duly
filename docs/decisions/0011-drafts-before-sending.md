@@ -1,5 +1,5 @@
 # 0011 Generated invoices are drafts; automatic sending is opt-in
-Status: accepted · 2026-12-06
+Status: accepted · 2026-12-06 · amended by 0031 (automatic sending runs only on a vault server)
 
 **Decision:** Schedules and catch-up create drafts. Sending needs a click unless a schedule has
 `mode = "send"`.
