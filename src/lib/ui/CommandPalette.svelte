@@ -183,7 +183,8 @@
 	bind:this={box}
 	data-palette
 	class={[
-		"relative transition-[width] duration-240 ease-slide",
+		// As tall as the field wherever it sits (a stretching flex row would move the results down).
+		"relative h-fit transition-[width] duration-240 ease-slide",
 		// Shrinks as soon as it closes, with the results, not after them.
 		open ? "w-[min(36rem,calc(100vw-10rem))]" : "w-64",
 	]}

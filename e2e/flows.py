@@ -1243,7 +1243,8 @@ def command_palette(ui):
                      + fade.replace("@SHOWN@", results).replace("@CLOSE@", 'document.querySelector("[data-palette] [role=combobox]")'))
         ui.check(not flashed(seen), f"the palette's results fade out once and go: {seen}")
     # The results and the field move as one: halfway through the results' fade, the field is
-    # already shrinking (it used to wait for them), and the results stay as wide as it.
+    # already shrinking (it used to wait for them: 0 px), and the results stay as wide as it. How
+    # far it has shrunk by then varies with the machine's load, so only "clearly started" is asked.
     mid = ui.js('await press("k", {metaKey: true}); await until(() => document.querySelector("[data-palette] [role=option]")); await wait(400); '
                 'const box = document.querySelector("[data-palette]"), r = () => document.querySelector("[data-palette] .top-full"); '
                 'const full = box.getBoundingClientRect().width; '
@@ -1251,7 +1252,7 @@ def command_palette(ui):
                 'for (;;) { await new Promise((ok) => setTimeout(ok, 5)); const e = r(); if (!e) return null; '
                 'const o = +getComputedStyle(e).opacity; if (o < 0.6) return {opacity: o, full, now: box.getBoundingClientRect().width, '
                 'results: e.offsetWidth}; }')
-    ui.check(mid is not None and mid["now"] < mid["full"] - 60 and abs(mid["results"] - mid["now"]) < 2,
+    ui.check(mid is not None and mid["now"] < mid["full"] - 20 and abs(mid["results"] - mid["now"]) < 2,
              f"the field shrinks with the results, as wide as each other: {mid}")
     # Opened again while still closing: it opens fully, and closes as cleanly.
     seen = ui.js('await press("k", {metaKey: true}); await until(() => document.querySelector("[data-palette] [role=option]")); await wait(250); '

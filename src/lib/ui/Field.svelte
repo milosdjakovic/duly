@@ -38,9 +38,11 @@
 
 <div class="flex flex-col gap-1.5 {className}">
 	{#if action}
-		<div class="flex items-end justify-between gap-2">
+		<!-- As tall as a label alone: the action (20 px) overhangs it by 3 px above and below, so a
+		     field with one lines up with the fields beside it. -->
+		<div class="flex items-center justify-between gap-2">
 			{#if label}<VendorLabel for={id}>{label}</VendorLabel>{:else}<span></span>{/if}
-			{@render action()}
+			<span class="-my-[3px] flex">{@render action()}</span>
 		</div>
 	{:else if label}<VendorLabel for={id}>{label}</VendorLabel>{/if}
 	{@render children()}
