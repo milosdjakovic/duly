@@ -211,7 +211,9 @@
 			<!-- The button's own shape and glass, now a field: the icon stays where it was. -->
 			<div class="tab flex h-9 items-center gap-2 rounded-full border-transparent pr-3 pl-2.25">
 				<Search class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+				<!-- A search, not a login: the browser's password and form filling stays away. -->
 				<CommandPrimitive.Input
+					autocomplete="off"
 					bind:ref={input}
 					{placeholder}
 					bind:value={query}

@@ -100,6 +100,7 @@
 		<!-- svelte-ignore a11y_autofocus -->
 		<input
 			{id}
+			autocomplete="off"
 			type={type === "email" ? "email" : "text"}
 			class="h-7 min-w-32 flex-1 bg-transparent px-1.5 text-base outline-none placeholder:text-muted-foreground md:text-sm"
 			bind:value={pending}

@@ -120,7 +120,7 @@
 			collisionPadding={EDGE_GAP}
 		>
 			<Command.Root shouldFilter={false}>
-				<Command.Input placeholder={searchPlaceholder} bind:value={search} />
+				<Command.Input placeholder={searchPlaceholder} autocomplete="off" bind:value={search} />
 				{#if visible.length || offerTyped}
 					<Command.List onscroll={more}>
 						{#if offerTyped}

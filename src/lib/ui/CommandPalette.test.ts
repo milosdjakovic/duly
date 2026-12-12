@@ -128,4 +128,9 @@ describe("CommandPalette", () => {
 			vi.useRealTimers();
 		}
 	});
+
+	it("is a search, not a login: the browser offers no passwords or saved entries", () => {
+		palette();
+		expect(field().getAttribute("autocomplete")).toBe("off");
+	});
 });

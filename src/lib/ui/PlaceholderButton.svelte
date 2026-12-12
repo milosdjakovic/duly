@@ -50,7 +50,7 @@
 		onCloseAutoFocus={(e) => e.preventDefault()}
 	>
 		<Command.Root shouldFilter={false} label="Placeholders">
-			<Command.Input placeholder="Search placeholders" bind:value={search} />
+			<Command.Input placeholder="Search placeholders" autocomplete="off" bind:value={search} />
 			{#if matches.length}
 				<Command.List class="max-h-72">
 					{#each matches as item (item.key)}

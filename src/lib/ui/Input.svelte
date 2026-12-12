@@ -74,6 +74,7 @@
 		<VendorInput
 			bind:ref={el}
 			{id}
+			autocomplete="off"
 			class="rounded-field border-field-border bg-field dark:bg-field shadow-none px-control {blankDate
 				? '[&::-webkit-datetime-edit]:opacity-0'
 				: ''} {className}"

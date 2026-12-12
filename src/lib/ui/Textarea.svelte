@@ -65,6 +65,7 @@
 	<VendorTextarea
 		bind:ref={el}
 		{id}
+		autocomplete="off"
 		class="rounded-field border-field-border bg-field dark:bg-field shadow-none px-control py-2 {className}"
 		bind:value
 		aria-invalid={error ? true : undefined}

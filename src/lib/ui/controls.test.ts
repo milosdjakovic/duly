@@ -151,4 +151,11 @@ describe("control proportions", () => {
 		expect(primary).not.toContain("bg-primary");
 		expect(classes(screen.getByRole("button", { name: "Cancel" }))).not.toContain("tab");
 	});
+
+	it("text fields offer no browser autofill unless a screen asks for it", () => {
+		render(Input, { props: { label: "Name" } });
+		expect(screen.getByLabelText("Name").getAttribute("autocomplete")).toBe("off");
+		render(Input, { props: { label: "Password", type: "password", autocomplete: "new-password" } });
+		expect(screen.getByLabelText("Password").getAttribute("autocomplete")).toBe("new-password");
+	});
 });
