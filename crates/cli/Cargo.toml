@@ -10,6 +10,17 @@ edition.workspace = true
 [lib]
 name = "duly_cli"
 
+# The command on its own (release archives, install scripts). Behind a feature so a workspace build
+# never writes `duly` beside the app's `Duly`: one file on macOS's case-insensitive disk.
+# Build it with: cargo build -p duly-cli --features standalone (scripts/duly.sh keeps its own folder).
+[[bin]]
+name = "duly"
+path = "src/main.rs"
+required-features = ["standalone"]
+
+[features]
+standalone = []
+
 [dependencies]
 duly-core = { path = "../core" }
 serde = { version = "1", features = ["derive"] }

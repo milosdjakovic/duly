@@ -2,10 +2,7 @@
 Updated: 2026-12-12
 
 ## Now
-F046 passes: Cargo workspace with crates/core (no Tauri) and crates/cli (duly + MCP); the app
-behaves as before (434 Rust tests, same duly output, e2e 37/37). Decision 0031 records the vault
-server, web, mobile and standalone duly plans. Next: the standalone duly release (its binary
-can't be named `duly` beside `Duly` in one build folder on macOS), when the user wants it.
+F047 — step 1: standalone `duly` bin behind feature `standalone` (spec written).
 
 ## Done 2026-12-09
 - F020 installers from CI (release.yml; unsigned, decision 0027), F034 vault history,

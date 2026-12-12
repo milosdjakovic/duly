@@ -501,6 +501,15 @@
       "verify": ["Workspace builds; all Rust and UI tests pass", "duly and duly mcp answer as before", "pnpm e2e passes", "Release workflow paths still right"],
       "spec": "work/features/F046-core-and-cli-crates/spec.md",
       "note": "User asked 2026-12-12; decision 0031."
+    },
+    {
+      "id": "F047",
+      "area": "agents",
+      "title": "The duly command on its own: release archives and install scripts for macOS, Linux and Windows; duly agents to allow vaults from a terminal; the app shows a standalone duly",
+      "status": "in_progress",
+      "verify": ["Standalone bin, same output", "duly agents needs a person to grant", "install.sh against a fake release", "Release workflow builds 5 archives", "Settings shows standalone duly"],
+      "spec": "work/features/F047-standalone-duly/spec.md",
+      "note": "User asked 2026-12-12; decision 0031."
     }
   ]
 }
