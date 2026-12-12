@@ -58,7 +58,7 @@ app keeps these changes when it saves its own settings and shows them in Setting
 (Stops an agent from granting itself access in passing; an agent that drives a terminal on
 purpose could answer, so the vault list is still worth checking.)
 
-### AGENT-10 Installing `duly` on its own from a release · planned (F047)
+### AGENT-10 Installing `duly` on its own from a release · auto
 Given a release with `duly` archives for macOS, Linux and Windows
 When I run the install script for my platform
 Then it downloads my platform's archive, checks its checksum, installs `duly` into my own folder
