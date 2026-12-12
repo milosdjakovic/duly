@@ -51,6 +51,11 @@ export class SlashPicker {
 		this.#el = el;
 	}
 
+	/** Where the "/" that opened the list is in the field's text; -1 when closed. */
+	get at() {
+		return this.#at;
+	}
+
 	get matches() {
 		return matchPlaceholders(this.#items(), this.query);
 	}

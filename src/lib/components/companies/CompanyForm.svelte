@@ -54,6 +54,11 @@
 		onsaving?: (saving: boolean) => void;
 	} = $props();
 
+	/** What the email signature can place, on a line of its own (MAIL-15). */
+	const SIGNATURE_IMAGES = [
+		{ key: "logo", example: "The logo" },
+		{ key: "signature_image", example: "The signature image" },
+	];
 	type Images = { logo: ImageChange; signature: ImageChange };
 	const KEEP: Images = { logo: { action: "keep" }, signature: { action: "keep" } };
 
@@ -539,9 +544,10 @@
 				{/each}
 			</div>
 			<Textarea
-				label="Signature text"
+				label="Email signature"
 				bind:value={draft.signature_text}
-				description="Printed under or instead of the signature image, e.g. your name and role."
+				placeholders={SIGNATURE_IMAGES}
+				description="Under the message in every email: your name, role, links. Markdown, one line each. Type / to put the logo or the signature image on a line; otherwise the logo is at the top and the image under this text."
 			/>
 		</section>
 

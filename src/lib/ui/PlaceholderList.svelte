@@ -1,15 +1,27 @@
 <!--
-  PlaceholderList: the list "/" opens under a field (F044). The field keeps the focus and drives
-  it through a SlashPicker; this only shows it. Used by Input and Textarea.
+  PlaceholderList: the list "/" opens in a field (F044), at the "/" like an editor's autocomplete:
+  under its line, starting where it is. The field keeps the focus and drives it through a
+  SlashPicker; this only shows it. Used by Input and Textarea.
   <PlaceholderList picker={slash} anchor={el} id="{id}-placeholders" />
 -->
 <script lang="ts">
+	import { caretRect } from "./caret";
 	import { EDGE_GAP } from "./floating";
 	import type { SlashPicker } from "./placeholders.svelte";
 	import * as Popover from "./vendor/popover/index.js";
 
 	let { picker, anchor, id }: { picker: SlashPicker; anchor: HTMLElement | null; id: string } =
 		$props();
+
+	// Measured whenever the list places itself, so it follows the field as it scrolls.
+	const field = $derived(
+		anchor instanceof HTMLInputElement || anchor instanceof HTMLTextAreaElement ? anchor : null,
+	);
+	const atSlash = $derived(
+		field
+			? { getBoundingClientRect: () => caretRect(field, Math.max(picker.at, 0)) }
+			: anchor,
+	);
 </script>
 
 {#if picker.open}
@@ -20,7 +32,7 @@
 		}}
 	>
 		<Popover.Content
-			customAnchor={anchor}
+			customAnchor={atSlash}
 			align="start"
 			collisionPadding={EDGE_GAP}
 			trapFocus={false}

@@ -166,7 +166,7 @@ fn the_logo_and_signature_are_inside_the_email() {
         html.contains("src=\"cid:logo\"") && html.contains("src=\"cid:signature\""),
         "{html}"
     );
-    assert!(html.contains("Jane Doe<br>Acme Studio"));
+    assert!(html.contains("Jane Doe<br />\nAcme Studio"), "{html}");
     assert!(o.text.contains("Hello\n\nJane Doe\nAcme Studio"));
     let names: Vec<_> = o
         .inline
@@ -194,6 +194,75 @@ fn the_logo_and_signature_are_inside_the_email() {
     fs::write(&company, text).unwrap(); // allow-direct-write
     let o = invoice::outgoing(&vault, &file.invoice, &account, &message, vec![pdf()]).unwrap();
     assert_eq!(o.inline.len(), 1);
+}
+
+// scenario: MAIL-15
+#[test]
+fn the_signature_is_markdown_and_places_the_images() {
+    let (dir, vault) = sample();
+    add_account(dir.path(), "");
+    let folder = dir.path().join("identities/acme-studio");
+    fs::write(folder.join("logo.png"), b"\x89PNG\r\n\x1a\n fake").unwrap(); // allow-direct-write
+    fs::write(folder.join("sig.jpg"), b"\xff\xd8\xff fake").unwrap(); // allow-direct-write
+    let company = folder.join("identity.toml");
+    let original = fs::read_to_string(&company).unwrap();
+    let with = |signature: &str| {
+        let line = format!(
+            "display_name = \"Acme Studio\"\nlogo = \"logo.png\"\nsignature = \"sig.jpg\"\nsignature_text = {}",
+            toml::Value::String(signature.into())
+        );
+        let text = original.replacen("display_name = \"Acme Studio\"", &line, 1);
+        fs::write(&company, text).unwrap(); // allow-direct-write
+    };
+    let file = draft(&vault);
+    let account = crate::email::accounts::find(&vault, "work").unwrap();
+    let message = EmailMessage {
+        to: vec!["accounts@example.co.uk".into()],
+        cc: vec![],
+        bcc: vec![],
+        subject: "Invoice".into(),
+        body: "Hello".into(),
+    };
+    let send =
+        || invoice::outgoing(&vault, &file.invoice, &account, &message, vec![pdf()]).unwrap();
+
+    // The logo where the signature puts it, not at the top; the signature image at its place too.
+    with("**Jane Doe**\n{{logo}}\n[example.com](https://example.com)\n{{signature_image}}");
+    let o = send();
+    let html = o.html.unwrap();
+    let hello = html.find("Hello").unwrap();
+    let logo = html.find("src=\"cid:logo\"").unwrap();
+    assert!(
+        logo > hello,
+        "the logo is in the signature, after the message: {html}"
+    );
+    assert_eq!(html.matches("cid:logo").count(), 1, "once: {html}");
+    assert!(html.contains("<strong>Jane Doe</strong>"), "{html}");
+    assert!(
+        html.contains("<a href=\"https://example.com\">example.com</a>"),
+        "{html}"
+    );
+    assert!(html.find("cid:signature").unwrap() > html.find("example.com</a>").unwrap());
+    assert_eq!(html.matches("cid:signature").count(), 1, "{html}");
+    assert!(!html.contains("{{"), "{html}");
+    assert!(
+        o.text
+            .contains("Hello\n\n**Jane Doe**\n[example.com](https://example.com)\n"),
+        "{}",
+        o.text
+    );
+    assert!(!o.text.contains("{{"));
+    assert_eq!(o.inline.len(), 2);
+
+    // Without the tokens, as before: the logo on top, the signature image under the text.
+    with("Jane Doe");
+    let html = send().html.unwrap();
+    assert!(html.find("cid:logo").unwrap() < html.find("Hello").unwrap());
+    assert!(html.find("cid:signature").unwrap() > html.find("Jane Doe").unwrap());
+
+    // Raw HTML in a signature stays text.
+    with("Jane <b>Doe</b>");
+    assert!(send().html.unwrap().contains("Jane &lt;b&gt;Doe&lt;/b&gt;"));
 }
 
 /// What the command does: prepare, send through the server, record (or not sent).

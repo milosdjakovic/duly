@@ -12,8 +12,9 @@ email = "billing@example.com"
 logo = "logo.svg"                      # relative to this folder
 signature = "signature.png"            # optional image; text signature below
 signature_text = """
-Jane Doe
-Acme Studio
+**Jane Doe**
+Acme Studio · [example.com](https://example.com)
+{{logo}}
 """
 default_currency = "EUR"
 tax = "rs-not-vat-registered"          # optional: code for clients at home (all clients without
@@ -80,6 +81,9 @@ show_on_pdf = "from"
   and never changes, because clients and invoices refer to it.
 - `logo` and `signature` are files in this folder (PNG, JPG or SVG), copied in by the app. A
   replaced or removed image goes to the vault's trash.
+- `signature_text` is the email signature, in Markdown with each line kept (HTML in it stays text).
+  `{{logo}}` and `{{signature_image}}` put those images where they stand; without them the logo
+  is at the top of the email and the signature image under the text. Emails only, not PDFs.
 - **Payment accounts:** an invoice uses the first account listed for its currency; a client or an
   invoice can pin another one by `id`. Several accounts may take the same currency.
 - **Numbering:** `pattern` uses placeholders (`{{prefix}}`, `{{seq}}`, `{{year}}`, `{{yy}}`).

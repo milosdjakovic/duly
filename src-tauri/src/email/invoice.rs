@@ -312,6 +312,22 @@ fn markdown(body: &str) -> String {
     out
 }
 
+/// Where a company's signature puts its logo and its signature image.
+const LOGO: &str = "{{logo}}";
+const SIGNATURE_IMAGE: &str = "{{signature_image}}";
+
+/// A signature's Markdown to HTML: as [`markdown`], with each line its own line.
+fn signature_markdown(sig: &str) -> String {
+    let events = Parser::new(sig).map(|e| match e {
+        Event::Html(t) | Event::InlineHtml(t) => Event::Text(t),
+        Event::SoftBreak => Event::HardBreak,
+        other => other,
+    });
+    let mut out = String::new();
+    html::push_html(&mut out, events);
+    out
+}
+
 /// Markdown's `\\*` and the like back to `*`, for the plain-text part.
 fn unescape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -358,37 +374,75 @@ fn build(
     // The text part reads as written: Markdown's escapes come out.
     let mut text = unescape(body.trim_end());
     if let Some((slug, i)) = identity {
-        if let Some((bytes, kind)) = image(vault, slug, i.logo.as_deref()) {
-            top = format!(
-                "<p style=\"margin:0 0 20px\"><img src=\"{}\" alt=\"{}\" style=\"max-height:48px;max-width:220px\"></p>",
+        let sig = i
+            .signature_text
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or_default();
+        let mut sig_html = if sig.is_empty() {
+            String::new()
+        } else {
+            signature_markdown(sig)
+        };
+        // An image goes where the signature puts it ({{logo}}, {{signature_image}}), else the logo
+        // at the top and the signature image under the text.
+        let logo = image(vault, slug, i.logo.as_deref());
+        if let Some((bytes, kind)) = logo {
+            let tag = format!(
+                "<img src=\"{}\" alt=\"{}\" style=\"max-height:48px;max-width:220px\">",
                 src("logo", &bytes, kind),
                 escape(company)
             );
+            if sig_html.contains(LOGO) {
+                sig_html = sig_html.replace(LOGO, &tag);
+            } else {
+                top = format!("<p style=\"margin:0 0 20px\">{tag}</p>");
+            }
             images.push(Part {
                 name: "logo".into(),
                 content_type: kind.into(),
                 bytes,
             });
         }
-        if let Some(sig) = i
-            .signature_text
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-        {
-            bottom += &format!("<p>{}</p>", escape(sig).replace('\n', "<br>"));
-            text += &format!("\n\n{sig}");
-        }
-        if let Some((bytes, kind)) = image(vault, slug, i.signature.as_deref()) {
-            bottom += &format!(
-                "<p><img src=\"{}\" alt=\"\" style=\"max-height:80px;max-width:240px\"></p>",
+        let signature = image(vault, slug, i.signature.as_deref());
+        let mut sig_after = String::new();
+        if let Some((bytes, kind)) = signature {
+            let tag = format!(
+                "<img src=\"{}\" alt=\"\" style=\"max-height:80px;max-width:240px\">",
                 src("signature", &bytes, kind)
             );
+            if sig_html.contains(SIGNATURE_IMAGE) {
+                sig_html = sig_html.replace(SIGNATURE_IMAGE, &tag);
+            } else {
+                sig_after = format!("<p>{tag}</p>");
+            }
             images.push(Part {
                 name: "signature".into(),
                 content_type: kind.into(),
                 bytes,
             });
+        }
+        // A token whose image isn't there leaves nothing behind.
+        bottom += &sig_html
+            .replace(&format!("{LOGO}<br />\n"), "")
+            .replace(&format!("{SIGNATURE_IMAGE}<br />\n"), "")
+            .replace(LOGO, "")
+            .replace(SIGNATURE_IMAGE, "");
+        bottom += &sig_after;
+        let plain: Vec<&str> = sig
+            .lines()
+            .filter(|l| !matches!(l.trim(), LOGO | SIGNATURE_IMAGE))
+            .collect();
+        let plain = unescape(
+            plain
+                .join("\n")
+                .replace(LOGO, "")
+                .replace(SIGNATURE_IMAGE, "")
+                .trim(),
+        );
+        if !plain.is_empty() {
+            text += &format!("\n\n{plain}");
         }
     }
     let html = format!(

@@ -56,6 +56,12 @@ Given my company has a PNG logo and a signature image
 When an invoice is emailed
 Then the logo is at the top and the signature at the bottom, inside the email
 
+### MAIL-15 A signature written my way · auto
+Given my company's email signature, written in Markdown (bold, links, a line each)
+When I put {{logo}} or {{signature_image}} on a line of it
+Then that image shows there in the email, not at the top or the end; without them the logo is at
+the top and the signature image under the text, as before; HTML in it shows as text
+
 ### MAIL-11 Changing the app's templates · auto
 Given Settings → Email templates
 When I open the invoice email or a reminder, change its subject and message and save

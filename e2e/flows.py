@@ -714,6 +714,18 @@ def email_templates(ui):
           ' await type(m, " Paid by 07/09 "); return true')
     ui.check(ui.js('return !document.querySelector("[role=listbox]") && field("Message").value.endsWith("Paid by 07/09 ")'),
              "a date with a slash stays as typed")
+    # The list opens at the "/", under its line, like an editor's autocomplete: here after "Hello,".
+    at = ui.js("""const m = field("Message"); const i = m.value.indexOf("\\n"); m.focus(); m.setSelectionRange(i, i);
+        await type(m, "/"); await until(() => document.querySelector("[role=listbox]")); await wait(200);
+        const f = m.getBoundingClientRect(), l = document.querySelector("[role=listbox]").closest("[data-slot=popover-content]").getBoundingClientRect();
+        const lh = parseFloat(getComputedStyle(m).lineHeight), pt = parseFloat(getComputedStyle(m).paddingTop);
+        return {fromLeft: l.left - f.left, belowLine: l.top - (f.top + pt + lh), fieldBottom: f.bottom - l.top}""")
+    ui.check(40 < at["fromLeft"] < 90 and -2 <= at["belowLine"] <= 12 and at["fieldBottom"] > 20,
+             f"the list opens at the slash, under its line, not under the field: {at}")
+    ui.shot("at the caret")
+    ui.js('await press("Escape", {}, field("Message")); const m = field("Message"); const i = m.value.indexOf("/\\n");'
+          ' m.setRangeText("", i, i + 1); m.dispatchEvent(new Event("input", {bubbles: true}));'
+          ' m.setSelectionRange(m.value.length, m.value.length); await wait(100); return true')
     ui.js('await click("Add a placeholder to Message"); await until(() => document.querySelector("[data-slot=command-input]"));'
           ' await fill(document.querySelector("[data-slot=command-input]"), "due"); await wait(200);'
           ' await click([...document.querySelectorAll("[data-slot=command-item]")].find((o) => o.textContent.includes("invoice.due_date")));'
@@ -728,6 +740,46 @@ def email_templates(ui):
         ui.check(want in saved, f"{want} in the template:\n{saved}")
     ui.see("Use the app's")
 
+
+
+@flow
+def email_signature(ui):
+    """MAIL-15: the company's email signature in Markdown, the logo put on a line of it with "/",
+    and the email has the logo there, under the message, not at the top."""
+    import struct, zlib
+    def png(w, h, rgb):
+        rows = b"".join(b"\0" + bytes(rgb) * w for _ in range(h))
+        chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+    folder = ui.vault / "identities" / "acme-studio"
+    (folder / "logo.png").write_bytes(png(120, 32, (40, 90, 200)))
+    company = folder / "identity.toml"
+    text = company.read_text()
+    if "\nlogo = " not in text:
+        company.write_text(text.replace('display_name = "Acme Studio"\n', 'display_name = "Acme Studio"\nlogo = "logo.png"\n', 1))
+    go(ui, "Companies")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); return true')
+    ui.js('await click("Edit ACME STUDIO DOO"); await until(() => field("Email signature")); return true')
+    ui.js('const s = field("Email signature"); s.scrollIntoView({block: "center"}); s.focus();'
+          ' await fill(s, "**Jane Doe**\\nAcme Studio\\n"); s.setSelectionRange(s.value.length, s.value.length);'
+          ' await type(s, "/lo"); await until(() => document.querySelector("[role=listbox]")); await wait(200); return true')
+    ui.see("{{logo}}", "The logo")
+    ui.shot("signature")
+    ui.js('await press("Enter", {}, field("Email signature")); await until(() => field("Email signature").value.endsWith("{{logo}}")); return true')
+    ui.js('await click("Save"); await until(() => button("Save").disabled); return true')
+    saved = company.read_text()
+    ui.check("{{logo}}" in saved and "**Jane Doe**" in saved, f"the signature in the company:\n{saved}")
+    html = ui.js('return (await window.__TAURI_INTERNALS__.invoke("email_template_preview",'
+                 ' {draft: {subject: "Invoice", body: "Hello there"}, invoice: null})).html')
+    logo, hello = html.find("<img"), html.find("Hello there")
+    ui.check(hello >= 0 and logo > hello and html.count("<img") == 1 and "<strong>Jane Doe</strong>" in html,
+             f"the logo in the signature, under the message, once: {html[:600]}")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); return true')
+    go(ui, "Settings")
+    ui.js('await click("Email templates"); await until(() => button("Open Invoice email")); await click("Open Invoice email");'
+          ' await until(() => text().includes("Filled in from"), 10000); await wait(500); return true')
+    ui.shot("preview")
 
 @flow
 def appearance(ui):

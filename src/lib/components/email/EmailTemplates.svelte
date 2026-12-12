@@ -228,7 +228,7 @@
 					bind:value={body}
 					rows={12}
 					placeholders={placeholders.items}
-					description="Markdown: **bold**, *italic*, lists and links. Your company's logo and signature are added around it."
+					description="Markdown: **bold**, *italic*, lists and links. The company's email signature (Companies) is added under it."
 				/>
 				{#if preview?.warnings.length}
 					<ul class="list-disc pl-5 text-sm text-destructive" aria-label="Template warnings">

@@ -245,7 +245,7 @@ describe("Editing a company", () => {
 		api.pickImage.mockResolvedValue("/Users/me/sig.png");
 		api.commands.imagePreview.mockResolvedValue("data:image/png;base64,AA==");
 		api.commands.saveCompany.mockResolvedValue({ result: "saved", slug: "acme", revision: "r2" });
-		await fireEvent.input(screen.getByLabelText("Signature text"), {
+		await fireEvent.input(screen.getByLabelText("Email signature"), {
 			target: { value: "Jane Doe\n" },
 		});
 		await fireEvent.click(screen.getByRole("button", { name: "Choose signature" }));

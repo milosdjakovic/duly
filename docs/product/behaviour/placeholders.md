@@ -51,6 +51,6 @@ Then `{{key}}` goes in where the cursor was, and the cursor is after it
 ### PH-10 "/" in the field · auto
 Given a field that takes placeholders
 When I type "/" and then a few letters
-Then a list opens under the field and narrows as I type; Enter or a click puts `{{key}}` in
+Then a list opens at the "/", under its line like an editor's autocomplete, and narrows as I type; Enter or a click puts `{{key}}` in
 place of "/" and the letters; Space, Esc, or letters nothing matches close it and leave what I
 typed, so "07/09" and "invoices/2026" stay as typed; Esc doesn't close a dialog the field is in
