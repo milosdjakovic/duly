@@ -1013,7 +1013,9 @@ fn agents_view(session: &Session) -> Result<AgentsView> {
 #[tauri::command]
 #[specta::specta]
 pub async fn agents_settings(state: AppState<'_>) -> Result<AgentsView> {
-    agents_view(&lock(&state))
+    let mut s = lock(&state);
+    s.reload_agents();
+    agents_view(&s)
 }
 
 /// Turns agents on or off.
@@ -1021,6 +1023,7 @@ pub async fn agents_settings(state: AppState<'_>) -> Result<AgentsView> {
 #[specta::specta]
 pub async fn set_agents_enabled(state: AppState<'_>, enabled: bool) -> Result<AgentsView> {
     let mut s = lock(&state);
+    s.reload_agents();
     let mut config = s.agents().clone();
     config.enabled = enabled;
     s.set_agents(config);
@@ -1039,6 +1042,7 @@ pub async fn set_agent_vault(
         return Err(agents_err(format!("\"{access}\" isn't an access.")));
     }
     let mut s = lock(&state);
+    s.reload_agents();
     let mut config = s.agents().clone();
     match config.vaults.iter_mut().find(|v| v.path == path) {
         Some(_) if access == "none" => config.vaults.retain(|v| v.path != path),

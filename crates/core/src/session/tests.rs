@@ -276,3 +276,28 @@ fn the_appearance_is_system_until_chosen_and_kept_per_machine() {
         "system is the default, not written: {text}"
     );
 }
+
+// scenario: AGENT-09
+#[test]
+fn agents_changed_from_the_terminal_survive_the_apps_next_save() {
+    let env = Env::new();
+    let mut s = env.session();
+    // `duly agents on` and `allow`, while the app runs.
+    let store = ConfigStore::new(env.dir.path().join("config"));
+    let mut c = store.load("stamp").0;
+    c.agents.enabled = true;
+    c.agents.vaults.push(crate::config::AgentVault {
+        path: "/vaults/a".into(),
+        access: "read".into(),
+        ..Default::default()
+    });
+    store.save(&c).unwrap();
+    // The app saves something else, and shows what's on disk.
+    s.set_appearance("dark").unwrap();
+    let on_disk = store.load("stamp").0;
+    assert!(on_disk.agents.enabled);
+    assert_eq!(on_disk.agents.vaults.len(), 1);
+    assert_eq!(on_disk.appearance.as_deref(), Some("dark"));
+    s.reload_agents();
+    assert!(s.agents().enabled);
+}

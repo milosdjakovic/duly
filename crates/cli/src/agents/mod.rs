@@ -6,6 +6,7 @@
 pub mod cli;
 pub mod guard;
 pub mod install;
+pub mod manage;
 pub mod mcp;
 pub mod tools;
 
@@ -54,7 +55,7 @@ pub fn gate(config: &AppConfig, wanted: Option<&str>) -> Result<(Vault, Access, 
     let agents: &AgentsConfig = &config.agents;
     if !agents.enabled {
         return Err(
-            "Agents are off. Turn them on in Duly: Settings, Agents, \"Let agents use the app\"."
+            "Agents are off. Turn them on with `duly agents on`, or in Duly: Settings, Agents, \"Let agents use the app\"."
                 .into(),
         );
     }
@@ -71,7 +72,7 @@ pub fn gate(config: &AppConfig, wanted: Option<&str>) -> Result<(Vault, Access, 
         .iter()
         .find(|v| same(&v.path))
         .ok_or_else(|| {
-            format!("Agents may not use the vault at {path}: allow it in Duly, Settings, Agents.")
+            format!("Agents may not use the vault at {path}: allow it with `duly agents allow`, or in Duly: Settings, Agents.")
         })?;
     let access = match allowed.access.as_str() {
         "drafts" => Access::Drafts,
@@ -79,7 +80,7 @@ pub fn gate(config: &AppConfig, wanted: Option<&str>) -> Result<(Vault, Access, 
         "read" => Access::Read,
         _ => {
             return Err(format!(
-                "Agents may not use the vault at {path}: allow it in Duly, Settings, Agents."
+                "Agents may not use the vault at {path}: allow it with `duly agents allow`, or in Duly: Settings, Agents."
             ));
         }
     };
@@ -162,5 +163,7 @@ pub fn say(text: &str) {
     let _ = writeln!(std::io::stderr(), "{text}");
 }
 
+#[cfg(test)]
+mod manage_tests;
 #[cfg(test)]
 mod tests;

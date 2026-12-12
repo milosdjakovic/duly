@@ -218,6 +218,7 @@ fn the_mcp_server_lists_and_runs_tools_and_stops_when_turned_off() {
 fn the_command_line_is_only_for_its_own_words() {
     let s = |a: &[&str]| a.iter().map(|x| (*x).to_owned()).collect::<Vec<_>>();
     assert!(cli::wanted(&s(&["mcp"])));
+    assert!(cli::wanted(&s(&["agents", "on"])));
     assert!(cli::wanted(&s(&["list-invoices", "--status", "sent"])));
     assert!(!cli::wanted(&s(&[])));
     assert!(!cli::wanted(&s(&["-psn_0_12345"])));

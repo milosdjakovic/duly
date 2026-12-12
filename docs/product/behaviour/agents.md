@@ -48,3 +48,23 @@ Then nothing asks, and the tools work as with drafts
 Given my agent's settings with my own hooks in them
 When I connect the agent, turn the switch off and on, and disconnect
 Then the app's hook appears, goes, comes back and goes, and my own entries stay as they were
+
+### AGENT-09 Turning agents on and allowing a vault from the terminal needs me · auto
+Given the `duly` command, with or without the app
+When `duly agents on` or `duly agents allow PATH [--access read|drafts|files]` runs
+Then it asks me to type yes, and refuses without changing anything when no one is at a terminal
+(an agent, a pipe); `off` and `remove` never ask; `duly agents` lists what's allowed; the running
+app keeps these changes when it saves its own settings and shows them in Settings → Agents.
+(Stops an agent from granting itself access in passing; an agent that drives a terminal on
+purpose could answer, so the vault list is still worth checking.)
+
+### AGENT-10 Installing `duly` on its own from a release · planned (F047)
+Given a release with `duly` archives for macOS, Linux and Windows
+When I run the install script for my platform
+Then it downloads my platform's archive, checks its checksum, installs `duly` into my own folder
+(no admin rights) and tells me if that folder isn't on my PATH; a wrong checksum installs nothing
+
+### AGENT-11 Settings → Agents shows a standalone `duly` · planned (F047)
+Given `duly` on my PATH is a standalone install, not the app's link
+When I open Settings → Agents
+Then it shows that `duly`, its path and version, and offers no install over it

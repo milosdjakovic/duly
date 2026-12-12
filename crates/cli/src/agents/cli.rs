@@ -12,12 +12,13 @@ const HELP: &str = "duly: the invoicing app's tools, for you and your agents.
 
   duly mcp                         an MCP server over stdio, for agents
   duly status                      whether agents may use the app, and which vault
+  duly agents                      turn agents on or off and choose their vaults (`duly agents help`)
   duly guard claude|codex          the hook that asks before an agent edits vault files
                                    (added by Settings, Agents; reads the hook's JSON on stdin)
   duly <tool> [--key value]        run a tool; --vault PATH picks a vault, --json '{...}' gives
                                    all arguments at once
 
-Turn agents on and choose vaults in Duly: Settings, Agents.
+Turn agents on and choose vaults with `duly agents`, or in the app: Settings, Agents.
 Tools:";
 
 /// Whether `args` (without the program name) ask for the command line rather than the window.
@@ -28,7 +29,7 @@ pub fn wanted(args: &[String]) -> bool {
     let name = first.replace('-', "_");
     matches!(
         first.as_str(),
-        "mcp" | "status" | "guard" | "help" | "--help" | "-h" | "--version"
+        "mcp" | "status" | "agents" | "guard" | "help" | "--help" | "-h" | "--version"
     ) || TOOLS.iter().any(|t| t.name == name)
 }
 
@@ -94,6 +95,9 @@ pub fn run(
             return 0;
         }
         _ => {}
+    }
+    if first == "agents" {
+        return super::manage::run(&args[1..], config_dir, out, &mut super::manage::ask_person);
     }
     let config = load_config(config_dir);
     if first == "status" {

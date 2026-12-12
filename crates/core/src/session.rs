@@ -204,10 +204,17 @@ impl Session {
         &self.config.agents
     }
 
+    /// Agents' settings as on disk now: `duly agents` may have changed them while the app runs.
+    pub fn reload_agents(&mut self) {
+        if let (disk, None) = self.store.load(&crate::clock::stamp()) {
+            self.config.agents = disk.agents;
+        }
+    }
+
     /// Changes what agents may do, saved at once.
     pub fn set_agents(&mut self, agents: crate::config::AgentsConfig) {
         self.config.agents = agents;
-        self.save_config();
+        self.write_config();
     }
 
     /// The vaults this computer opened lately, latest first, and the open one.
@@ -271,7 +278,13 @@ impl Session {
     }
 
     /// A failed save of the app config doesn't stop the user; it's reported.
+    /// Saves the config, keeping the agents' settings as on disk (`duly agents` owns them too).
     fn save_config(&mut self) {
+        self.reload_agents();
+        self.write_config();
+    }
+
+    fn write_config(&mut self) {
         if let Err(e) = self.store.save(&self.config) {
             self.warning = Some(e);
         }
