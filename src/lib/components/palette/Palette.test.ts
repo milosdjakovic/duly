@@ -103,6 +103,31 @@ describe("Command palette", () => {
 		expect(await screen.findByText("Showing the services list")).toBeTruthy();
 	});
 
+	// scenario: NAV-14
+	it("brings the bar back as it starts closing, on the same clock, not after", async () => {
+		render(NavShell);
+		const bar = () =>
+			document.querySelector('[aria-label="Collapse sidebar"]')!.parentElement!.className.split(" ");
+		await key("k");
+		expect(bar()).toContain("opacity-0");
+		await fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
+		// Still closing (the field is there until its fade ends), yet the bar is already fading back.
+		expect(screen.queryByRole("combobox")).toBeTruthy();
+		expect(bar()).not.toContain("opacity-0");
+		expect(bar()).toContain("duration-240");
+	});
+
+	// scenario: NAV-14
+	it("is empty again after closing, however it's opened next", async () => {
+		render(NavShell);
+		await key("k");
+		await type("exam");
+		await fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
+		await gone();
+		await fireEvent.click(screen.getByRole("button", { name: /^Search/ }));
+		expect((screen.getByRole("combobox") as HTMLInputElement).value).toBe("");
+	});
+
 	// scenario: NAV-06
 	it("says how to reach the commands in parentheses", async () => {
 		render(NavShell);

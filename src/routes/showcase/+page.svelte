@@ -381,7 +381,7 @@
 			bind:open={palette}
 			bind:query
 			label="Go to or do"
-			placeholder="Search"
+			placeholder="Search (type > for commands)"
 			shortcut="⌘K"
 			groups={groups.map((g) => ({
 				...g,

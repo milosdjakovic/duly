@@ -73,6 +73,9 @@
 	let fallback: ReturnType<typeof setTimeout> | undefined;
 	function closed() {
 		clearTimeout(fallback);
+		// Closed for good: the next opening starts empty. Not earlier, or the typed text and the
+		// results would change while they fade.
+		if (closing && !open) query = "";
 		closing = false;
 	}
 	$effect.pre(() => {
@@ -87,6 +90,19 @@
 			shownBefore = now;
 		});
 	});
+
+	// One text that morphs: the button's word stays where it was, and what the field adds (the
+	// rest of the placeholder) fades in as it grows, while the shortcut fades out; closing, the
+	// reverse, so turning back into the button changes nothing on screen.
+	const hint = $derived(
+		placeholder.startsWith(trigger) ? placeholder.slice(trigger.length).trim() : placeholder,
+	);
+	const keepsWord = $derived(placeholder.startsWith(trigger));
+	const phase = $derived(open ? "open" : "closed");
+	const fadeIn =
+		"duration-240 ease-slide data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0";
+	const fadeOut =
+		"duration-240 ease-slide data-[state=open]:animate-out data-[state=open]:fade-out-0 data-[state=closed]:animate-in data-[state=closed]:fade-in-0";
 
 	let box = $state<HTMLElement | null>(null);
 	let input = $state<HTMLInputElement | null>(null);
@@ -211,14 +227,42 @@
 			<!-- The button's own shape and glass, now a field: the icon stays where it was. -->
 			<div class="tab flex h-9 items-center gap-2 rounded-full border-transparent pr-3 pl-2.25">
 				<Search class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-				<!-- A search, not a login: the browser's password and form filling stays away. -->
-				<CommandPrimitive.Input
-					autocomplete="off"
-					bind:ref={input}
-					{placeholder}
-					bind:value={query}
-					class="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-				/>
+				<div class="relative flex h-full min-w-0 flex-1 items-center">
+					<!-- A search, not a login: the browser's password and form filling stays away. The
+					     placeholder is for screen readers; the morphing text below draws it. -->
+					<CommandPrimitive.Input
+						autocomplete="off"
+						bind:ref={input}
+						{placeholder}
+						bind:value={query}
+						class={[
+							"h-full w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-transparent",
+							"transition-opacity duration-240 ease-slide",
+							!open && "opacity-0",
+						]}
+					/>
+					<span
+						data-morph
+						aria-hidden="true"
+						class="pointer-events-none absolute inset-y-0 left-0 flex items-center gap-1 overflow-hidden text-sm whitespace-nowrap text-muted-foreground"
+					>
+						{#if keepsWord}
+							<!-- Hidden at once while typing, like a placeholder; back as the typed text fades. -->
+							<span
+								class={[
+									query && open && "opacity-0",
+									!open && "transition-opacity duration-240 ease-slide",
+								]}>{trigger}</span
+							>
+						{:else}
+							<span data-state={phase} class={["absolute", fadeOut]}>{trigger}</span>
+						{/if}
+						<span data-state={phase} class={[fadeIn, query && open && "invisible"]}>{hint}</span>
+					</span>
+				</div>
+				{#if shortcut}
+					<span data-state={phase} class={["flex shrink-0", fadeOut]}><Keys {shortcut} /></span>
+				{/if}
 			</div>
 			<div
 				data-state={open ? "open" : "closed"}

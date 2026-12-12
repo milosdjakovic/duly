@@ -195,9 +195,10 @@
 
 	// The command palette (⌘K; ⌘O for records only).
 	let palette = $state({ open: false, query: "", records: false, active: false });
-	/** The rest of the top bar steps back while the palette is open, on the field's own timing.
-	 *  The lead group adds opacity to its slide instead (one transition, `leadMotion`). */
-	const hidden = $derived(palette.active && "pointer-events-none opacity-0");
+	/** The rest of the top bar steps back while the palette is open, on the field's own clock: it
+	 *  fades out as the field grows and back as it shrinks, together, not after. Clicks wait until
+	 *  the palette has closed. The lead group adds opacity to its slide instead (one transition). */
+	const hidden = $derived([palette.open && "opacity-0", palette.active && "pointer-events-none"]);
 	const fadeBar = $derived([`transition-opacity ${SLIDE}`, hidden]);
 	function showPalette(records: boolean) {
 		if (palette.open && palette.records === records) {

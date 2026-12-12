@@ -129,6 +129,25 @@ describe("CommandPalette", () => {
 		}
 	});
 
+	// scenario: NAV-14
+	it("morphs from the button: the hint fades in and the shortcut out, and back while closing", async () => {
+		const { view } = palette({ placeholder: "Search (type > for commands)", trigger: "Search" });
+		const hint = screen.getByText("(type > for commands)");
+		const keys = field().closest("[data-palette]")!.querySelector("kbd")!.parentElement!;
+		// The word the button showed stays put; only what the field adds fades in.
+		expect(screen.getByText("Search", { selector: "[data-morph] span" })).toBeTruthy();
+		expect(hint.getAttribute("data-state")).toBe("open");
+		expect(hint.className).toContain("fade-in-0");
+		expect(keys.getAttribute("data-state")).toBe("open");
+		expect(keys.className).toContain("fade-out-0");
+		// The native placeholder stays for screen readers but isn't drawn twice.
+		expect(field().getAttribute("placeholder")).toBe("Search (type > for commands)");
+		expect(field().className).toContain("placeholder:text-transparent");
+		await view.rerender({ open: false });
+		expect(hint.getAttribute("data-state")).toBe("closed");
+		expect(keys.getAttribute("data-state")).toBe("closed");
+	});
+
 	it("is a search, not a login: the browser offers no passwords or saved entries", () => {
 		palette();
 		expect(field().getAttribute("autocomplete")).toBe("off");

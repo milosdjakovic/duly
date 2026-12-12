@@ -83,7 +83,10 @@ Given the palette, or any dropdown (a Select, a menu, a popover)
 When I close it (Esc, a click outside, a pick), quickly and again, or open it while it's closing
 Then its list fades out once and is gone: no frame shows it again before it goes, and opened again
 mid-close it shows fully; the palette's field and its list grow and shrink together, at
-the same pace
+the same pace, and the rest of the top bar fades out and back in on that same clock (back as the
+field starts shrinking, not after); the Search button turns into the field without a jump:
+"Search" stays where it was while "(type > for commands)" fades in and the shortcut fades out,
+the reverse when it closes; closed, the field is empty again, however it's opened next
 
 ### NAV-15 Dropdowns line up with what opened them · auto
 Given any dropdown: a Select, a ⋮ menu, a Placeholder list, a filter

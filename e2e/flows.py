@@ -1182,8 +1182,8 @@ def command_palette(ui):
              and motion["closing"][:3] == ["exit", "0.24s", ".95"] and motion["gone"],
              f"the results zoom and slide in, zoom out, then go, at the field's pace (240 ms): {motion}")
     # Closing moves as one, frame by frame: the results fade while the field shrinks, the list
-    # always as wide as the field, and the bar stays hidden until they have gone; then the field
-    # is the button again. Never the field and the button at once.
+    # always as wide as the field, and the bar fades back in on the same clock (not after); then
+    # the field is the button again. Never the field and the button at once.
     frames = ui.js('const frame = () => new Promise((r) => requestAnimationFrame(r)); '
                    'await press("k", {metaKey: true}); await until(() => document.querySelector("[data-palette] .top-full")); await wait(300); '
                    'const lead = document.querySelector("[role=group][aria-label=History]").parentElement; '
@@ -1196,8 +1196,10 @@ def command_palette(ui):
                    'bar: +getComputedStyle(lead).opacity}); } return out')
     with_list = [f for f in frames if f["list"]]
     ui.check(len(with_list) > 1 and all(abs(f["box"] - f["list"]) <= 1 for f in with_list)
-             and with_list[-1]["box"] < with_list[0]["box"] and all(f["bar"] == 0 for f in with_list),
-             f"the results fade as the field shrinks, as wide as it, the bar hidden: {with_list[:3]} ({len(with_list)} frames)")
+             and with_list[-1]["box"] < with_list[0]["box"]
+             and with_list[0]["bar"] < 0.2 and with_list[-1]["bar"] > 0.3
+             and all(x["bar"] <= y["bar"] for x, y in zip(with_list, with_list[1:])),
+             f"the results fade as the field shrinks, as wide as it, while the bar fades back in: {with_list[:3]} ({len(with_list)} frames)")
     ui.check(not any(f["field"] and f["button"] for f in frames), "never the field and the button at once")
     ui.check(frames[-1]["box"] == 256 and frames[-1]["button"] and frames[-1]["bar"] == 1,
              f"then it is the Search button again, with the bar back: {frames[-1]}")
@@ -1209,6 +1211,42 @@ def command_palette(ui):
                   'await press("Escape", {}, document.querySelector("[data-palette] [role=combobox]")); '
                   'await until(() => !document.querySelector("[data-palette] [role=combobox]")); return {closed, open}')
     ui.check(sizes["closed"] == sizes["open"], f"the field is as tall as the button, at the same place: {sizes}")
+    # The button morphs into the field: "Search" stays where it was, the hint fades in and the
+    # shortcut out while the field grows, and the reverse while it closes; reopened, it's empty.
+    morph = ui.js('const frame = () => new Promise((r) => setTimeout(r, 16)); '
+                  'const word = () => document.querySelector("[data-palette] [data-morph] span"); '
+                  'const hint = () => [...document.querySelectorAll("[data-palette] [data-morph] span")].pop(); '
+                  'const keys = () => document.querySelector("[data-palette] .tab span[data-state] kbd")?.closest("span[data-state]"); '
+                  'const o = (e) => e ? +getComputedStyle(e).opacity : -1; '
+                  'const btn = document.querySelector("[data-palette] button"); '
+                  'const range = document.createRange(); range.selectNodeContents(btn); '
+                  'const label = [...btn.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim()); '
+                  'if (label) range.selectNode(label); '
+                  'const before = label ? range.getBoundingClientRect().left - btn.getBoundingClientRect().left : null; '
+                  'window.dispatchEvent(new KeyboardEvent("keydown", {key: "k", metaKey: true, bubbles: true})); '
+                  'for (let i = 0; i < 100 && !hint(); i++) await frame(); '
+                  'if (!hint()) return {stuck: document.querySelector("[data-palette]").outerHTML.slice(0, 400), active: document.activeElement?.outerHTML.slice(0, 100)}; '
+                  'const opening = []; for (let i = 0; i < 20; i++) { opening.push([o(hint()), o(keys())]); await frame(); } '
+                  'const at = word().getBoundingClientRect().left - word().closest(".tab").getBoundingClientRect().left; '
+                  'await fill(document.querySelector("[data-palette] [role=combobox]"), "exam"); '
+                  'await press("Escape", {}, document.querySelector("[data-palette] [role=combobox]")); await frame(); '
+                  'const closing = []; for (let i = 0; i < 20 && hint(); i++) { closing.push([o(hint()), o(keys())]); await frame(); } '
+                  'await until(() => !document.querySelector("[data-palette] [role=combobox]")); '
+                  'await click([...document.querySelectorAll("[data-palette] button")].find((b) => b.textContent.trim().startsWith("Search"))); '
+                  'await until(() => document.querySelector("[data-palette] [role=combobox]")); '
+                  'const value = document.querySelector("[data-palette] [role=combobox]").value; '
+                  'await press("Escape", {}, document.querySelector("[data-palette] [role=combobox]")); '
+                  'await until(() => !document.querySelector("[data-palette] [role=combobox]")); '
+                  'return {before, at, opening, closing, value}')
+    ui.check("stuck" not in morph, f"the palette opens from ⌘K: {morph}")
+    op, cl = morph.get("opening", [[0, 0]]), morph.get("closing", [])
+    ui.check(op[0][0] < 0.5 < op[-1][0] and op[0][1] > 0.5 > op[-1][1] and len({round(h, 2) for h, _ in op}) > 3,
+             f"opening, the hint fades in and the shortcut out, over several frames: {op[:3]} to {op[-1]}")
+    ui.check(len(cl) > 2 and cl[0][0] > cl[-1][0] and cl[0][1] < cl[-1][1],
+             f"closing, the hint fades out and the shortcut back in: {cl[:2]} to {cl[-1:]}")
+    ui.check(morph["before"] is not None and abs(morph["before"] - morph["at"]) < 1,
+             f"the word Search keeps its place in the pill, as on the button: {morph['before']} and {morph['at']}")
+    ui.check(morph["value"] == "", f"reopened from the button, the field is empty: {morph['value']!r}")
     # Esc and ⌘K again close it and leave nothing focused (no ring on the Search button).
     for how in ['await press("Escape", {}, document.querySelector("[data-palette] [role=combobox]"))',
                 'await press("k", {metaKey: true})']:
@@ -1242,17 +1280,18 @@ def command_palette(ui):
         seen = ui.js('await press("k", {metaKey: true}); await until(() => document.querySelector("[data-palette] [role=option]")); await wait(250); '
                      + fade.replace("@SHOWN@", results).replace("@CLOSE@", 'document.querySelector("[data-palette] [role=combobox]")'))
         ui.check(not flashed(seen), f"the palette's results fade out once and go: {seen}")
-    # The results and the field move as one: halfway through the results' fade, the field is
-    # already shrinking (it used to wait for them: 0 px), and the results stay as wide as it. How
-    # far it has shrunk by then varies with the machine's load, so only "clearly started" is asked.
+    # The results and the field move as one: the field has clearly started shrinking while the
+    # results are still well visible (it used to wait for them: shrinking only at opacity 0), and
+    # the results stay as wide as it. Opacity is read live but the width only changes when a frame
+    # is drawn (rare in a window in the background), so it's the first narrower frame that counts.
     mid = ui.js('await press("k", {metaKey: true}); await until(() => document.querySelector("[data-palette] [role=option]")); await wait(400); '
                 'const box = document.querySelector("[data-palette]"), r = () => document.querySelector("[data-palette] .top-full"); '
                 'const full = box.getBoundingClientRect().width; '
                 'document.querySelector("[data-palette] [role=combobox]").dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true, cancelable: true})); '
                 'for (;;) { await new Promise((ok) => setTimeout(ok, 5)); const e = r(); if (!e) return null; '
-                'const o = +getComputedStyle(e).opacity; if (o < 0.6) return {opacity: o, full, now: box.getBoundingClientRect().width, '
+                'const now = box.getBoundingClientRect().width; if (now < full - 20) return {opacity: +getComputedStyle(e).opacity, full, now, '
                 'results: e.offsetWidth}; }')
-    ui.check(mid is not None and mid["now"] < mid["full"] - 20 and abs(mid["results"] - mid["now"]) < 2,
+    ui.check(mid is not None and mid["opacity"] > 0.3 and abs(mid["results"] - mid["now"]) < 2,
              f"the field shrinks with the results, as wide as each other: {mid}")
     # Opened again while still closing: it opens fully, and closes as cleanly.
     seen = ui.js('await press("k", {metaKey: true}); await until(() => document.querySelector("[data-palette] [role=option]")); await wait(250); '
