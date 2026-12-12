@@ -983,6 +983,9 @@ def agents(ui):
     ui.js('[...document.querySelectorAll("h3")].find((h) => h.textContent.trim() === "The duly command")'
           '.scrollIntoView({block: "center"}); await wait(300); return true')
     ui.shot("standalone")
+    # Left as the next flows expect it: the vault allowed to edit files.
+    ui.js(f'await pick({json.dumps(vault["name"])}, "Read, drafts and edit files"); await wait(300); return true')
+    ui.check('access = "files"' in ui.config(), "allowed again for the next flows")
 
 
 @flow
