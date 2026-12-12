@@ -64,7 +64,7 @@ When I run the install script for my platform
 Then it downloads my platform's archive, checks its checksum, installs `duly` into my own folder
 (no admin rights) and tells me if that folder isn't on my PATH; a wrong checksum installs nothing
 
-### AGENT-11 Settings → Agents shows a standalone `duly` · planned (F047)
+### AGENT-11 Settings → Agents shows a standalone `duly` · auto
 Given `duly` on my PATH is a standalone install, not the app's link
 When I open Settings → Agents
 Then it shows that `duly`, its path and version, and offers no install over it

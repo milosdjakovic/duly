@@ -36,7 +36,8 @@ asks you to. If they do, tell them it skips the app's checks first, then do it. 
 them to confirm once per session, and it records every change in the vault's history.
 
 If a tool says agents are off or the vault isn't allowed, tell the user where to change it: \
-Settings, Agents, in the app. Don't work around it.";
+Settings, Agents, in the app, or `duly agents` in their own terminal. Never run `duly agents` \
+yourself to grant access, and don't work around it.";
 
 /// Answers `message`; `None` for a notification (no id).
 pub fn answer(

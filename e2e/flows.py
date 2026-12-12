@@ -954,6 +954,36 @@ def agents(ui):
     ui.check('access = "files"' in ui.config(), "edit files, in the app config")
     ui.check(guard("PreToolUse", target, "fourth") == "", "a vault agents may edit isn't asked about")
 
+    # AGENT-09: the terminal command. Granting refuses without a person; taking away doesn't ask,
+    # and the running app keeps the change when it saves its own settings and shows it.
+    def duly(*args):
+        return subprocess.run([str(link), *args], env=env, capture_output=True, text=True,
+                              timeout=30, stdin=subprocess.DEVNULL)
+    refused = duly("agents", "allow", str(tmp / "elsewhere"), "--access", "drafts")
+    ui.check(refused.returncode == 1, f"allowing from a pipe is refused: {refused.stderr}")
+    gone = duly("agents", "remove", vault["path"])
+    ui.check(gone.returncode == 0 and 'access = "files"' not in ui.config(), f"removed from the terminal: {gone.stdout}")
+    ui.js('await click("Appearance"); await until(() => field("Theme")); await pick("Theme", "Dark"); await wait(300); return true')
+    ui.check('access = "files"' not in ui.config() and 'appearance = "dark"' in ui.config(),
+             f"the app's own save keeps the terminal's change: {ui.config()}")
+    ui.js('await pick("Theme", "System"); await wait(300); await click("Agents"); await wait(300); return true')
+    ui.check(ui.js(f'return field({json.dumps(vault["name"])}).textContent.trim()') == "Not allowed",
+             f"Settings shows it: {ui.js(f'return field({json.dumps(vault["name"])}).textContent.trim()')}")
+
+    # AGENT-11: a duly installed on its own (here a stand-in answering --version) is shown, and
+    # the app offers no install over it.
+    link.unlink()
+    link.write_text("#!/bin/sh\necho 'duly 9.9.9'\n")
+    link.chmod(0o755)
+    ui.js('await click("Appearance"); await wait(200); await click("Agents"); await wait(200);'
+          ' if (!document.querySelector("details")?.open) await click("Advanced");'
+          ' await until(() => text().includes("installed on its own")); return true')
+    ui.check("duly 9.9.9, installed on its own" in ui.text() and not ui.js('return [...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Install the command")'),
+             "Settings shows the standalone duly, with no install over it")
+    ui.js('[...document.querySelectorAll("h3")].find((h) => h.textContent.trim() === "The duly command")'
+          '.scrollIntoView({block: "center"}); await wait(300); return true')
+    ui.shot("standalone")
+
 
 @flow
 def history(ui):

@@ -16,39 +16,86 @@ fn link_path(home: &Path) -> PathBuf {
     bin_dir(home).join(name)
 }
 
-/// The command's state: `installed` (runs this app), `other` (runs another copy), `missing`.
+/// The command's state: `installed` (runs this app), `other` (runs another copy), `standalone`
+/// (`duly` installed on its own, F047), `missing`.
 #[derive(Debug, Clone, PartialEq, Serialize, specta::Type)]
 pub struct CommandState {
     pub state: String,
     pub path: String,
     /// Whether `~/.local/bin` is on the PATH this app was started with.
     pub on_path: bool,
+    /// A standalone `duly`'s version, from `duly --version`; empty when not known.
+    pub version: String,
 }
 
 pub fn command_state(home: &Path, exe: &Path) -> CommandState {
+    command_state_in(home, exe, std::env::var_os("PATH"))
+}
+
+/// As `command_state`, with the PATH given (tests).
+pub fn command_state_in(
+    home: &Path,
+    exe: &Path,
+    path_var: Option<std::ffi::OsString>,
+) -> CommandState {
     let link = link_path(home);
-    let state = if cfg!(windows) {
-        match std::fs::read_to_string(&link) {
-            Ok(t) if t.contains(&exe.display().to_string()) => "installed",
-            Ok(_) => "other",
-            Err(_) => "missing",
-        }
-    } else {
-        match std::fs::read_link(&link) {
-            Ok(t) if t == exe => "installed",
-            Ok(_) => "other",
-            Err(_) if link.exists() => "other",
-            Err(_) => "missing",
-        }
-    };
-    let dir = bin_dir(home);
-    let on_path =
-        std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d == dir));
-    CommandState {
+    let dirs: Vec<PathBuf> = path_var
+        .map(|p| std::env::split_paths(&p).collect())
+        .unwrap_or_default();
+    let on_path = dirs.iter().any(|d| *d == bin_dir(home));
+    let state = |state: &str, path: &Path, version: String| CommandState {
         state: state.into(),
-        path: link.display().to_string(),
+        path: path.display().to_string(),
         on_path,
+        version,
+    };
+    // The app's own link (a `.cmd` on Windows): to this app, or to another copy of it.
+    let linked = if cfg!(windows) {
+        std::fs::read_to_string(&link)
+            .ok()
+            .map(|t| t.contains(&exe.display().to_string()))
+    } else {
+        std::fs::read_link(&link).ok().map(|t| t == exe)
+    };
+    match linked {
+        Some(true) => return state("installed", &link, String::new()),
+        Some(false) if !is_duly(&link) => return state("other", &link, String::new()),
+        _ => {}
     }
+    // A `duly` installed on its own (F047): by its script into the same folder, or anywhere on
+    // the PATH (Homebrew links it). The app uses it and never installs over it.
+    let name = if cfg!(windows) { "duly.exe" } else { "duly" };
+    let found = std::iter::once(bin_dir(home))
+        .chain(dirs)
+        .map(|d| d.join(name))
+        .find(|p| p.is_file() && is_duly(p));
+    match found {
+        Some(p) => {
+            let version = version_of(&p).unwrap_or_default();
+            state("standalone", &p, version)
+        }
+        None => state("missing", &link, String::new()),
+    }
+}
+
+/// Whether `path` (after links) is a standalone `duly`, not a copy of the app (named like it).
+fn is_duly(path: &Path) -> bool {
+    std::fs::canonicalize(path).is_ok_and(|real| {
+        real.file_stem()
+            .is_some_and(|n| n.to_string_lossy() == "duly")
+    })
+}
+
+/// `duly --version` reads `duly 0.2.0`; `None` if it doesn't answer like that.
+fn version_of(path: &Path) -> Option<String> {
+    let out = std::process::Command::new(path)
+        .arg("--version")
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    text.trim().strip_prefix("duly ").map(str::to_owned)
 }
 
 fn io(path: &Path, e: impl std::fmt::Display) -> String {
@@ -57,9 +104,25 @@ fn io(path: &Path, e: impl std::fmt::Display) -> String {
 
 /// Makes `duly` run this app (replacing a link to another copy, never another file).
 pub fn install_command(home: &Path, exe: &Path) -> Result<CommandState, String> {
+    install_command_in(home, exe, std::env::var_os("PATH"))
+}
+
+/// As `install_command`, with the PATH given (tests).
+pub fn install_command_in(
+    home: &Path,
+    exe: &Path,
+    path_var: Option<std::ffi::OsString>,
+) -> Result<CommandState, String> {
     let link = link_path(home);
+    let now = command_state_in(home, exe, path_var.clone());
+    if now.state == "standalone" {
+        return Err(format!(
+            "duly is installed on its own at {}: the app uses it and leaves it alone.",
+            now.path
+        ));
+    }
     std::fs::create_dir_all(bin_dir(home)).map_err(|e| io(&bin_dir(home), e))?;
-    if command_state(home, exe).state == "other"
+    if command_state_in(home, exe, path_var.clone()).state == "other"
         && std::fs::read_link(&link).is_err()
         && !cfg!(windows)
     {
@@ -74,17 +137,26 @@ pub fn install_command(home: &Path, exe: &Path) -> Result<CommandState, String> 
     #[cfg(windows)]
     crate::vault::atomic_write(&link, format!("@\"{}\" %*\r\n", exe.display()).as_bytes())
         .map_err(|e| io(&link, e))?;
-    Ok(command_state(home, exe))
+    Ok(command_state_in(home, exe, path_var.clone()))
 }
 
 /// Removes the command if it's the app's.
 pub fn remove_command(home: &Path, exe: &Path) -> Result<CommandState, String> {
+    remove_command_in(home, exe, std::env::var_os("PATH"))
+}
+
+/// As `remove_command`, with the PATH given (tests).
+pub fn remove_command_in(
+    home: &Path,
+    exe: &Path,
+    path_var: Option<std::ffi::OsString>,
+) -> Result<CommandState, String> {
     let link = link_path(home);
     let ours = std::fs::read_link(&link).is_ok() || cfg!(windows) && link.exists();
     if ours {
         std::fs::remove_file(&link).map_err(|e| io(&link, e))?;
     }
-    Ok(command_state(home, exe))
+    Ok(command_state_in(home, exe, path_var))
 }
 
 /// An agent the app can connect, and its state.

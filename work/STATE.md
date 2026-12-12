@@ -2,7 +2,7 @@
 Updated: 2026-12-12
 
 ## Now
-F047 — step 3: Settings → Agents shows a standalone duly (steps 1-2 in: bin, duly agents).
+F047 — step 4: install.sh / install.ps1 and their test (steps 1-3 in: bin, duly agents, Settings shows a standalone duly).
 
 ## Done 2026-12-09
 - F020 installers from CI (release.yml; unsigned, decision 0027), F034 vault history,

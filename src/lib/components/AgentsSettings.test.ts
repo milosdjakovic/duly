@@ -22,7 +22,7 @@ function view(over: Partial<AgentsView> = {}): AgentsView {
 	return {
 		enabled: false,
 		vaults: [{ path: "/Users/me/Invoices", name: "Invoices", access: "none" }],
-		command: { state: "missing", path: "/Users/me/.local/bin/duly", on_path: true },
+		command: { state: "missing", path: "/Users/me/.local/bin/duly", on_path: true, version: "" },
 		agents: [
 			{ id: "claude", name: "Claude Code", file: "/Users/me/.claude.json", connected: false, guard: false, snippet: "{}" },
 			{ id: "cursor", name: "Cursor", file: "/Users/me/.cursor/mcp.json", connected: true, guard: null, snippet: '{"mcpServers":{}}' },
@@ -59,7 +59,7 @@ describe("Agents", () => {
 	it("installs the command and connects an agent, showing their state", async () => {
 		api.commands.agentsSettings.mockResolvedValue(view());
 		api.commands.installCommand.mockResolvedValue(
-			view({ command: { state: "installed", path: "/Users/me/.local/bin/duly", on_path: false } }),
+			view({ command: { state: "installed", path: "/Users/me/.local/bin/duly", on_path: false, version: "" } }),
 		);
 		render(AgentsSettings);
 		await tick();
@@ -78,6 +78,19 @@ describe("Agents", () => {
 			["cursor", false],
 		]);
 		expect((screen.getByLabelText("For other agents") as HTMLTextAreaElement).value).toBe('{"mcpServers":{}}');
+	});
+
+	// scenario: AGENT-11
+	it("shows a duly installed on its own, with its version, and offers no install over it", async () => {
+		api.commands.agentsSettings.mockResolvedValue(
+			view({ command: { state: "standalone", path: "/opt/homebrew/bin/duly", on_path: true, version: "0.2.0" } }),
+		);
+		render(AgentsSettings);
+		await tick();
+		expect(screen.getByText(/duly 0\.2\.0, installed on its own/)).toBeTruthy();
+		expect(screen.getByText("/opt/homebrew/bin/duly")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Install the command" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Remove the command" })).toBeNull();
 	});
 
 	// scenario: AGENT-02

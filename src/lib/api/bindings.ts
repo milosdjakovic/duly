@@ -886,12 +886,17 @@ export type Client_Serialize = {
 	custom?: CustomField_Serialize[],
 };
 
-/**  The command's state: `installed` (runs this app), `other` (runs another copy), `missing`. */
+/**
+ *  The command's state: `installed` (runs this app), `other` (runs another copy), `standalone`
+ *  (`duly` installed on its own, F047), `missing`.
+ */
 export type CommandState = {
 	state: string,
 	path: string,
 	/**  Whether `~/.local/bin` is on the PATH this app was started with. */
 	on_path: boolean,
+	/**  A standalone `duly`'s version, from `duly --version`; empty when not known. */
+	version: string,
 };
 
 /**  A company in the list. */

@@ -237,13 +237,21 @@ fn installing_the_command_and_connecting_agents_touch_only_their_own_entries() {
     let exe = home.path().join("Duly.app/Contents/MacOS/Duly");
     fs::create_dir_all(exe.parent().unwrap()).unwrap();
     fs::write(&exe, "").unwrap(); // allow-direct-write
-    assert_eq!(install::command_state(home.path(), &exe).state, "missing");
+    // No PATH: a `duly` installed on this machine mustn't change the test.
     assert_eq!(
-        install::install_command(home.path(), &exe).unwrap().state,
+        install::command_state_in(home.path(), &exe, None).state,
+        "missing"
+    );
+    assert_eq!(
+        install::install_command_in(home.path(), &exe, None)
+            .unwrap()
+            .state,
         "installed"
     );
     assert_eq!(
-        install::remove_command(home.path(), &exe).unwrap().state,
+        install::remove_command_in(home.path(), &exe, None)
+            .unwrap()
+            .state,
         "missing"
     );
 
@@ -560,4 +568,52 @@ mod import {
         assert!(ok, "{text}");
         assert_eq!(crate::history::log(&git, 10).unwrap().len(), 3);
     }
+}
+
+/// A standalone `duly` in `dir` that answers `--version` like the real one.
+#[cfg(unix)]
+fn standalone_duly(dir: &Path) -> std::path::PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    fs::create_dir_all(dir).unwrap();
+    let path = dir.join("duly");
+    fs::write(&path, "#!/bin/sh\necho 'duly 9.9.9'\n").unwrap(); // allow-direct-write
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    path
+}
+
+// scenario: AGENT-11
+#[cfg(unix)]
+#[test]
+fn a_standalone_duly_is_shown_and_never_installed_over() {
+    let home = tempfile::tempdir().unwrap();
+    let exe = home.path().join("Duly.app/Contents/MacOS/Duly");
+    fs::create_dir_all(exe.parent().unwrap()).unwrap();
+    fs::write(&exe, "").unwrap(); // allow-direct-write
+    let none: Option<std::ffi::OsString> = None;
+    assert_eq!(
+        install::command_state_in(home.path(), &exe, none.clone()).state,
+        "missing"
+    );
+
+    // Installed elsewhere on the PATH (a Homebrew link, say): found, with its version.
+    let brew = home.path().join("brew/bin");
+    let found = standalone_duly(&brew);
+    let path = Some(std::env::join_paths([&brew]).unwrap());
+    let s = install::command_state_in(home.path(), &exe, path.clone());
+    assert_eq!(
+        (s.state.as_str(), s.path.as_str(), s.version.as_str()),
+        ("standalone", found.display().to_string().as_str(), "9.9.9")
+    );
+
+    // Installed by its script into ~/.local/bin: the same; the app never replaces it.
+    fs::remove_file(&found).unwrap();
+    let local = standalone_duly(&install::bin_dir(home.path()));
+    let s = install::command_state_in(home.path(), &exe, none);
+    assert_eq!(
+        (s.state.as_str(), s.version.as_str()),
+        ("standalone", "9.9.9")
+    );
+    assert!(install::install_command_in(home.path(), &exe, None).is_err());
+    assert!(install::remove_command_in(home.path(), &exe, None).is_ok());
+    assert!(local.exists(), "never removed either");
 }

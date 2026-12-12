@@ -129,6 +129,11 @@
 						{#if !view.command.on_path}
 							Its folder isn't on your PATH yet: add it in your shell's settings.
 						{/if}
+					{:else if view.command.state === "standalone"}
+						<!-- Installed on its own (F047): the app uses it and never installs over it. -->
+						duly{view.command.version ? ` ${view.command.version}` : ""}, installed on its own at
+						<code>{view.command.path}</code>. Agents and your terminal use it; update it the way you
+						installed it.
 					{:else if view.command.state === "other"}
 						<code>{view.command.path}</code> runs another copy of the app. Install to point it at this
 						one.
@@ -136,8 +141,11 @@
 						Not installed. It goes in <code>{view.command.path}</code>.
 					{/if}
 				</p>
-				<div class="flex gap-3">
-					{#if view.command.state === "installed"}
+				<!-- A standalone duly needs no buttons: it's there, and the app leaves it alone. -->
+				<div class={["flex gap-3", view.command.state === "standalone" && "hidden"]}>
+					{#if view.command.state === "standalone"}
+						<!-- nothing -->
+					{:else if view.command.state === "installed"}
 						<Button variant="secondary" onclick={() => run(() => commands.installCommand(false))}>
 							Remove the command
 						</Button>
