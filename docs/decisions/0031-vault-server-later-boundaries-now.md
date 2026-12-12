@@ -57,7 +57,8 @@ send the same invoice twice.
 - Decision 0005: on a server, the email password is kept in the server's own store, not a
   keychain.
 - Decision 0011: automatic sending runs on the server only.
-- Open, to decide when the server is built:
-  - whether the desktop keeps an offline copy of a server vault (recommended);
-  - whether the server is ever hosted for other people (that would need its own decision on
-    accounts, billing and security).
+- Open, to decide when the server is built: whether the desktop keeps an offline copy of a server
+  vault (recommended).
+- **Anyone hosts their own:** the server is open source and self-hosted, never a service we run.
+  Installing, configuring and deploying it must work for a person or for their AI agent: every
+  step is a `duly` command with JSON output, and each step can be checked.
