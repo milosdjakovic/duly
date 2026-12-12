@@ -38,10 +38,17 @@ send the same invoice twice.
 
   First a cloud-init file with Docker Compose, then Terraform for Hetzner and AWS. Serverless
   container platforms are out.
+- **The `duly` command on its own:** the core (`crates/core`) and the command (`crates/cli`) are
+  crates of their own; the desktop app uses both and keeps bundling `duly`. Standalone, it comes from
+  release binaries with an install script (built by `dist`), then our own Homebrew tap; apt, Scoop
+  and winget only when asked. With both installed, the app uses the standalone `duly` and shows
+  its version. Without the app, granting agents a vault (`duly agents allow`) asks a person at a
+  terminal, so an agent can't grant itself access.
 - **Order of work:** server first, then the desktop app adapts, then a web app, then mobile
   (Tauri mobile), each when wanted. The details are in `architecture/platforms.md`.
-- **Now:** no folders move. Two boundaries are enforced, so the move is mechanical when it comes:
-  - Rust: Tauri appears only in the desktop shell modules;
+- **Now:** the core and the command become their own crates (F046). `src` and `src-tauri` stay
+  where they are until the web app. Two boundaries are enforced:
+  - Rust: Tauri appears only in the desktop shell (`src-tauri`);
   - Svelte: `@tauri-apps/*` appears only in `src/lib/api`.
 
 **Why:**

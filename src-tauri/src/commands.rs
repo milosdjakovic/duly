@@ -1267,14 +1267,7 @@ fn lock<'a>(state: &'a AppState<'_>) -> MutexGuard<'a, Session> {
     state.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-pub fn now() -> String {
-    chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false)
-}
-
-/// For file names: `2026-12-07_10-30-00`.
-pub fn stamp() -> String {
-    chrono::Local::now().format("%Y-%m-%d_%H-%M-%S").to_string()
-}
+pub use crate::clock::{now, stamp};
 
 #[cfg(test)]
 mod tests {

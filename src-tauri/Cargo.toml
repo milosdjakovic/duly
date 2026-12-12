@@ -1,11 +1,11 @@
 [package]
 name = "duly"
-version = "0.1.0"
+version.workspace = true
 description = "Desktop invoicing"
-authors = ["Milos Djakovic"]
-license = "MIT"
-repository = "https://github.com/milosdjakovic/duly"
-edition = "2024"
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -27,6 +27,8 @@ path = "src/main.rs"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+duly-core = { path = "../crates/core" }
+duly-cli = { path = "../crates/cli" }
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
@@ -56,21 +58,6 @@ dirs = "7"
 git2 = { version = "0.21.0", default-features = false }
 
 
-# Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
-[profile.release]
-codegen-units = 1
-lto = true
-opt-level = 3
-panic = "abort"
-strip = true
-
-# Smaller debug builds: full debug info only for our own crate, none for dependencies.
-# Cuts target/ size substantially; backtraces in dependencies show function names only.
-[profile.dev]
-debug = "line-tables-only"
-
-[profile.dev.package."*"]
-debug = false
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
@@ -79,7 +66,5 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 
 [dev-dependencies]
 
-# No unwrap()/expect() in app code: errors are returned, not panics. Tests may use them (clippy.toml).
-[lints.clippy]
-unwrap_used = "deny"
-expect_used = "deny"
+[lints]
+workspace = true

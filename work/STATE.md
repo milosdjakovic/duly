@@ -1,10 +1,8 @@
 # State
-Updated: 2026-12-11
+Updated: 2026-12-12
 
 ## Now
-F043, F044, F045 pass: VAT limits by payments (0029), email templates and the placeholder
-picker, import with an agent (0030). Build cache shared and trimmed past 10 GB. Next: what the
-user picks; they set up their email account and import their invoices.
+F046 — step 4: workspace done (crates/core, crates/cli), 434 Rust tests, duly output same; scripts and docs moved; running check and e2e.
 
 ## Done 2026-12-09
 - Final pass: e2e 30/30 with screenshots seen; History push time reads "Pushed 2026-12-09 23:25".

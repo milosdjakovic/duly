@@ -13,10 +13,10 @@ jq empty work/features.json .claude/settings.json
 step "repo test rules"
 scripts/agent/test-rules.sh
 
-if [ -f src-tauri/Cargo.toml ]; then
+if [ -f Cargo.toml ]; then
   [ -x scripts/trim-cache.sh ] && scripts/trim-cache.sh
   step "rust: fmt, clippy, test"
-  (cd src-tauri && cargo fmt --check && cargo clippy --all-targets --quiet -- -D warnings && cargo test --quiet)
+  cargo fmt --all --check && cargo clippy --workspace --all-targets --quiet -- -D warnings && cargo test --workspace --quiet
 fi
 
 if [ -f package.json ]; then

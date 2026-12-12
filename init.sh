@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 
 missing=()
 for t in git jq node pnpm; do command -v "$t" >/dev/null || missing+=("$t"); done
-if [ -f src-tauri/Cargo.toml ] && ! command -v cargo >/dev/null; then missing+=("cargo (rustup)"); fi
+if [ -f Cargo.toml ] && ! command -v cargo >/dev/null; then missing+=("cargo (rustup)"); fi
 
 if [ ${#missing[@]} -gt 0 ]; then
   echo "✗ Missing tools: ${missing[*]}"
@@ -20,9 +20,9 @@ if [ -f package.json ]; then
   echo "▸ pnpm install"
   pnpm install --frozen-lockfile 2>/dev/null || pnpm install
 fi
-if [ -f src-tauri/Cargo.toml ]; then
+if [ -f Cargo.toml ]; then
   echo "▸ cargo build"
-  (cd src-tauri && cargo build --quiet)
+  cargo build --workspace --quiet
 fi
 
 scripts/agent/check.sh

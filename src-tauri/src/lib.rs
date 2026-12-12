@@ -1,40 +1,20 @@
-pub mod agents;
-mod blocks;
-#[cfg(test)]
-mod boundary_tests;
-mod clients;
-mod cloud;
+//! The desktop app's shell: window, menu, Tauri commands and events. Everything else is the core
+//! (`duly-core`) and the `duly` command (`duly-cli`); see docs/architecture/platforms.md.
+
 mod commands;
-pub mod config;
-mod conflicts;
-mod dashboard;
 #[cfg(debug_assertions)]
 mod drive;
-mod email;
 mod events;
-mod export;
-pub mod history;
-mod identities;
-mod invoices;
 mod menu;
-pub mod model;
-#[allow(dead_code)] // used by invoice totals and PDFs (F009)
-mod money;
-mod numbering;
-mod pdf;
-mod periods;
-#[allow(dead_code)] // used by invoices, PDFs and emails (F009 on)
-mod placeholders;
-mod records;
-mod schedules;
-mod services;
-pub mod session;
-pub mod setup;
-mod tax;
-mod threshold;
-pub mod vault;
-mod watch;
 mod window;
+
+// The core's modules, reachable as `crate::…` in the shell like before the split.
+pub(crate) use duly_cli::agents;
+pub(crate) use duly_core::{
+    blocks, clients, clock, config, conflicts, dashboard, email, export, history, identities,
+    invoices, model, numbering, pdf, placeholders, schedules, services, session, setup, tax, vault,
+    watch,
+};
 
 /// Path of the generated TypeScript bindings, relative to `src-tauri/`.
 use tauri::Manager;
@@ -186,52 +166,8 @@ fn export_bindings(builder: &tauri_specta::Builder<tauri::Wry>) {
         .expect("failed to export TypeScript bindings");
 }
 
-/// `duly <command>` and `duly mcp` (F033): run without the window and return the exit code.
-/// `None`: the arguments aren't the command line's, so the app starts as usual.
-pub fn command_line() -> Option<i32> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    if !agents::cli::wanted(&args) {
-        return None;
-    }
-    let Some(dir) = agents::config_dir() else {
-        agents::say("The app's settings folder can't be found.");
-        return Some(1);
-    };
-    let today = || chrono::Local::now().date_naive();
-    if args[0] == "guard" {
-        // A hook: whatever happens, the agent's call is never broken (exit 0).
-        let mut input = String::new();
-        let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut input);
-        let agent = args.get(1).map_or("", String::as_str);
-        if let Some(out) = agents::guard::answer(agent, &input, &dir, &commands::now()) {
-            println!("{out}");
-        }
-        return Some(0);
-    }
-    if args[0] == "mcp" {
-        let vault = args
-            .iter()
-            .position(|a| a == "--vault")
-            .and_then(|i| args.get(i + 1))
-            .cloned();
-        agents::mcp::serve(
-            std::io::stdin().lock(),
-            std::io::stdout().lock(),
-            &dir,
-            vault.as_deref(),
-            commands::now,
-            today,
-        );
-        return Some(0);
-    }
-    Some(agents::cli::run(
-        &args,
-        &dir,
-        &mut std::io::stdout(),
-        &commands::now(),
-        today(),
-    ))
-}
+/// `duly <command>` and `duly mcp` (F033): the app's own binary answers them too.
+pub use duly_cli::command_line;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 #[allow(clippy::expect_used)] // startup: the app cannot run without its window

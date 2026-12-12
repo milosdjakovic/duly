@@ -5,7 +5,7 @@
 - Why not SQLite in the vault: sync services copy whole files and can corrupt or fork a live
   database. One file per record keeps conflicts small and visible (decision 0003).
 
-## Code (`src-tauri/src/vault/`)
+## Code (`crates/core/src/vault/`)
 - `VaultStore` trait: text files by `VaultPath` (vault-relative, `/`-separated, can't leave the vault).
   `read` (missing → `None`), `write` (atomic, creates folders), `list` (sorted; skips hidden and `*.tmp`),
   `trash`, plus `write_bytes` (images, same atomic write) and `exists`. `FileVault` is the folder implementation.
@@ -60,14 +60,14 @@
 
 ## App config (per machine, not synced)
 - `config.toml` in the OS config folder: macOS `~/Library/Application Support/Duly/`,
-  Windows `%APPDATA%\Duly\`, Linux `~/.config/duly/`. Code: `src-tauri/src/config.rs`.
+  Windows `%APPDATA%\Duly\`, Linux `~/.config/duly/`. Code: `crates/core/src/config.rs`.
 - Holds: `current_vault`, `[[recent]]` (path, name, last_opened; at most 10, latest first), unknown
   keys kept. Later: window state, per-machine email account references.
 - Written atomically like vault files. Invalid TOML → kept as `config.toml.broken-<stamp>`, the app
   starts fresh and says so. A file that can't be read at all (permissions, lock) is never
   overwritten: the app warns and doesn't save recents for that run.
 
-## Opening a folder (`src-tauri/src/setup/`, `session.rs`)
+## Opening a folder (`crates/core/src/setup/`, `session.rs`)
 - Every chosen folder is inspected first, read-only: vault · empty · not a vault · damaged (vault
   folders but `vault.toml` missing or unreadable; shows what was found) · too new · missing ·
   unreachable. Create, make, repair and open write only when the state allows it.

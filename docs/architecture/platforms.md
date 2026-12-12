@@ -24,9 +24,9 @@ app (decision 0031). The project is shaped so each one can be added without rewr
   on the web, a bottom bar on mobile.
 
 ## What is enforced now
-- **Rust:** only the desktop shell modules use Tauri: `lib.rs`, `main.rs`, `commands.rs`, `events.rs`,
-  `window.rs`, `menu.rs`, `drive.rs`. Everything else is the core and must build without Tauri
-  (`src-tauri/src/boundary_tests.rs`).
+- **Rust:** a workspace of three crates. `crates/core` (the core) and `crates/cli` (the `duly` command
+  and MCP server) don't depend on Tauri (`crates/core/src/boundary_tests.rs`); only `src-tauri`, the
+  desktop shell, does.
 - **Svelte:** `@tauri-apps/*` is imported only in `src/lib/api` (lint rule in `eslint.config.js`).
 - **Commands stay thin:** a handler only validates, calls a core function and maps errors, so an HTTP
   route can mirror it one to one.
@@ -36,7 +36,8 @@ Each step comes only when it's wanted. Folders move at the step that needs them,
 
 | Step | What | Structure change |
 |---|---|---|
-| 1. Server | Vault as a git repository on the user's own server; passkeys, device keys, management page, sending on schedule | Cargo workspace: the core moves to `crates/core`, `src-tauri` keeps the shell, new `apps/server` |
+| 0. Now | The core and the `duly` command as crates of their own (F046); a standalone `duly` release next | `crates/core`, `crates/cli`, done |
+| 1. Server | Vault as a git repository on the user's own server; passkeys, device keys, management page, sending on schedule | new `apps/server` |
 | 2. Desktop adapts | "Move vault to server", "Download vault"; `$lib/api` gets the HTTP implementation | none |
 | 3. Web app | The same screens in a browser, served by the server | pnpm workspace: `packages/ui` and the screens become packages; `apps/web` |
 | 4. Mobile | Tauri mobile with the same screens and a mobile shell | `apps/mobile` |
@@ -44,6 +45,7 @@ Each step comes only when it's wanted. Folders move at the step that needs them,
 Target layout after step 4:
 ```
 crates/core      Rust core (no Tauri, no HTTP)
+crates/cli       the `duly` command and MCP server
 apps/desktop     Tauri shell (today's src-tauri shell modules and src/routes layout)
 apps/server      HTTP API, accounts, passkeys, git vaults, sending, management page
 apps/web         browser shell

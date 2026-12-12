@@ -12,14 +12,14 @@ cd "$(dirname "$0")/../.." || exit 0
 changed=$(git status --porcelain 2>/dev/null | awk '{print $NF}')
 [ -z "$changed" ] && exit 0
 
-code=$(echo "$changed" | grep -E '^(src|src-tauri|templates|fixtures)/' || true)
+code=$(echo "$changed" | grep -E '^(src|src-tauri|crates|templates|fixtures)/' || true)
 [ -z "$code" ] && exit 0
 
 problems=()
 if ! echo "$changed" | grep -qx 'work/STATE.md'; then
   problems+=("Code changed but work/STATE.md was not updated. Rewrite Now/Next (and notes.md if you learned something).")
 fi
-if echo "$code" | grep -qE '^src-tauri/src/(vault|model)/' && ! echo "$changed" | grep -q '^docs/vault-format/'; then
+if echo "$code" | grep -qE '^crates/core/src/(vault|model)/' && ! echo "$changed" | grep -q '^docs/vault-format/'; then
   problems+=("Vault/model code changed but docs/vault-format/ did not. Update the contract, or say in STATE.md why it isn't affected.")
 fi
 if ! out=$(scripts/agent/check.sh 2>&1); then

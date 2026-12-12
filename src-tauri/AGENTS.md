@@ -1,11 +1,15 @@
-# Rust rules (src-tauri/)
+# Rust rules (src-tauri/ and crates/)
 
-Tauri 2, edition 2024. All logic and I/O live here. Module map: `docs/architecture/overview.md`.
+Edition 2024, one Cargo workspace (root `Cargo.toml`). All logic and I/O live in Rust. Module map:
+`docs/architecture/overview.md`. Run cargo from the repo root, with `--workspace`.
 
-## The core stays free of Tauri
-Only the desktop shell (`lib.rs`, `main.rs`, `commands.rs`, `events.rs`, `window.rs`, `menu.rs`, `drive.rs`)
-may use Tauri. Every other module is the core, which a server will reuse later
-(`docs/architecture/platforms.md`, checked by `boundary_tests.rs`). The shell passes what the core needs in.
+## Where code goes
+- `crates/core`: the core; every domain module. No Tauri (checked by `boundary_tests.rs`), so a server
+  and a standalone command can reuse it (`docs/architecture/platforms.md`).
+- `crates/cli`: the `duly` command and MCP server (`agents`). No Tauri either.
+- `src-tauri`: the desktop shell only (Tauri 2): `lib.rs`, `main.rs`, `commands.rs`, `events.rs`,
+  `window.rs`, `menu.rs`, `drive.rs`. It passes what the core needs in (time, paths, window state).
+- Test helpers other crates need go in `crates/core/src/testing.rs` (feature `test-support`).
 
 ## Commands
 - `src/commands.rs` (later a folder): thin handlers with `#[tauri::command] #[specta::specta]`.

@@ -5,22 +5,27 @@ Update this file as code lands.
 
 ## Split
 Why it's shaped like this, and where it's going (server, web, mobile): `platforms.md`.
-- **Rust (`src-tauri/`)** owns all logic and I/O: vault read/write, validation, migrations,
-  numbering, periods and schedules, placeholders, PDF rendering, email, keychain, file watching.
+- **Rust** owns all logic and I/O: vault read/write, validation, migrations, numbering, periods
+  and schedules, placeholders, PDF rendering, email, keychain, file watching. A Cargo workspace:
+  - `crates/core` (`duly-core`): all of it, with no Tauri; `testing` (feature `test-support`)
+    lends the sample vault to other crates' tests;
+  - `crates/cli` (`duly-cli`): the `duly` command and MCP server (`agents`);
+  - `src-tauri`: the desktop shell (window, menu, commands, events), whose binary also answers `duly …`.
+  The build folder stays `src-tauri/target` (`.cargo/config.toml`).
 - **Svelte (`src/`)** owns presentation only. It calls Rust through typed Tauri commands and
   never touches the file system, network or keychain directly.
 
-## Rust modules (`src-tauri/src/`, one file each for now)
+## Rust modules (`crates/core/src/` unless marked)
 | Module | Responsibility |
 |---|---|
-| `watch.rs`, `events.rs` | Watching the open vault (batched changes, reachability); events to the UI; quit held while unsaved |
+| `watch.rs`, `events.rs` (shell) | Watching the open vault (batched changes, reachability); events to the UI; quit held while unsaved |
 | `vault/` | `VaultStore` trait, `FileVault`, atomic writes, unknown-key preservation, migrations, watcher |
 | `model/` | Identity, Client, Service, Schedule, Invoice, Line, Payment, CustomField, Money, Period |
 | `numbering` | Invoice numbers (decision 0022): series = company + client prefix + issue year; next = highest in the vault + 1; the first number of a series asks where it starts and how it reads; prefix and order checks. Pure: the numbered invoices are passed in |
 | `periods/` | Cadence math, period lists, catch-up calculation, due-date terms |
 | `placeholders/` | `{{…}}` engine shared by descriptions, emails, file names, numbers |
 | `pdf` | Typst world and bundled fonts (`pdf.rs`), template data (`pdf/data.rs`), the default template (`pdf/default.typ`), an invoice's PDF from the vault: template choice, output path, save on send, export (`pdf/invoice.rs`) |
-| `agents` | the `duly` command and MCP server for AI agents (F033): the gate on the app config (`mod.rs`), tools (`tools.rs`; importing past invoices with `import-guide.md`, F045, decision 0030), each writing call one history commit (`commit_step`), stdio MCP (`mcp.rs`), command line (`cli.rs`), installing the command and connecting agents, with their guard hooks (`install.rs`), the hook that asks before an agent edits vault files (`guard.rs`, F037) |
+| `agents` (`crates/cli`) | the `duly` command and MCP server for AI agents (F033): the gate on the app config (`mod.rs`), tools (`tools.rs`; importing past invoices with `import-guide.md`, F045, decision 0030), each writing call one history commit (`commit_step`), stdio MCP (`mcp.rs`), command line (`cli.rs`), installing the command and connecting agents, with their guard hooks (`install.rs`), the hook that asks before an agent edits vault files (`guard.rs`, F037) |
 | `history` | vault history (F034): a bare git repository per vault in the config folder, snapshots built from the files, commit messages in words, what the app wrote vs. changes outside it, push with the user's git |
 | `export`, `conflicts` | CSV, PDFs, backup and restore; sync conflict copies and duplicate numbers (F017) |
 | `email/` | SMTP via lettre, keychain via keyring, email templates (Markdown → HTML + text) |
@@ -32,7 +37,7 @@ Why it's shaped like this, and where it's going (server, web, mobile): `platform
 | `invoices` | Invoices (decision 0023): list, new draft, load with what it computes (lines, tax summary, totals, due date, account, the number it would get), save against a revision, delete a draft, send (numbers a draft, writes its snapshot, moves it to `invoices/<company>/<year>/`, marks it sent and locks it), lines from services. `invoices/compute.rs` does the pure money and tax math in minor units |
 | `records` | Helpers shared by record modules: file names from names, placeholder keys, revisions |
 | `config/` | Per-machine app config (current vault, recent vaults) |
-| `commands` | Thin Tauri command handlers; no logic of their own |
+| `commands` (shell) | Thin Tauri command handlers; no logic of their own |
 
 ## UI layout (`src/`)
 ```

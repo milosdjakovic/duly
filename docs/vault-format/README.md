@@ -1,7 +1,7 @@
 # Vault format (v4)
 
 Status: **v4** (F043: a company's VAT limits as a list, what arrived for a payment). Read and
-written by `src-tauri/src/vault/`; samples: `fixtures/vaults/v4-sample/` (current), `v3-sample/`,
+written by `crates/core/src/vault/`; samples: `fixtures/vaults/v4-sample/` (current), `v3-sample/`,
 `v2-sample/` and `v1-sample/` (migrated in tests).
 Record types beyond `vault.toml` are still drafts until their feature lands (F005+). Every change to
 an implemented record needs a `format_version` bump, a migration and a new fixture vault.

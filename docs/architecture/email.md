@@ -6,7 +6,7 @@
   app-specific password), Fastmail, custom host/port/TLS.
 - Accounts in `vault.toml` `[[email_accounts]]`; a company's `[sending].account` picks one, a
   client's `[email].account` overrides it; none = the first (decision 0025).
-- `src-tauri/src/email/`: `accounts` (load, save, delete, test email), `secrets` (keychain;
+- `crates/core/src/email/`: `accounts` (load, save, delete, test email), `secrets` (keychain;
   `AGENT_SECRETS=<file>` in debug builds for tests and e2e), `smtp` (build and send; blocking,
   run off the vault lock), `testserver` (a tiny SMTP server for Rust tests; e2e has
   `e2e/smtp_sink.py`).

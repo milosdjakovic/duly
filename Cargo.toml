@@ -1,0 +1,35 @@
+# The Rust workspace (decision 0031, docs/architecture/platforms.md):
+#   crates/core  the core: vault, invoices, PDF, email (no Tauri)
+#   crates/cli   the `duly` command and MCP server for agents
+#   src-tauri    the desktop app's shell
+[workspace]
+members = ["crates/core", "crates/cli", "src-tauri"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+authors = ["Milos Djakovic"]
+license = "MIT"
+repository = "https://github.com/milosdjakovic/duly"
+edition = "2024"
+
+# No unwrap()/expect() in app code: errors are returned, not panics. Tests may use them (clippy.toml).
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+
+# Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
+
+# Smaller debug builds: full debug info only for our own crates, none for dependencies.
+# Cuts target/ size substantially; backtraces in dependencies show function names only.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

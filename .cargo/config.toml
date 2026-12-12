@@ -1,0 +1,3 @@
+# The build folder stays where scripts, e2e and the release workflow look for it.
+[build]
+target-dir = "src-tauri/target"

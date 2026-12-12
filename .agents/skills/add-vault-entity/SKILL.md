@@ -10,8 +10,8 @@ The vault is the user's data. A mistake here loses data, so every step is requir
    Check `docs/product/principles.md`: new fields are optional unless truly universal, and records
    get `custom` and `tags` support.
 2. **Version:** if existing files would read differently, bump `format_version` and write a migration
-   `src-tauri/src/vault/migrations/vN_to_vN+1.rs` (pure function on the TOML document) with tests.
-3. **Model:** add or change the Rust type in `src-tauri/src/model/`. Every struct (the record and each
+   `crates/core/src/vault/migrations/vN_to_vN+1.rs` (pure function on the TOML document) with tests.
+3. **Model:** add or change the Rust type in `crates/core/src/model/`. Every struct (the record and each
    nested table or list item) ends with
    `#[serde(flatten, default, skip_serializing_if = "Extra::is_empty")] pub extra: Extra`,
    so unknown keys stay with their item (decision 0013). Money in minor units; dates as

@@ -492,6 +492,15 @@
       "verify": ["Agent instructions and check", "Import tools over MCP", "History commit per step"],
       "spec": "work/features/F045-agent-import/spec.md",
       "note": "User asked 2026-12-11."
+    },
+    {
+      "id": "F046",
+      "area": "platform",
+      "title": "The core and the duly command as crates of their own (crates/core, crates/cli); the desktop app uses both and behaves as before",
+      "status": "in_progress",
+      "verify": ["Workspace builds; all Rust and UI tests pass", "duly and duly mcp answer as before", "pnpm e2e passes", "Release workflow paths still right"],
+      "spec": "work/features/F046-core-and-cli-crates/spec.md",
+      "note": "User asked 2026-12-12; decision 0031."
     }
   ]
 }

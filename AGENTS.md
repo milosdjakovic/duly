@@ -29,7 +29,7 @@ behind our own `$lib/ui` layer · Typst for PDFs · lettre (SMTP) + OS keychain.
 - `docs/product/behaviour/`: what the app does, as Given/When/Then scenarios linked to tests.
 - `docs/architecture/testing.md`: how to test; read it before writing tests.
 - `work/STATE.md` now/next/blockers · `work/features.json` all features · `work/features/<id>/` spec + notes.
-- `src/AGENTS.md` and `src-tauri/AGENTS.md`: area rules; read the one for the folder you work in.
+- `src/AGENTS.md` and `src-tauri/AGENTS.md` (all Rust: `src-tauri/` and `crates/`): area rules; read the one for the folder you work in.
 
 ## Agent files (`.agents/`, tool-neutral)
 

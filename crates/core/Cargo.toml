@@ -1,0 +1,46 @@
+[package]
+name = "duly-core"
+description = "The invoicing app's core: vault, invoices, PDFs, email. No UI."
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+
+[lib]
+name = "duly_core"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+specta = { version = "=2.0.0-rc.28", features = ["derive", "serde_json"] }
+specta-typescript = "=0.0.15"
+toml_edit = { version = "0.25", default-features = false, features = ["parse", "display"] }
+toml = { version = "1", default-features = false, features = ["serde", "parse", "display", "std"] }
+thiserror = "2"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+deunicode = "1.6.2"
+base64 = "0.23.1"
+notify = "9.0.0"
+typst = "=0.15.1"
+typst-pdf = "=0.15.1"
+typst-render = "=0.15.1"
+typst-layout = "=0.15.1"
+lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "builder", "native-tls"] }
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+uuid = { version = "1", features = ["v4"] }
+tempfile = "3"
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+git2 = { version = "0.21.0", default-features = false }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSFileManager", "NSURL", "NSString", "NSError", "NSData"] }
+
+[features]
+# Test helpers (`testing`) for other crates' tests.
+test-support = []
+
+[lints]
+workspace = true

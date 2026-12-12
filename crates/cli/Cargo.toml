@@ -1,0 +1,30 @@
+[package]
+name = "duly-cli"
+description = "The `duly` command and MCP server: the invoicing app's tools for people and agents."
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+
+[lib]
+name = "duly_cli"
+
+[dependencies]
+duly-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+toml_edit = { version = "0.25", default-features = false, features = ["parse", "display"] }
+toml = { version = "1", default-features = false, features = ["serde", "parse", "display", "std"] }
+thiserror = "2"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+specta = { version = "=2.0.0-rc.28", features = ["derive", "serde_json"] }
+tempfile = "3"
+dirs = "7"
+git2 = { version = "0.21.0", default-features = false }
+
+[dev-dependencies]
+duly-core = { path = "../core", features = ["test-support"] }
+
+[lints]
+workspace = true

@@ -12,7 +12,7 @@ How installers are made (F020, decision 0027).
 - On a tag: `git tag v0.1.0 && git push origin v0.1.0` makes the same builds and a **draft**
   release with them. Check it, then publish it on GitHub.
 - The version comes from `src-tauri/tauri.conf.json` (`version`); bump it, together with
-  `package.json` and `src-tauri/Cargo.toml`, before tagging.
+  `package.json` and the workspace `Cargo.toml`, before tagging.
 - Locally: `pnpm tauri build` makes the installers for the machine it runs on, in
   `src-tauri/target/release/bundle/`.
 

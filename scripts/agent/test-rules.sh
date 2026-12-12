@@ -7,13 +7,15 @@ cd "$(dirname "$0")/../.."
 fail=0
 bad() { echo "  ✗ $*"; fail=1; }
 
-rust_src=src-tauri/src
+# All Rust code (the workspace: crates/ and the desktop shell); the core alone for vault rules.
+rust_src=(crates src-tauri/src)
+core_src=crates/core/src
 ui_tests=$(find src -name '*.test.ts' -not -path '*/vendor/*' 2>/dev/null)
 
 # 1. Every `auto` scenario has a test, and every test names a scenario that exists.
 scenarios=$(grep -hoE '^### [A-Z]+-[0-9]+ .*· auto' docs/product/behaviour/*.md 2>/dev/null | awk '{print $2}' | sort -u)
 known=$(grep -hoE '^### [A-Z]+-[0-9]+' docs/product/behaviour/*.md 2>/dev/null | awk '{print $2}' | sort -u)
-tagged=$(grep -rhoE 'scenario: [A-Z]+-[0-9]+' "$rust_src" $ui_tests 2>/dev/null | awk '{print $2}' | sort -u)
+tagged=$(grep -rhoE 'scenario: [A-Z]+-[0-9]+' "${rust_src[@]}" $ui_tests 2>/dev/null | awk '{print $2}' | sort -u)
 for id in $scenarios; do
   grep -qx "$id" <<<"$tagged" || bad "scenario $id is 'auto' but no test has '// scenario: $id'"
 done
@@ -29,11 +31,11 @@ for f in $ui_tests; do
 done
 grep -qE '\b(it|test|describe)\.only\(' $ui_tests 2>/dev/null && fail=1
 for f in $ui_tests; do grep -E '\b(it|test|describe)\.(skip|todo)\(' "$f" | grep -qv '// skip:' && fail=1; done
-grep -rnE '#\[ignore\]' "$rust_src" | while read -r l; do echo "  ✗ #[ignore] without a reason (use #[ignore = \"why\"]): $l"; done
-grep -rqE '#\[ignore\]' "$rust_src" && fail=1
+grep -rnE '#\[ignore\]' "${rust_src[@]}" | while read -r l; do echo "  ✗ #[ignore] without a reason (use #[ignore = \"why\"]): $l"; done
+grep -rqE '#\[ignore\]' "${rust_src[@]}" && fail=1
 
 # 3. Every vault model struct carries unknown keys (decision 0013).
-structs=$(for f in "$rust_src"/model/*.rs; do
+structs=$(for f in "$core_src"/model/*.rs; do
   [ "$(basename "$f")" = extra.rs ] || [ "$(basename "$f")" = mod.rs ] && continue
   awk -v f="$f" '
     /^pub struct [A-Za-z]+ \{/ { name=$3; has=0; inside=1; next }
@@ -44,8 +46,8 @@ done)
 [ -n "$structs" ] && { echo "$structs"; fail=1; }
 
 # 4. Vault files are written only by the vault layer (atomic writes).
-writes=$(grep -rnE '(fs::write|File::create|OpenOptions::new|File::options)\(' "$rust_src" \
-  | grep -v "^$rust_src/vault/file.rs:" | grep -v '/tests.rs:' | grep -v 'allow-direct-write')
+writes=$(grep -rnE '(fs::write|File::create|OpenOptions::new|File::options)\(' "${rust_src[@]}" \
+  | grep -v "^$core_src/vault/file.rs:" | grep -v '/tests.rs:' | grep -v 'allow-direct-write')
 if [ -n "$writes" ]; then
   echo "$writes" | sed 's/^/  ✗ direct file write outside vault\/file.rs (mark test-only lines with \/\/ allow-direct-write): /'
   fail=1

@@ -1,9 +1,9 @@
 # PDF rendering
 
 ## Engine
-- Typst 0.15 embedded as a Rust library (`src-tauri/src/pdf.rs`, decision 0024): our own small
+- Typst 0.15 embedded as a Rust library (`crates/core/src/pdf.rs`, decision 0024): our own small
   world with one template, `/data.json`, the company's logo, and bundled Inter
-  (`src-tauri/fonts/`, OFL). No packages, no system fonts: the same output on every OS.
+  (`crates/core/fonts/`, OFL). No packages, no system fonts: the same output on every OS.
 - The preview is the same document rendered to PNG pages (`typst-render`), shown as images.
 - `pdf/data.rs` builds the data: every amount and date written out by Rust (the editor's values,
   no second rounding), labels, parties, lines, tax summary and notes, payment fields, blocks by
@@ -12,7 +12,7 @@
 
 ## Template data (`/data.json`, version 1)
 A contract with the user's own templates: fields are added freely; renaming or removing one needs
-a decision and a new `version`. `src-tauri/src/pdf/tests/data-v1.json` pins the shape (a test
+a decision and a new `version`. `crates/core/src/pdf/tests/data-v1.json` pins the shape (a test
 fails when it changes). Templates compile with Typst 0.15.1 (pinned in `Cargo.toml`): a Typst
 upgrade is a template-compatibility change.
 - `version`, `mode` (`simple` | `detailed`), `draft` (bool), `labels` (every printed word:
@@ -31,7 +31,7 @@ upgrade is a template-compatibility change.
 
 ## Templates
 - Live in the vault: `templates/pdf/<name>.typ`. The app's own `default`
-  (`src-tauri/src/pdf/default.typ`) is used when the vault has no file of that name; copy it to
+  (`crates/core/src/pdf/default.typ`) is used when the vault has no file of that name; copy it to
   change it. A template with a mistake shows Typst's error (with its line), never another look.
 - Template chosen by: invoice `template` → client `[pdf].template` → `defaults.pdf_template` → `default`.
 - The default template copies the layout the first user already sends:
@@ -62,6 +62,6 @@ upgrade is a template-compatibility change.
 - A sent invoice keeps its `template` and `mode` (written when it gets its number).
 
 ## Testing
-`src-tauri/src/pdf/tests.rs` renders fixture invoices and checks the page text and page count.
+`crates/core/src/pdf/tests.rs` renders fixture invoices and checks the page text and page count.
 `DULY_PDF_OUT=<folder> cargo test pdf::` also writes the PDFs and PNG pages there to look at;
 look at them whenever the template changes.

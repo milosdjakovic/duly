@@ -1,6 +1,6 @@
 ---
 name: pdf-template
-description: Use when creating or changing a Typst invoice template, the data passed to templates, or anything under templates/pdf or src-tauri/src/pdf.
+description: Use when creating or changing a Typst invoice template, the data passed to templates, or anything under templates/pdf or crates/core/src/pdf.
 ---
 # PDF templates
 
