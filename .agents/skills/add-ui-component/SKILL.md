@@ -13,6 +13,8 @@ description: Use when adding or changing a component in the $lib/ui layer (wrapp
    - styling only via tokens (`tokens.css`) and Tailwind classes using them.
    - usable as a single tag for the common case; a snippet prop for the rare custom case.
 4. Export it from `src/lib/ui/index.ts`.
+   Show it in the UI showcase (`src/routes/showcase/+page.svelte`, `pnpm showcase`) with its
+   variants and states; `src/lib/showcase-complete.test.ts` fails on a missing one.
 5. Add a short usage example to the component's top comment and a test (vitest + testing-library)
    for its props and events.
 6. Simple components (Button, Input, Checkbox) may be the shadcn file itself in `src/lib/ui/`, edited in place.

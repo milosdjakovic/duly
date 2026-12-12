@@ -19,6 +19,9 @@ Svelte 5 (runes) + TypeScript, SvelteKit in SPA mode (`ssr = false`), Tailwind 4
 - `src/lib/components/`: app components (ClientPicker, MoneyInput…), built from `$lib/ui`.
 - `src/routes/`: screens. Keep them thin: layout plus calls to `$lib/api`.
 - `src/lib/styles/tokens.css`: all colors, radius, fonts. Restyle there, not in components.
+- `src/routes/showcase/`: the UI showcase (development only, `pnpm showcase`): every `$lib/ui`
+  component in its variants, states and combinations, light and dark side by side. A new
+  component goes there too (`src/lib/showcase-complete.test.ts`).
 
 ## Text
 

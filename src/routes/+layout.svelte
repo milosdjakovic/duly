@@ -5,6 +5,8 @@
 	let { children } = $props();
 
 	$effect(() => {
+		// Only in the app's window: in a browser (the UI showcase) the page picks its own theme.
+		if (!("__TAURI_INTERNALS__" in window)) return;
 		const stop = followSystemTheme();
 		return () => void stop.then((unlisten) => unlisten());
 	});
