@@ -8,7 +8,6 @@ server, web, mobile and standalone duly plans. Next: the standalone duly release
 can't be named `duly` beside `Duly` in one build folder on macOS), when the user wants it.
 
 ## Done 2026-12-09
-- Final pass: e2e 30/30 with screenshots seen; History push time reads "Pushed 2026-12-09 23:25".
 - F020 installers from CI (release.yml; unsigned, decision 0027), F034 vault history,
   F033 duly command + MCP, F017 exports/backup/conflicts, F016 reminders.
 - F029 appearance, F013 (quantity asked when billing), F032 (reviewed; exchange rates later).
