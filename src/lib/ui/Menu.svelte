@@ -31,7 +31,7 @@
 	let {
 		items,
 		label,
-		align = "end",
+		align = "start",
 		open = $bindable(false),
 		trigger,
 		anchor,

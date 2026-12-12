@@ -65,7 +65,7 @@
 			<span class="min-w-0 flex-1 text-left whitespace-normal">{selectedLabel ?? placeholder}</span>
 			<ChevronsUpDown class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
 		</Vendor.Trigger>
-		<Vendor.Content collisionPadding={EDGE_GAP}>
+		<Vendor.Content collisionPadding={EDGE_GAP} align="start">
 			{#each items as item (item.value)}
 				<Vendor.Item value={item.value} label={item.label} disabled={item.disabled} />
 			{/each}

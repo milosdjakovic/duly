@@ -75,7 +75,7 @@ describe("Invoice blocks", () => {
 
 	it("edits a block, keeping what the form doesn't show", async () => {
 		show();
-		await fireEvent.click(await screen.findByRole("button", { name: "Open Note for eu" }));
+		await fireEvent.click(await screen.findByRole("button", { name: "Edit Note for eu" }));
 		await fireEvent.input(screen.getByLabelText("Text"), { target: { value: "New text" } });
 		await fireEvent.click(save());
 		expect(api.commands.saveBlock).toHaveBeenCalledWith(
@@ -88,7 +88,7 @@ describe("Invoice blocks", () => {
 	it("asks whose version stays when the file changed elsewhere", async () => {
 		api.commands.saveBlock.mockResolvedValueOnce({ result: "changed_on_disk" });
 		show();
-		await fireEvent.click(await screen.findByRole("button", { name: "Open Note for eu" }));
+		await fireEvent.click(await screen.findByRole("button", { name: "Edit Note for eu" }));
 		await fireEvent.input(screen.getByLabelText("Text"), { target: { value: "Mine" } });
 		await fireEvent.click(save());
 		await fireEvent.click(await screen.findByRole("button", { name: "Overwrite with mine" }));
@@ -114,7 +114,7 @@ describe("Invoice blocks", () => {
 	it("doesn't delete a block a client names", async () => {
 		api.commands.blockUses.mockResolvedValue(["clients/example.toml"]);
 		show();
-		await fireEvent.click(await screen.findByRole("button", { name: "Open Note for eu" }));
+		await fireEvent.click(await screen.findByRole("button", { name: "Edit Note for eu" }));
 		await fireEvent.click(screen.getByRole("button", { name: "Delete block" }));
 		expect(await screen.findByText("clients/example.toml")).toBeTruthy();
 		expect(api.commands.deleteBlock).not.toHaveBeenCalled();
@@ -122,7 +122,7 @@ describe("Invoice blocks", () => {
 
 	it("turns rules off when the block isn't automatic", async () => {
 		show();
-		await fireEvent.click(await screen.findByRole("button", { name: "Open Note for eu" }));
+		await fireEvent.click(await screen.findByRole("button", { name: "Edit Note for eu" }));
 		expect(screen.getByLabelText("Client country is in group")).toBeTruthy();
 		await fireEvent.click(screen.getByLabelText("Add it automatically"));
 		expect(screen.queryByLabelText("Client country is in group")).toBeNull();

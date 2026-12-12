@@ -5,8 +5,10 @@
   the new version. Leaving a code with unsaved changes asks first.
 -->
 <script lang="ts">
+	import RecordRow from "../record/RecordRow.svelte";
+	import RecordRows from "../record/RecordRows.svelte";
 	import { onMount } from "svelte";
-	import { ArrowLeft, Plus } from "@lucide/svelte";
+	import { ArrowLeft, Pencil, Plus } from "@lucide/svelte";
 	import { commands, errorText, onVaultChanged, touches, type TaxState } from "$lib/api";
 	import { Button, Checkbox, Dialog, Input, Loading, Select, TagInput, Textarea } from "$lib/ui";
 	import { copy } from "../record/fields";
@@ -454,16 +456,14 @@
 				value={file.default ?? ""}
 				onchange={makeDefault}
 			/>
-			<ul class="flex flex-col gap-2" aria-label="Tax codes">
+			<RecordRows label="Tax codes" columns="minmax(0,1fr)">
 				{#each codes as code, i (i)}
 					{@const c = checks[code.id]}
-					<li>
-						<button
-							type="button"
-							class="flex w-full flex-col gap-1 rounded-xl border border-border p-3 text-left outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50"
-							aria-label="Open {code.label || code.id}"
-							onclick={() => edit(i, code)}
-						>
+					<RecordRow
+						name={code.label || code.id}
+						main={{ label: "Edit", icon: Pencil, onclick: () => edit(i, code) }}
+					>
+						<span class="flex min-w-0 flex-col gap-1">
 							<span class="flex items-center gap-2 font-medium">
 								{code.label || code.id}
 								{#if code.id === file.default}
@@ -484,10 +484,10 @@
 									Confirm the wording with your accountant.
 								</span>
 							{/if}
-						</button>
-					</li>
+						</span>
+					</RecordRow>
 				{/each}
-			</ul>
+			</RecordRows>
 		{/if}
 	{/if}
 </section>

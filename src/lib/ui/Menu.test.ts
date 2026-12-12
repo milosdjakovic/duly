@@ -46,4 +46,14 @@ describe("Menu", () => {
 		const item = await screen.findByRole("menuitem");
 		expect(item.getAttribute("aria-disabled")).toBe("true");
 	});
+
+	// scenario: NAV-15
+	it("lines up with its trigger's left edge, at least as wide as it", async () => {
+		render(Menu, { props: { label: "More for Example", items: [{ label: "Edit", onselect: () => {} }] } });
+		await open();
+		await screen.findAllByRole("menuitem");
+		const content = document.querySelector("[data-slot=dropdown-menu-content]")!;
+		expect(content.getAttribute("data-align")).toBe("start");
+		expect(content.className).toContain("min-w-(--bits-dropdown-menu-anchor-width)");
+	});
 });

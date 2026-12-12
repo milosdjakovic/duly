@@ -60,10 +60,10 @@ describe("Email templates", () => {
 	// scenario: MAIL-11
 	it("lists the app's templates and mine, and saves a change from the top bar", async () => {
 		show();
-		await screen.findByRole("button", { name: "Open Invoice email" });
+		await screen.findByRole("button", { name: "Edit Invoice email" });
 		expect(screen.getByText(/The app's\. Invoice/)).toBeTruthy();
 		expect(screen.getByText(/Yours\. Invoice/)).toBeTruthy();
-		await fireEvent.click(screen.getByRole("button", { name: "Open Invoice email" }));
+		await fireEvent.click(screen.getByRole("button", { name: "Edit Invoice email" }));
 		const subject = screen.getByLabelText("Subject") as HTMLInputElement;
 		expect(subject.value).toBe("Invoice {{invoice.number}}");
 		expect(screen.getByRole("button", { name: "Add a placeholder to Subject" })).toBeTruthy();
@@ -94,7 +94,7 @@ describe("Email templates", () => {
 	// scenario: MAIL-12
 	it("previews the email as I type, with its warnings", async () => {
 		show();
-		await fireEvent.click(await screen.findByRole("button", { name: "Open Invoice email" }));
+		await fireEvent.click(await screen.findByRole("button", { name: "Edit Invoice email" }));
 		await tick();
 		expect(screen.getByText("Filled in from AS-38/2026.")).toBeTruthy();
 		expect(screen.getByText("Invoice AS-38/2026")).toBeTruthy();
@@ -132,12 +132,12 @@ describe("Email templates", () => {
 
 	it("asks before leaving a changed template", async () => {
 		show();
-		await fireEvent.click(await screen.findByRole("button", { name: "Open Invoice email" }));
+		await fireEvent.click(await screen.findByRole("button", { name: "Edit Invoice email" }));
 		await fireEvent.input(screen.getByLabelText("Subject"), { target: { value: "x" } });
 		await fireEvent.click(screen.getByRole("button", { name: "Back to email templates" }));
 		expect(screen.getByRole("dialog", { name: "Save changes to this template?" })).toBeTruthy();
 		await fireEvent.click(screen.getByRole("button", { name: "Don't save" }));
-		expect(await screen.findByRole("button", { name: "Open Invoice email" })).toBeTruthy();
+		expect(await screen.findByRole("button", { name: "Edit Invoice email" })).toBeTruthy();
 		expect(api.commands.saveEmailTemplate).not.toHaveBeenCalled();
 	});
 });

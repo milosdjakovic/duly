@@ -4,8 +4,10 @@
   checks the file hasn't changed since it was opened; if it has, the user picks whose version stays.
 -->
 <script lang="ts">
+	import RecordRow from "../record/RecordRow.svelte";
+	import RecordRows from "../record/RecordRows.svelte";
 	import { onMount } from "svelte";
-	import { ArrowLeft, Plus, X } from "@lucide/svelte";
+	import { ArrowLeft, Pencil, Plus, X } from "@lucide/svelte";
 	import { commands, errorText, onVaultChanged, touches } from "$lib/api";
 	import { Button, Checkbox, Dialog, Input, Loading, Select, TagInput, Textarea } from "$lib/ui";
 	import { usePlaceholders } from "../placeholders.svelte";
@@ -406,16 +408,14 @@
 		{:else if readable.length === 0}
 			<p class="text-sm">No blocks yet. Start from a preset or a blank one.</p>
 		{:else}
-			<ul class="flex flex-col gap-2" aria-label="Invoice blocks">
+			<RecordRows label="Invoice blocks" columns="minmax(0,1fr)">
 				{#each readable as card (card.slug)}
 					{@const b = card.block!}
-					<li>
-						<button
-							type="button"
-							class="flex w-full flex-col gap-1 rounded-xl border border-border p-3 text-left outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50"
-							aria-label="Open {b.title || card.slug}"
-							onclick={() => open(card.slug)}
-						>
+					<RecordRow
+						name={b.title || card.slug}
+						main={{ label: "Edit", icon: Pencil, onclick: () => open(card.slug) }}
+					>
+						<span class="flex min-w-0 flex-col gap-1">
 							<span class="font-medium">{b.title || card.slug}</span>
 							<span class="text-sm text-muted-foreground">
 								{placementLabel(b.placement)} · {ruleSummary(b)}
@@ -425,10 +425,10 @@
 									{b.text}
 								</span>
 							{/if}
-						</button>
-					</li>
+						</span>
+					</RecordRow>
 				{/each}
-			</ul>
+			</RecordRows>
 		{/if}
 	{/if}
 </section>

@@ -18,3 +18,9 @@ Record every manual edit here so updating a vendor component doesn't silently dr
 - Thumb: the glass of a raised surface (`surface-item glass-rim border`) instead of a flat fill.
 - Size: 38 × 22 px with an 18 px thumb (was 32 × 18.4 and 16), closer to macOS.
 - Thumb slides on the app's curve (`duration-200 ease-slide`).
+
+## Dropdowns line up with their trigger (2026-12-12)
+- Popover content: `align` defaults to `start` (was `center`) and gets
+  `min-w-(--bits-popover-anchor-width)`: at least as wide as what opened it, from its left edge.
+- Dropdown-menu content: `min-w-(--bits-dropdown-menu-anchor-width)` (a minimum, not the width:
+  a ⋮ trigger is narrower than its items).

@@ -92,7 +92,7 @@ describe("Country groups", () => {
 			paths: ["blocks/dach-note.toml"],
 		});
 		show();
-		await fireEvent.click(await screen.findByRole("button", { name: "Open dach" }));
+		await fireEvent.click(await screen.findByRole("button", { name: "Edit dach" }));
 		await fireEvent.click(screen.getByRole("button", { name: "Delete group" }));
 		await fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 		expect(await screen.findByText("blocks/dach-note.toml")).toBeTruthy();

@@ -103,7 +103,7 @@ describe("Email accounts", () => {
 		show();
 		const list = await screen.findByRole("list", { name: "Email accounts" });
 		expect(within(list).getByText("me@example.com, smtp.gmail.com")).toBeTruthy();
-		await fireEvent.click(screen.getByRole("button", { name: "Open Work Gmail" }));
+		await fireEvent.click(screen.getByRole("button", { name: "Edit Work Gmail" }));
 		await type("Sender name", "Acme Studio");
 		await fireEvent.click(save());
 		expect(api.commands.saveEmailAccount).toHaveBeenCalledWith(
@@ -121,7 +121,7 @@ describe("Email accounts", () => {
 			revision: "r1",
 		});
 		show();
-		await fireEvent.click(await screen.findByRole("button", { name: "Open Work Gmail" }));
+		await fireEvent.click(await screen.findByRole("button", { name: "Edit Work Gmail" }));
 		api.commands.sendTestEmail.mockResolvedValueOnce(null);
 		await fireEvent.click(screen.getByRole("button", { name: "Send a test email" }));
 		expect(api.commands.sendTestEmail).toHaveBeenCalledWith("work-gmail");

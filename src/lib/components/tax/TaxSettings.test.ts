@@ -81,7 +81,7 @@ describe("Tax settings", () => {
 			revision: "r1",
 		});
 		render(Harness);
-		await fireEvent.click(await screen.findByRole("button", { name: "Open Serbian VAT 20 %" }));
+		await fireEvent.click(await screen.findByRole("button", { name: "Edit Serbian VAT 20 %" }));
 		await fireEvent.input(screen.getByLabelText("Rate (%)"), { target: { value: "10" } });
 		await fireEvent.click(screen.getByLabelText("Counts toward the VAT registration threshold"));
 		await fireEvent.click(save());
@@ -98,7 +98,7 @@ describe("Tax settings", () => {
 	it("shows what doesn't fit while typing, and still saves", async () => {
 		api.commands.loadTax.mockResolvedValue({ file: { codes: [STANDARD] }, revision: "r1" });
 		render(Harness);
-		await fireEvent.click(await screen.findByRole("button", { name: "Open Serbian VAT 20 %" }));
+		await fireEvent.click(await screen.findByRole("button", { name: "Edit Serbian VAT 20 %" }));
 		api.commands.checkTaxCode.mockResolvedValue({
 			warnings: ["Standard rate (S) needs a rate above 0 %."],
 			unconfirmed: true,
@@ -116,7 +116,7 @@ describe("Tax settings", () => {
 		api.commands.loadTax.mockResolvedValue({ file: { codes: [STANDARD] }, revision: "r1" });
 		api.commands.taxCodeUses.mockResolvedValue(["clients/acme.toml"]);
 		render(Harness);
-		await fireEvent.click(await screen.findByRole("button", { name: "Open Serbian VAT 20 %" }));
+		await fireEvent.click(await screen.findByRole("button", { name: "Edit Serbian VAT 20 %" }));
 		await fireEvent.click(screen.getByRole("button", { name: "Delete tax code" }));
 		expect(await screen.findByText("clients/acme.toml")).toBeTruthy();
 		expect(api.commands.deleteTaxCode).not.toHaveBeenCalled();
@@ -135,7 +135,7 @@ describe("Tax settings", () => {
 			paths: ["services.toml"],
 		});
 		render(Harness);
-		await fireEvent.click(await screen.findByRole("button", { name: "Open Serbian VAT 20 %" }));
+		await fireEvent.click(await screen.findByRole("button", { name: "Edit Serbian VAT 20 %" }));
 		await fireEvent.click(screen.getByRole("button", { name: "Delete tax code" }));
 		await fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
 		expect(api.commands.deleteTaxCode).toHaveBeenCalledWith("rs-standard", "r1");
@@ -147,7 +147,7 @@ describe("Tax settings", () => {
 	it("asks before saving over a code that changed outside the app", async () => {
 		api.commands.loadTax.mockResolvedValue({ file: { codes: [STANDARD] }, revision: "r1" });
 		render(Harness);
-		await fireEvent.click(await screen.findByRole("button", { name: "Open Serbian VAT 20 %" }));
+		await fireEvent.click(await screen.findByRole("button", { name: "Edit Serbian VAT 20 %" }));
 		await fireEvent.input(screen.getByLabelText("Name"), { target: { value: "Domestic" } });
 		api.commands.saveTax.mockResolvedValueOnce({ result: "changed_on_disk" });
 		api.commands.loadTax.mockResolvedValue({
@@ -168,7 +168,7 @@ describe("Tax settings", () => {
 	it("saves quietly when only another code changed outside", async () => {
 		api.commands.loadTax.mockResolvedValue({ file: { codes: [STANDARD] }, revision: "r1" });
 		render(Harness);
-		await fireEvent.click(await screen.findByRole("button", { name: "Open Serbian VAT 20 %" }));
+		await fireEvent.click(await screen.findByRole("button", { name: "Edit Serbian VAT 20 %" }));
 		await fireEvent.input(screen.getByLabelText("Name"), { target: { value: "Domestic" } });
 		api.commands.saveTax.mockResolvedValueOnce({ result: "changed_on_disk" });
 		api.commands.loadTax.mockResolvedValue({
@@ -187,7 +187,7 @@ describe("Tax settings", () => {
 	it("shows the warnings for what's typed now, not an older reply", async () => {
 		api.commands.loadTax.mockResolvedValue({ file: { codes: [STANDARD] }, revision: "r1" });
 		render(Harness);
-		await fireEvent.click(await screen.findByRole("button", { name: "Open Serbian VAT 20 %" }));
+		await fireEvent.click(await screen.findByRole("button", { name: "Edit Serbian VAT 20 %" }));
 		let slow: (c: unknown) => void = () => {};
 		api.commands.checkTaxCode
 			.mockImplementationOnce(() => new Promise((r) => (slow = r)))
@@ -203,11 +203,11 @@ describe("Tax settings", () => {
 	it("asks before leaving a code with unsaved changes", async () => {
 		api.commands.loadTax.mockResolvedValue({ file: { codes: [STANDARD] }, revision: "r1" });
 		render(Harness);
-		await fireEvent.click(await screen.findByRole("button", { name: "Open Serbian VAT 20 %" }));
+		await fireEvent.click(await screen.findByRole("button", { name: "Edit Serbian VAT 20 %" }));
 		await fireEvent.input(screen.getByLabelText("Name"), { target: { value: "Domestic" } });
 		await fireEvent.click(screen.getByRole("button", { name: "Back to tax codes" }));
 		expect(await screen.findByText("Save changes to this tax code?")).toBeTruthy();
 		await fireEvent.click(screen.getByRole("button", { name: "Don't save" }));
-		expect(await screen.findByRole("button", { name: "Open Serbian VAT 20 %" })).toBeTruthy();
+		expect(await screen.findByRole("button", { name: "Edit Serbian VAT 20 %" })).toBeTruthy();
 	});
 });

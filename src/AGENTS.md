@@ -37,6 +37,9 @@ Svelte 5 (runes) + TypeScript, SvelteKit in SPA mode (`ssr = false`), Tailwind 4
   list; an empty list says only "No clients yet." and its New button. Lists have no search
   box of their own: finding is the command palette's job (⌘K, ⌘O). Invoices has a row of
   filters (client, company, status, dates, amounts) at its top instead.
+- **A row is never a button as a whole.** Lists are `RecordRows` / `RecordRow`
+  (`components/record`): the row is still, its actions are buttons on its right (Edit, PDF, ⋮),
+  as in Invoices, in Settings too. `src/lib/rows-not-buttons.test.ts` fails on a row button.
 - **The main pane's padding is equal on all four sides** (`p-8` in `AppShell`). Screens add no
   extra space at their top to make up for a missing title. With a ? in the corner the pane's end
   grows (`pb-25`) so the last row scrolls clear of the button.

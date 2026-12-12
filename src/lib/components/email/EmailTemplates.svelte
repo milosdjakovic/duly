@@ -4,8 +4,10 @@
   email will look, filled in from my latest invoice (or examples). Files: templates/email/<name>.md.
 -->
 <script lang="ts">
+	import RecordRow from "../record/RecordRow.svelte";
+	import RecordRows from "../record/RecordRows.svelte";
 	import { onMount } from "svelte";
-	import { ArrowLeft, Plus } from "@lucide/svelte";
+	import { ArrowLeft, Pencil, Plus } from "@lucide/svelte";
 	import { commands, errorText, type EmailTemplate, type TemplatePreview } from "$lib/api";
 	import { Button, Dialog, Input, Loading, Textarea } from "$lib/ui";
 	import { usePlaceholders } from "../placeholders.svelte";
@@ -293,23 +295,21 @@
 		{#if !loaded}
 			<Loading />
 		{:else}
-			<ul class="flex flex-col gap-2" aria-label="Email templates">
+			<RecordRows label="Email templates" columns="minmax(0,1fr)">
 				{#each templates as t (t.name)}
-					<li>
-						<button
-							type="button"
-							class="flex w-full flex-col gap-1 rounded-xl border border-border p-3 text-left outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50"
-							aria-label="Open {titleOf(t)}"
-							onclick={() => open(t)}
-						>
+					<RecordRow
+						name={titleOf(t)}
+						main={{ label: "Edit", icon: Pencil, onclick: () => open(t) }}
+					>
+						<span class="flex min-w-0 flex-col gap-1">
 							<span class="font-medium">{titleOf(t)}</span>
 							<span class="text-sm break-words text-muted-foreground">
 								{stateOf(t)}{t.subject ? `. ${t.subject}` : ""}
 							</span>
-						</button>
-					</li>
+						</span>
+					</RecordRow>
 				{/each}
-			</ul>
+			</RecordRows>
 		{/if}
 	{/if}
 </section>

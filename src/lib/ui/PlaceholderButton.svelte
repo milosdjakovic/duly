@@ -45,7 +45,7 @@
 	</Popover.Trigger>
 	<Popover.Content
 		class="w-80 p-0"
-		align="end"
+		align="start"
 		collisionPadding={EDGE_GAP}
 		onCloseAutoFocus={(e) => e.preventDefault()}
 	>

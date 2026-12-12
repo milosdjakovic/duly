@@ -84,3 +84,9 @@ When I close it (Esc, a click outside, a pick), quickly and again, or open it wh
 Then its list fades out once and is gone: no frame shows it again before it goes, and opened again
 mid-close it shows fully; the palette's field and its list grow and shrink together, at
 the same pace
+
+### NAV-15 Dropdowns line up with what opened them · auto
+Given any dropdown: a Select, a ⋮ menu, a Placeholder list, a filter
+When it opens
+Then it starts at its trigger's left edge and is at least as wide as the trigger (wider when its
+items need it), unless the window's edge pushes it in

@@ -4,8 +4,10 @@
   vault.toml; the password goes to the system keychain and never comes back to the screen.
 -->
 <script lang="ts">
+	import RecordRow from "../record/RecordRow.svelte";
+	import RecordRows from "../record/RecordRows.svelte";
 	import { onMount } from "svelte";
-	import { ArrowLeft, Plus } from "@lucide/svelte";
+	import { ArrowLeft, Pencil, Plus } from "@lucide/svelte";
 	import {
 		commands,
 		errorText,
@@ -358,25 +360,23 @@
 		{#if !loaded}
 			<Loading />
 		{:else if accounts.length}
-			<ul class="flex flex-col gap-2" aria-label="Email accounts">
+			<RecordRows label="Email accounts" columns="minmax(0,1fr)">
 				{#each accounts as view (view.account.id)}
-					<li>
-						<button
-							type="button"
-							class="flex w-full flex-col gap-1 rounded-xl border border-border p-3 text-left outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50"
-							aria-label="Open {view.account.name}"
-							onclick={() => open(view)}
-						>
+					<RecordRow
+						name={view.account.name}
+						main={{ label: "Edit", icon: Pencil, onclick: () => open(view) }}
+					>
+						<span class="flex min-w-0 flex-col gap-1">
 							<span class="font-medium">{view.account.name}</span>
 							<span class="text-sm text-muted-foreground">
 								{view.account.email}, {view.account.host}{view.has_password
 									? ""
 									: ". No password on this computer yet"}
 							</span>
-						</button>
-					</li>
+						</span>
+					</RecordRow>
 				{/each}
-			</ul>
+			</RecordRows>
 		{:else}
 			<p class="text-sm">
 				No email accounts yet. Without one, you can still prepare emails yourself.

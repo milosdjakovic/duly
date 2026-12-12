@@ -701,9 +701,9 @@ def email_templates(ui):
     """MAIL-11, MAIL-12, PH-09, PH-10: the invoice email changed in Settings with placeholders from
     "/" and from the label's list, previewed from the latest invoice, saved to the vault."""
     go(ui, "Settings")
-    ui.js('await click("Email templates"); await until(() => button("Open Invoice email")); return true')
+    ui.js('await click("Email templates"); await until(() => button("Edit Invoice email")); return true')
     ui.shot("list")
-    ui.js('await click("Open Invoice email"); await until(() => field("Subject")); return true')
+    ui.js('await click("Edit Invoice email"); await until(() => field("Subject")); return true')
     ui.js('const s = field("Subject"); s.focus(); s.setSelectionRange(s.value.length, s.value.length);'
           ' await type(s, " for /client.n"); await until(() => document.querySelector("[role=listbox]")); return true')
     ui.shot("slash")
@@ -777,7 +777,7 @@ def email_signature(ui):
              f"the logo in the signature, under the message, once: {html[:600]}")
     ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); return true')
     go(ui, "Settings")
-    ui.js('await click("Email templates"); await until(() => button("Open Invoice email")); await click("Open Invoice email");'
+    ui.js('await click("Email templates"); await until(() => button("Edit Invoice email")); await click("Edit Invoice email");'
           ' await until(() => text().includes("Filled in from"), 10000); await wait(500); return true')
     ui.shot("preview")
 
@@ -1048,6 +1048,38 @@ def agent_import(ui):
     ui.js('await pick("Client", "Northwind Example GmbH"); await until(() => text().includes("NW-")); return true')
     ui.see("1,200.00 EUR", "850.50 EUR", "99.00 EUR", "Paid")
     ui.shot("invoices")
+
+
+@flow
+def dropdowns(ui):
+    """NAV-15: every kind of dropdown starts at its trigger's left edge, at least as wide as it; the
+    history pill's halves fill it edge to edge."""
+    measure = """const t = TRIGGER; t.scrollIntoView({block: "center"}); await wait(200);
+        if (t.getAttribute("aria-haspopup") === "menu") for (const e of ["pointerdown", "pointerup"]) t.dispatchEvent(new PointerEvent(e, {bubbles: true, pointerType: "mouse", button: 0}));
+        else await click(t);
+        await until(() => document.querySelector(CONTENT)); await wait(300);
+        const a = t.getBoundingClientRect(), c = document.querySelector(CONTENT).getBoundingClientRect();
+        const out = {left: Math.round(c.left - a.left), wider: Math.round(c.width - a.width), pushed: c.right > innerWidth - 12};
+        await press("Escape", {}, document.activeElement); await wait(250); return out"""
+    def check(name, trigger, content):
+        m = ui.js(measure.replace("TRIGGER", trigger).replace("CONTENT", json.dumps(content)))
+        ui.check((abs(m["left"]) <= 1 or m["pushed"]) and m["wider"] >= -1, f"{name} lines up with its trigger: {m}")
+    # The history pill (a ButtonGroup): each half fills its part to the pill's edge, so its hover
+    # highlight does too. A part with its own border or padding-clipped fill leaves a gap.
+    pill = ui.js("""const g = document.querySelector("[role=group][aria-label=History]"), gb = g.getBoundingClientRect(), bw = parseFloat(getComputedStyle(g).borderTopWidth);
+        return [...g.children].map((c) => { const b = c.getBoundingClientRect(), s = getComputedStyle(c);
+            return {border: s.borderTopWidth, clip: s.backgroundClip, top: b.top - gb.top - bw, bottom: gb.bottom - bw - b.bottom}; })""")
+    ui.check(len(pill) == 2 and all(p["border"] == "0px" and p["clip"] == "border-box" and abs(p["top"]) < 0.5 and abs(p["bottom"]) < 0.5 for p in pill),
+             f"back and forward fill the pill, highlight edge to edge: {pill}")
+    go(ui, "Invoices")
+    check("a Select", 'field("Status")', "[data-slot=select-content]")
+    check("a ⋮ menu", '[...document.querySelectorAll("button")].find((b) => b.getAttribute("aria-label")?.startsWith("More for"))',
+          "[data-slot=dropdown-menu-content]")
+    ui.shot("menu")
+    go(ui, "Settings")
+    ui.js('await click("Email templates"); await until(() => button("Edit Invoice email")); await click("Edit Invoice email");'
+          ' await until(() => field("Subject")); return true')
+    check("the Placeholder list", 'button("Add a placeholder to Subject")', "[data-slot=popover-content]")
 
 
 @flow

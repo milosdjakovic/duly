@@ -30,8 +30,10 @@
 		// The tab look as a Button wears it: its border is transparent there (the vendor base wins),
 		// so the pill matches the button beside it exactly.
 		"tab inline-flex h-9 items-stretch overflow-hidden rounded-full border-transparent",
-		// Parts fill the pill edge to edge; a focus ring is drawn inside, where the clip keeps it.
-		"[&>*]:relative [&>*]:h-full [&>*]:rounded-none [&>*]:focus-visible:ring-inset",
+		// Parts fill the pill edge to edge, and so does their highlight: no border of their own and
+		// a fill under all of them (a Button's transparent border and padding-box fill would leave a
+		// 1 px gap on every side). A focus ring is drawn inside, where the clip keeps it.
+		"[&>*]:relative [&>*]:h-full [&>*]:rounded-none [&>*]:border-0 [&>*]:bg-clip-border [&>*]:focus-visible:ring-inset",
 		// The divider: 1 px centred on the boundary (half over each part), 8 px short of the top and
 		// bottom. It fades as either neighbour lights up, so the highlight runs to the boundary
 		// with no gap.

@@ -4,8 +4,10 @@
   block's rules name it. Saving checks vault.toml hasn't changed since it was read.
 -->
 <script lang="ts">
+	import RecordRow from "../record/RecordRow.svelte";
+	import RecordRows from "../record/RecordRows.svelte";
 	import { onMount } from "svelte";
-	import { ArrowLeft, Plus } from "@lucide/svelte";
+	import { ArrowLeft, Pencil, Plus } from "@lucide/svelte";
 	import { commands, errorText, onVaultChanged, touches } from "$lib/api";
 	import { Button, Dialog, Input, Loading, TagInput } from "$lib/ui";
 	import { useShell } from "../shell.svelte";
@@ -258,25 +260,23 @@
 			<Loading />
 		{:else}
 			{#if names.length}
-				<ul class="flex flex-col gap-2" aria-label="Country groups">
+				<RecordRows label="Country groups" columns="minmax(0,1fr)">
 					{#each names as name (name)}
-						<li>
-							<button
-								type="button"
-								class="flex w-full flex-col gap-1 rounded-xl border border-border p-3 text-left outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50"
-								aria-label="Open {name}"
-								onclick={() => edit(name, name, groups[name])}
-							>
+						<RecordRow
+							{name}
+							main={{ label: "Edit", icon: Pencil, onclick: () => edit(name, name, groups[name]) }}
+						>
+							<span class="flex min-w-0 flex-col gap-1">
 								<span class="font-medium">{name}</span>
 								<span class="text-sm text-muted-foreground">
 									{groups[name].length
 										? `${groups[name].length} ${groups[name].length === 1 ? "country" : "countries"}: ${groups[name].join(", ")}`
 										: "No countries yet"}
 								</span>
-							</button>
-						</li>
+							</span>
+						</RecordRow>
 					{/each}
-				</ul>
+				</RecordRows>
 			{:else}
 				<p class="text-sm">No country groups yet.</p>
 			{/if}
