@@ -2,9 +2,12 @@
 Updated: 2026-12-12
 
 ## Now
-F047 — step 5: release.yml cli job (5 targets, archives + .sha256, install scripts attached; install.ps1 tested on the Windows runner). Steps 1-4 in.
+Nothing in progress. F047 done (duly on its own: 5 platforms, install scripts, duly agents,
+Settings shows it); the Homebrew tap is its next step when asked. Nothing tagged or published.
 
-## Done 2026-12-09
+## Done 2026-12-12
+- F047 standalone duly, F046 core and cli crates, decision 0031 (server later), palette morph.
+
 - F020 installers from CI (release.yml; unsigned, decision 0027), F034 vault history,
   F033 duly command + MCP, F017 exports/backup/conflicts, F016 reminders.
 - F029 appearance, F013 (quantity asked when billing), F032 (reviewed; exchange rates later).

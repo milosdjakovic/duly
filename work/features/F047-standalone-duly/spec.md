@@ -43,18 +43,18 @@ agents may use from the terminal (decision 0031). The app shows a standalone `du
 
 ## Scenarios
 AGENT-09 granting from the command needs a person, AGENT-10 installing from a release,
-AGENT-11 the app shows a standalone `duly` (planned (F047)).
+AGENT-11 the app shows a standalone `duly` (all auto).
 
 ## Acceptance
-- [ ] `cargo build --workspace` doesn't build `duly`; `-p duly-cli --features standalone` does, and its
+- [x] `cargo build --workspace` doesn't build `duly`; `-p duly-cli --features standalone` does, and its
       output on the sample vault equals the app's (`cli-capture.sh`).
-- [ ] AGENT-09: `on`/`allow` without a terminal refuse and change nothing; with one and `yes` they
+- [x] AGENT-09: `on`/`allow` without a terminal refuse and change nothing; with one and `yes` they
       change only `agents` in the config; `off`/`remove` never ask (tests seen failing first).
-- [ ] AGENT-10: `install.sh` against a local fake release installs, refuses a wrong checksum, and
+- [x] AGENT-10: `install.sh` against a local fake release installs, refuses a wrong checksum, and
       honours `DULY_INSTALL_DIR` and `DULY_VERSION` (test).
-- [ ] AGENT-11: `command_state` reports `standalone` with path and version (test); Settings shows it (e2e).
-- [ ] The release workflow, run by hand on GitHub, builds all 5 archives.
-- [ ] `scripts/agent/check.sh` passes; `pnpm e2e` passes.
+- [x] AGENT-11: `command_state` reports `standalone` with path and version (test); Settings shows it (e2e).
+- [x] The release workflow, run by hand on GitHub, builds all 5 archives.
+- [x] `scripts/agent/check.sh` passes; `pnpm e2e` passes.
 
 ## Review focus
 - The confirmation can't be passed by piping `yes` into it (stdin must be a terminal).
@@ -64,12 +64,12 @@ AGENT-11 the app shows a standalone `duly` (planned (F047)).
 - Linux binaries link only to libssl3 and libdbus besides glibc (`ldd` in CI).
 
 ## Plan
-- [ ] 1. `standalone` bin; same output as the app's.
-- [ ] 2. `duly agents` with AGENT-09 tests; messages name it.
-- [ ] 3. AGENT-11 standalone detection + Settings → Agents row + e2e.
-- [ ] 4. install.sh / install.ps1 + AGENT-10 test.
-- [ ] 5. Release workflow `cli` job; run it on GitHub by hand.
-- [ ] 6. Docs: README install, release.md, agents behaviour, decision 0031 (no `dist`).
+- [x] 1. `standalone` bin; same output as the app's.
+- [x] 2. `duly agents` with AGENT-09 tests; messages name it.
+- [x] 3. AGENT-11 standalone detection + Settings → Agents row + e2e.
+- [x] 4. install.sh / install.ps1 + AGENT-10 test.
+- [x] 5. Release workflow `cli` job; run it on GitHub by hand.
+- [x] 6. Docs: README install, release.md, agents behaviour, decision 0031 (no `dist`).
 
 ## Docs to update
 - `README.md`, `docs/architecture/release.md`, `docs/product/behaviour/agents.md`,
