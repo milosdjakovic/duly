@@ -1,1 +1,1 @@
-@../src-tauri/AGENTS.md
+@AGENTS.md

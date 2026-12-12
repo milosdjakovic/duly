@@ -5,7 +5,7 @@
 pub mod blocks;
 pub mod clients;
 pub mod clock;
-pub mod cloud;
+mod cloud;
 pub mod config;
 pub mod conflicts;
 pub mod dashboard;
@@ -18,7 +18,7 @@ pub mod model;
 pub mod money;
 pub mod numbering;
 pub mod pdf;
-pub mod periods;
+mod periods;
 pub mod placeholders;
 pub mod records;
 pub mod schedules;
@@ -26,7 +26,7 @@ pub mod services;
 pub mod session;
 pub mod setup;
 pub mod tax;
-pub mod threshold;
+mod threshold;
 pub mod vault;
 pub mod watch;
 

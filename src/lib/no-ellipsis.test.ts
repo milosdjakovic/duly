@@ -56,7 +56,9 @@ describe("UI text", () => {
 				if (statSync(path).isDirectory()) return name === "tests" ? [] : rust(path);
 				return name.endsWith(".rs") && !/tests?\.rs$/.test(name) ? [path] : [];
 			});
-		const found = rust(join(ROOT, "..", "src-tauri", "src")).flatMap((path) =>
+		// The desktop shell and the workspace's crates: the core's errors, the duly command's output.
+		const dirs = [["src-tauri", "src"], ["crates", "core", "src"], ["crates", "cli", "src"]];
+		const found = dirs.flatMap((dir) => rust(join(ROOT, "..", ...dir))).flatMap((path) =>
 			readFileSync(path, "utf8")
 				.split("\n")
 				.filter((line) => !line.trim().startsWith("//"))

@@ -1,5 +1,5 @@
 //! The `duly` command and its MCP server (F033, decision 0021): the app's tools for people and
-//! their agents. Built into the desktop app's binary and as a `duly` binary of its own.
+//! their agents. The desktop app's binary answers it; a standalone `duly` binary comes with its release.
 
 pub mod agents;
 

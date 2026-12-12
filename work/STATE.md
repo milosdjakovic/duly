@@ -2,7 +2,10 @@
 Updated: 2026-12-12
 
 ## Now
-F046 — step 4: workspace done (crates/core, crates/cli), 434 Rust tests, duly output same; scripts and docs moved; running check and e2e.
+F046 passes: Cargo workspace with crates/core (no Tauri) and crates/cli (duly + MCP); the app
+behaves as before (434 Rust tests, same duly output, e2e 37/37). Decision 0031 records the vault
+server, web, mobile and standalone duly plans. Next: the standalone duly release (its binary
+can't be named `duly` beside `Duly` in one build folder on macOS), when the user wants it.
 
 ## Done 2026-12-09
 - Final pass: e2e 30/30 with screenshots seen; History push time reads "Pushed 2026-12-09 23:25".

@@ -15,27 +15,28 @@ web app); a core with Tauri behind a feature flag (the boundary would be a conve
 ## Scope
 - `crates/core`: every module except the shell (`lib`, `main`, `commands`, `events`, `window`,
   `menu`, `drive`) and `agents`; the fonts; `now()`/`stamp()` move here from `commands`.
-- `crates/cli`: `agents` and `command_line()`; a `duly` bin that runs it (for later standalone use).
+- `crates/cli`: `agents` and `command_line()`. ~~A `duly` bin~~: moved to the standalone release (notes.md ruling).
 - `src-tauri`: the shell; the app binary still answers `duly …` and `duly mcp` as before.
 - Workspace-wide lints, profiles and `clippy.toml`; check.sh, init.sh, test-rules.sh, stop-check.sh,
   the release workflow's cache key.
 - The boundary check becomes: neither `crates/core` nor `crates/cli` depends on Tauri.
 
 ## Out of scope
-- Releasing `duly` standalone, the Homebrew tap, `duly agents allow`, the app preferring a standalone
+- The standalone `duly` binary and its name (it can't be `duly` beside the app's `Duly` in one build
+  folder on macOS), releasing it, the Homebrew tap, `duly agents allow`, the app preferring a standalone
   `duly` (next feature). The server, the web app, mobile (decision 0031).
 
 ## Scenarios
 None new: behaviour is unchanged. Every existing scenario's test still passes.
 
 ## Acceptance
-- [ ] `cargo build --workspace` and `cargo test --workspace` pass; test count is not lower than before (434).
-- [ ] `crates/core` and `crates/cli` don't depend on Tauri (the boundary test, seen failing first).
-- [ ] The dev app binary answers `duly --help`, `duly status` style commands and `duly mcp` as before
+- [x] `cargo build --workspace` and `cargo test --workspace` pass; test count is not lower than before (434 → 434).
+- [x] `crates/core` and `crates/cli` don't depend on Tauri (the boundary test walks `Cargo.lock`; seen failing on a renamed `tauri-utils` dependency).
+- [x] The dev app binary answers `duly --help`, `duly status` style commands and `duly mcp` as before
       (same output on the fixture vault, compared before and after).
-- [ ] The standalone `duly` bin gives the same output.
-- [ ] `pnpm e2e` passes.
-- [ ] `scripts/agent/check.sh` passes.
+- ~~The standalone `duly` bin gives the same output.~~ Moved to the standalone release (notes.md ruling).
+- [x] `pnpm e2e` passes (37/37 on 9282e5f; palette screenshots seen light and dark).
+- [x] `scripts/agent/check.sh` passes.
 
 ## Review focus
 - Visibility widened to `pub` only where the shell or the CLI needs it.
@@ -45,10 +46,10 @@ None new: behaviour is unchanged. Every existing scenario's test still passes.
 - Scripts that look in `src-tauri/src` (test-rules, stop-check) now also look in `crates/`.
 
 ## Plan
-- [ ] 1. Record CLI output on the fixture vault (before), and the Rust test count.
-- [ ] 2. Workspace + `crates/core`; shell uses it; all tests pass.
-- [ ] 3. `crates/cli` with `agents` and the `duly` bin; same CLI output; boundary test.
-- [ ] 4. Scripts and CI paths; check.sh; e2e.
+- [x] 1. Record CLI output on the fixture vault (before), and the Rust test count (434).
+- [x] 2. Workspace + `crates/core`; shell uses it; all tests pass (9282e5f).
+- [x] 3. `crates/cli` with `agents` (no bin: notes.md ruling); same CLI output; boundary test (9282e5f).
+- [x] 4. Scripts and CI paths; check.sh; e2e 37/37. Review: ellipsis scan and rules checks cover `crates/`, boundary test reads `Cargo.lock`, unused core modules private.
 
 ## Docs to update
 - `docs/architecture/overview.md` (module map paths), `docs/architecture/platforms.md`,

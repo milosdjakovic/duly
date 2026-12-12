@@ -63,7 +63,7 @@ fi
 # 6. Rules files don't name the product (it may change): the name lives in docs/product/ and config.
 name=$(jq -r '.productName // empty' src-tauri/tauri.conf.json 2>/dev/null)
 if [ -n "$name" ]; then
-  named=$(grep -rnw "$name" AGENTS.md CLAUDE.md src/AGENTS.md src-tauri/AGENTS.md .agents .claude/settings.json .claude/commands .claude/agents scripts/agent \
+  named=$(grep -rnw "$name" AGENTS.md CLAUDE.md src/AGENTS.md src-tauri/AGENTS.md crates/AGENTS.md .agents .claude/settings.json .claude/commands .claude/agents scripts/agent \
     docs/architecture/testing.md docs/product/behaviour work/features/TEMPLATE.md 2>/dev/null)
   if [ -n "$named" ]; then
     echo "$named" | sed "s/^/  ✗ rules file names the product \"$name\" (say 'the app'): /"
@@ -78,7 +78,7 @@ for f in .claude/commands/*.md .claude/agents/*.md; do
   if [ -z "$target" ] || [ ! -f "$target" ]; then bad "$f must point to an existing file in .agents/"; fi
   [ "$(wc -l < "$f")" -le 8 ] || bad "$f is more than a pointer: move its content to .agents/"
 done
-for f in CLAUDE.md src/CLAUDE.md src-tauri/CLAUDE.md; do
+for f in CLAUDE.md src/CLAUDE.md src-tauri/CLAUDE.md crates/CLAUDE.md; do
   [ -e "$f" ] && ! grep -qx '@AGENTS.md' "$f" && bad "$f must import AGENTS.md (@AGENTS.md)"
 done
 [ -L .claude/skills ] || bad ".claude/skills must be a link to ../.agents/skills"
