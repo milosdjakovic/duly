@@ -7,6 +7,7 @@ mod drive;
 mod events;
 mod menu;
 mod window;
+mod wiring;
 
 // The core's modules, reachable as `crate::…` in the shell like before the split.
 pub(crate) use duly_cli::agents;

@@ -24,7 +24,7 @@ libraries directly, so nothing stops the next shortcut.
   - `Secrets`: passwords. Adapter: the OS keychain (now); the server's store (later).
   - `Changes`: tells the core when the vault changed outside it. Adapter: file watching (now);
     the server's events (later).
-  - `Clock`: now and today. Adapter: the system clock; a fixed clock in tests.
+  - Time: passed into the core as values (`now`, `today`) by each program; no trait needed.
   - `Settings`: this computer's app config. Adapter: `config.toml` in the app's data folder.
 - **Adapters** live in `crates/adapters` (`duly-adapters`). The core crate depends on none of
   git, mail, keychain or file-watching libraries; a test fails if it does (`boundary_tests.rs`).

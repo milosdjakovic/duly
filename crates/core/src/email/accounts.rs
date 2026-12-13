@@ -302,14 +302,5 @@ pub fn test_email(account: &EmailAccount) -> Outgoing {
 
 /// Sends `o` through `account` with its saved password. Blocks: call off the vault lock.
 pub fn send(account: &EmailAccount, secrets: &dyn Secrets, o: &Outgoing) -> Result<String> {
-    let password = secrets.get(&key(account))?;
-    if password.is_none() && account.security != "none" {
-        return Err(fail(format!(
-            "The account \"{}\" has no password saved on this computer: add it in Settings, Email.",
-            account.name
-        )));
-    }
-    let (message, id) = smtp::build(o)?;
-    smtp::send(account, password.as_deref(), &message)?;
-    Ok(id)
+    smtp::deliver(account, secrets, o)
 }

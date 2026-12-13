@@ -1288,7 +1288,7 @@ mod tests {
 #[tauri::command]
 #[specta::specta]
 pub async fn email_accounts(state: AppState<'_>) -> Result<crate::email::accounts::AccountsState> {
-    let secrets = crate::email::secrets::system();
+    let secrets = crate::wiring::secrets();
     crate::email::accounts::load(&lock(&state).records()?, secrets.as_ref())
 }
 
@@ -1308,7 +1308,7 @@ pub async fn save_email_account(
     password: Option<String>,
     base: String,
 ) -> Result<crate::email::accounts::AccountChange> {
-    let secrets = crate::email::secrets::system();
+    let secrets = crate::wiring::secrets();
     crate::email::accounts::save(
         &lock(&state).records()?,
         secrets.as_ref(),
@@ -1326,7 +1326,7 @@ pub async fn delete_email_account(
     id: String,
     base: String,
 ) -> Result<crate::email::accounts::AccountChange> {
-    let secrets = crate::email::secrets::system();
+    let secrets = crate::wiring::secrets();
     crate::email::accounts::delete(&lock(&state).records()?, secrets.as_ref(), &id, &base)
 }
 
@@ -1336,9 +1336,8 @@ pub async fn delete_email_account(
 pub async fn send_test_email(state: AppState<'_>, id: String) -> Result<()> {
     let account = crate::email::accounts::find(&lock(&state).records()?, &id)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let secrets = crate::email::secrets::system();
         let email = crate::email::accounts::test_email(&account);
-        crate::email::accounts::send(&account, secrets.as_ref(), &email).map(|_| ())
+        crate::wiring::mailer().send(&account, &email).map(|_| ())
     })
     .await
     .map_err(|e| crate::email::fail(e.to_string()))?
@@ -1351,7 +1350,7 @@ pub async fn invoice_email(
     state: AppState<'_>,
     invoice: Invoice,
 ) -> Result<crate::email::invoice::InvoiceEmail> {
-    let secrets = crate::email::secrets::system();
+    let secrets = crate::wiring::secrets();
     crate::email::invoice::compose(
         &lock(&state).records()?,
         secrets.as_ref(),
@@ -1414,7 +1413,7 @@ pub async fn email_template_preview(
     draft: crate::email::templates::TemplateDraft,
     invoice: Option<String>,
 ) -> Result<crate::email::templates::TemplatePreview> {
-    let secrets = crate::email::secrets::system();
+    let secrets = crate::wiring::secrets();
     crate::email::templates::preview(
         &lock(&state).records()?,
         secrets.as_ref(),
@@ -1450,7 +1449,7 @@ pub async fn send_invoice_email(
         let session = lock(&state);
         let vault = session.records()?;
         let dir = std::path::PathBuf::from(session.current_path().unwrap_or_default());
-        let secrets = crate::email::secrets::system();
+        let secrets = crate::wiring::secrets();
         match send::prepare(
             &vault,
             &dir,
@@ -1469,8 +1468,7 @@ pub async fn send_invoice_email(
     };
     let (account, email) = (ready.account.clone(), ready.email.clone());
     let sent = tauri::async_runtime::spawn_blocking(move || {
-        let secrets = crate::email::secrets::system();
-        crate::email::accounts::send(&account, secrets.as_ref(), &email)
+        crate::wiring::mailer().send(&account, &email)
     })
     .await
     .map_err(|e| crate::email::fail(e.to_string()))?;
@@ -1498,7 +1496,7 @@ pub async fn reminder_email(
     let inv = vault
         .load::<Invoice>(&crate::vault::VaultPath::new(&path)?)?
         .ok_or_else(|| VaultError::NotFound { path: path.clone() })?;
-    let secrets = crate::email::secrets::system();
+    let secrets = crate::wiring::secrets();
     crate::email::reminder::compose(&vault, secrets.as_ref(), &inv, today())
 }
 
@@ -1514,13 +1512,12 @@ pub async fn send_reminder(
     use crate::email::reminder;
     let ready = {
         let vault = lock(&state).records()?;
-        let secrets = crate::email::secrets::system();
+        let secrets = crate::wiring::secrets();
         reminder::prepare(&vault, secrets.as_ref(), &path, &message, today())?
     };
     let (account, email) = (ready.account.clone(), ready.email.clone());
     let id = tauri::async_runtime::spawn_blocking(move || {
-        let secrets = crate::email::secrets::system();
-        crate::email::accounts::send(&account, secrets.as_ref(), &email)
+        crate::wiring::mailer().send(&account, &email)
     })
     .await
     .map_err(|e| crate::email::fail(e.to_string()))??;
@@ -1677,7 +1674,7 @@ pub async fn batch_email(
     state: AppState<'_>,
     paths: Vec<String>,
 ) -> Result<crate::email::invoice::InvoiceEmail> {
-    let secrets = crate::email::secrets::system();
+    let secrets = crate::wiring::secrets();
     crate::email::batch::compose_together(
         &lock(&state).records()?,
         secrets.as_ref(),
@@ -1691,8 +1688,9 @@ fn smtp_send(
     account: &crate::model::EmailAccount,
     email: &crate::email::smtp::Outgoing,
 ) -> std::result::Result<String, String> {
-    let secrets = crate::email::secrets::system();
-    crate::email::accounts::send(account, secrets.as_ref(), email).map_err(|e| e.to_string())
+    crate::wiring::mailer()
+        .send(account, email)
+        .map_err(|e| e.to_string())
 }
 
 /// Sends several drafts of one client in one email: each numbered (in the order of their
@@ -1714,7 +1712,7 @@ pub async fn send_together(
     };
     let (now, today) = (now(), today());
     tauri::async_runtime::spawn_blocking(move || {
-        let secrets = crate::email::secrets::system();
+        let secrets = crate::wiring::secrets();
         crate::email::batch::send_together(
             &vault,
             &dir,
@@ -1747,7 +1745,7 @@ pub async fn send_each(
     };
     let (now, today) = (now(), today());
     tauri::async_runtime::spawn_blocking(move || {
-        let secrets = crate::email::secrets::system();
+        let secrets = crate::wiring::secrets();
         crate::email::batch::send_each(
             &vault,
             &dir,

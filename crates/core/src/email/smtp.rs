@@ -12,6 +12,7 @@ use lettre::{Message, SmtpTransport, Transport};
 
 use super::fail;
 use crate::model::EmailAccount;
+use crate::ports::{Mailer, Secrets};
 use crate::vault::Result;
 
 /// Hosts `security = "none"` may use: a server on this computer.
@@ -118,6 +119,31 @@ pub fn build(o: &Outgoing) -> Result<(Message, String)> {
         .unwrap_or_default()
         .to_owned();
     Ok((message, id))
+}
+
+/// The [`Mailer`] adapter: SMTP from the user's own account, with its password from `secrets`.
+pub struct SmtpMailer {
+    pub secrets: Box<dyn Secrets>,
+}
+
+impl Mailer for SmtpMailer {
+    fn send(&self, account: &EmailAccount, email: &Outgoing) -> Result<String> {
+        deliver(account, self.secrets.as_ref(), email)
+    }
+}
+
+/// Builds `email` and sends it through `account` with its saved password; returns its Message-ID.
+pub fn deliver(account: &EmailAccount, secrets: &dyn Secrets, email: &Outgoing) -> Result<String> {
+    let password = secrets.get(&super::secrets::key(account))?;
+    if password.is_none() && account.security != "none" {
+        return Err(fail(format!(
+            "The account \"{}\" has no password saved on this computer: add it in Settings, Email.",
+            account.name
+        )));
+    }
+    let (message, id) = build(email)?;
+    send(account, password.as_deref(), &message)?;
+    Ok(id)
 }
 
 /// Sends `message` through `account`. Blocks until the server answers (30 s at most per step).

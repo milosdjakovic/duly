@@ -10,7 +10,8 @@ Decision 0032: traits in `crates/core/src/ports/`, adapters in a new `crates/ada
 program wiring its own; moved one port per step, each step green (tests and e2e).
 
 ## Scope
-- Ports: `VaultStore` and `Secrets` (exist, moved), `Clock`, `Mailer`, `History`, `Changes`, `Settings`.
+- Ports: `VaultStore` and `Secrets` (exist, moved), `Mailer`, `History`, `Changes`, `Settings`;
+  time is passed in as values (no `Clock` trait, notes.md).
 - `History` replaces the global hooks the file writer calls today; the shell and the command
   record and push through the session, never `history::` directly.
 - `crates/adapters` (`duly-adapters`): the folder vault, git history, SMTP, the keychain, file
@@ -40,8 +41,9 @@ None new: behaviour is unchanged; every existing scenario's test still passes.
 
 ## Plan
 - [x] 1. `ports` module: `VaultStore` and `Secrets` moved there (old paths re-exported). (check.sh → passes)
-- [ ] 2. `Clock` port; the system clock and a fixed one.
-- [ ] 3. `Mailer` port; SMTP adapter; a fake for tests.
+- [x] 2. `Clock`: no trait, time is passed in as values (Ruling in notes.md); the config backup
+      stamp moves with the Settings port (6).
+- [x] 3. `Mailer` port; `SmtpMailer` adapter; the shell wires it in `wiring.rs` (check.sh → passes).
 - [ ] 4. `History` port; git adapter; no global hooks; shell and command through the session.
 - [ ] 5. `Changes` port; the watcher adapter.
 - [ ] 6. `Settings` port; the config file adapter.
