@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
 
-use crate::watch::{self, Change, Timing, Watch};
+use crate::watch::{Change, Watching};
 
 /// Files in the open vault changed outside the app (or were written by it: screens compare
 /// revisions). Vault-relative paths with `/`.
@@ -46,11 +46,11 @@ pub struct MenuPicked {
 
 /// The watch on the open vault, with the path it watches.
 #[derive(Default)]
-pub struct Watching(Mutex<Option<(String, Watch)>>);
+pub struct Watched(Mutex<Option<(String, Watching)>>);
 
 /// Watches `path` (the open vault), replacing a watch on another folder; `None` stops watching.
 pub fn follow(app: &AppHandle, path: Option<&str>) {
-    let watching = app.state::<Watching>();
+    let watching = app.state::<Watched>();
     let Ok(mut current) = watching.0.lock() else {
         return;
     };
@@ -62,7 +62,7 @@ pub fn follow(app: &AppHandle, path: Option<&str>) {
     let Some(path) = path else { return };
     let handle = app.clone();
     let vault = path.to_owned();
-    let watch = watch::start(std::path::Path::new(path), Timing::APP, move |change| {
+    let report = move |change| {
         let _ = match change {
             Change::Files(paths) => {
                 record_history(&handle, &vault);
@@ -70,7 +70,8 @@ pub fn follow(app: &AppHandle, path: Option<&str>) {
             }
             Change::Reachable(reachable) => VaultReachable { reachable }.emit(&handle),
         };
-    });
+    };
+    let watch = crate::wiring::changes().watch(std::path::Path::new(path), Box::new(report));
     *current = Some((path.to_owned(), watch));
     // Changes made while the app was closed.
     record_history(app, path);

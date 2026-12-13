@@ -1,4 +1,4 @@
-//! Watching the open vault: changed files are reported in batches, and the folder going away (or
+//! The [`Changes`] adapter that watches a vault folder (decision 0032): changed files are reported in batches, and the folder going away (or
 //! coming back) is reported too. Native file events where the OS has them, polling otherwise.
 //!
 //! Reported paths are vault-relative with `/` separators. Hidden entries (`.duly/`, `.git/`,
@@ -16,13 +16,17 @@ use std::time::{Duration, Instant};
 
 use notify::{RecursiveMode, Watcher};
 
-/// What the watcher reports.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Change {
-    /// Files that changed, appeared or went away, once per burst.
-    Files(Vec<String>),
-    /// The vault folder can (true) or can't (false) be reached; sent only when it changes.
-    Reachable(bool),
+pub use crate::ports::{Change, Changes, Watching};
+
+/// The [`Changes`] adapter for a vault folder: native file events, polling where there are none.
+pub struct FolderWatcher {
+    pub timing: Timing,
+}
+
+impl Changes for FolderWatcher {
+    fn watch(&self, root: &Path, report: Box<dyn Fn(Change) + Send + 'static>) -> Watching {
+        Box::new(start(root, self.timing, report))
+    }
 }
 
 /// Timing, so tests can run fast.

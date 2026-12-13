@@ -185,7 +185,7 @@ pub fn run() {
         .on_menu_event(menu::on_event)
         .setup(move |app| {
             builder.mount_events(app);
-            app.manage(events::Watching::default());
+            app.manage(events::Watched::default());
             app.manage(events::Unsaved::default());
             app.manage(std::sync::Mutex::new(session::Session::load(
                 config::ConfigStore::new(config_dir(app)?),

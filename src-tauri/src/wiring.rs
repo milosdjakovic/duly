@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use duly_core::ports::{History, Mailer, Secrets};
+use duly_core::ports::{Changes, History, Mailer, Secrets};
 
 /// Passwords: the system keychain (a file in debug runs started with `AGENT_SECRETS`).
 pub fn secrets() -> Box<dyn Secrets> {
@@ -18,4 +18,11 @@ pub fn mailer() -> Box<dyn Mailer> {
 /// A vault's history: git, outside the vault, in this computer's app data folder `config_dir`.
 pub fn history(config_dir: &Path, vault: &Path) -> Box<dyn History> {
     Box::new(crate::history::git::GitHistory::new(config_dir, vault))
+}
+
+/// Changes made to the open vault outside the app: watching its folder.
+pub fn changes() -> Box<dyn Changes> {
+    Box::new(crate::watch::FolderWatcher {
+        timing: crate::watch::Timing::APP,
+    })
 }

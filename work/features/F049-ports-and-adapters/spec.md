@@ -46,7 +46,7 @@ None new: behaviour is unchanged; every existing scenario's test still passes.
 - [x] 3. `Mailer` port; `SmtpMailer` adapter; the shell wires it in `wiring.rs` (check.sh → passes).
 - [x] 4. `History` port; `GitHistory` adapter; the core words changes and pushes after a change
       (`after_change`); shell and command wire it (check.sh, e2e history and agents → pass).
-- [ ] 5. `Changes` port; the watcher adapter.
+- [x] 5. `Changes` port; `FolderWatcher` adapter; the shell wires it (check.sh, e2e sync conflict, history → pass).
 - [ ] 6. `Settings` port; the config file adapter.
 - [ ] 7. `crates/adapters`; the core drops the outside libraries; boundary test.
 - [ ] 8. Docs: architecture/ports-and-adapters.md, overview, storage, platforms.
