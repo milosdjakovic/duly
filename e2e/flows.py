@@ -174,6 +174,24 @@ def back_and_forward(ui):
 
 
 @flow
+def primary_label(ui):
+    """NAV-14: the top bar's main button ("New invoice", "New client") never stays cut off or too wide:
+    switching sections quickly, even mid-morph, it settles to its label's own width."""
+    fits = ('const b = [...document.querySelectorAll("button")].find((x) => /^New /.test(x.textContent.trim()));'
+            ' if (!b) return null; const box = b.querySelector("span"); const words = box.lastElementChild;'
+            ' return {label: b.textContent.trim(), box: box.getBoundingClientRect().width, words: words.scrollWidth};')
+    for order in (["Invoices", "Clients", "Services", "Invoices", "Companies"],
+                  ["Clients", "Invoices", "Companies", "Services", "Clients"],
+                  ["Services", "Clients", "Companies", "Clients", "Invoices"]):
+        for section in order:
+            ui.js(f"await click({json.dumps(section)}); await wait(60); return true")
+        ui.js("await wait(700); return true")
+        now = ui.js(fits)
+        ui.check(now is not None and abs(now["box"] - now["words"]) < 1, f"the label fits it exactly: {now}")
+    ui.shot("settled")
+
+
+@flow
 def settings_tabs(ui):
     go(ui, "Settings")
     for tab in ("Vault", "Email", "Tax", "Country groups", "Invoice blocks", "Export", "Agents", "Appearance"):

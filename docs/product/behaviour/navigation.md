@@ -87,6 +87,8 @@ the same pace, and the rest of the top bar fades out and back in on that same cl
 field starts shrinking, not after); the Search button turns into the field without a jump:
 "Search" stays where it was while "(type > for commands)" fades in and the shortcut fades out,
 the reverse when it closes; closed, the field is empty again, however it's opened next
+The top bar's main button ("New invoice", "New client") morphs to the next section's label and
+always settles to that label's own width, however quickly I switch sections
 
 ### NAV-15 Dropdowns line up with what opened them · auto
 Given any dropdown: a Select, a ⋮ menu, a Placeholder list, a filter

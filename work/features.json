@@ -195,7 +195,8 @@
       "id": "F015",
       "area": "import",
       "title": "Import existing PDF invoices (simple layout) into the vault; continue numbering; set schedule last_billed_until; bulk mark paid",
-      "status": "todo",
+      "status": "later",
+      "note": "2026-12-13: later; F035 (CSV import) and F045 (import with an agent, which reads PDFs too) cover bringing past invoices in.",
       "verify": [
         "sample PDFs import to correct invoice files",
         "next number continues the sequence"
@@ -321,7 +322,8 @@
       "title": "Remote backend behind VaultStore (libSQL/Turso or Postgres)",
       "status": "later",
       "verify": [],
-      "spec": null
+      "spec": null,
+      "note": "2026-12-13: the plan is now decision 0031: a self-hosted vault server keeping the vault as a git repository of the same files, not a database."
     },
     {
       "id": "F028",
