@@ -233,7 +233,7 @@
       "verify": [
         "totals match fixture data"
       ],
-      "spec": null
+      "spec": "work/features/F018-reports/spec.md"
     },
     {
       "id": "F032",
