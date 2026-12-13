@@ -187,9 +187,10 @@ pub fn run() {
             builder.mount_events(app);
             app.manage(events::Watched::default());
             app.manage(events::Unsaved::default());
+            let dir = config_dir(app)?;
             app.manage(std::sync::Mutex::new(session::Session::load(
-                config::ConfigStore::new(config_dir(app)?),
-                &commands::stamp(),
+                wiring::settings(&dir),
+                dir,
             )));
             window::setup(app);
             let appearance = app

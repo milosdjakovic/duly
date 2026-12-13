@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use duly_core::ports::{Changes, History, Mailer, Secrets};
+use duly_core::ports::{Changes, History, Mailer, Secrets, Settings};
 
 /// Passwords: the system keychain (a file in debug runs started with `AGENT_SECRETS`).
 pub fn secrets() -> Box<dyn Secrets> {
@@ -25,4 +25,9 @@ pub fn changes() -> Box<dyn Changes> {
     Box::new(crate::watch::FolderWatcher {
         timing: crate::watch::Timing::APP,
     })
+}
+
+/// This computer's app settings: `config.toml` in the app's data folder `config_dir`.
+pub fn settings(config_dir: &Path) -> Box<dyn Settings> {
+    Box::new(crate::config::ConfigStore::new(config_dir))
 }

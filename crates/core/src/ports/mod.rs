@@ -6,10 +6,12 @@ mod changes;
 mod history;
 mod mailer;
 mod secrets;
+mod settings;
 mod vault_store;
 
 pub use changes::{Change, Changes, Watching};
 pub use history::{ChangeKind, FileChange, History, VaultChange};
 pub use mailer::Mailer;
 pub use secrets::Secrets;
+pub use settings::Settings;
 pub use vault_store::{Entry, EntryKind, VaultStore};

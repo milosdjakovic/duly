@@ -1,3 +1,4 @@
+use crate::config::ConfigStore;
 use std::fs;
 
 use super::*;
@@ -13,7 +14,8 @@ impl Env {
         }
     }
     fn session(&self) -> Session {
-        Session::load(ConfigStore::new(self.dir.path().join("config")), "stamp")
+        let dir = self.dir.path().join("config");
+        Session::load(Box::new(ConfigStore::new(&dir)), dir)
     }
     fn started(&self, now: &str) -> Session {
         let mut s = self.session();

@@ -125,6 +125,16 @@ impl ConfigStore {
     }
 }
 
+/// The [`Settings`](crate::ports::Settings) adapter: a broken file is kept aside under the time.
+impl crate::ports::Settings for ConfigStore {
+    fn load(&self) -> (AppConfig, Option<String>) {
+        ConfigStore::load(self, &crate::clock::stamp())
+    }
+    fn save(&self, config: &AppConfig) -> Result<(), String> {
+        ConfigStore::save(self, config)
+    }
+}
+
 impl AppConfig {
     /// Makes `path` the current vault and puts it first in the recent list.
     pub fn remember(&mut self, path: &str, name: &str, now: &str) {

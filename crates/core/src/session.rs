@@ -5,7 +5,8 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use crate::config::{AppConfig, ConfigStore};
+use crate::config::AppConfig;
+use crate::ports::Settings;
 use crate::setup::{self, FolderState, Outcome, Problem};
 use crate::vault::{FileVault, Result, VaultError};
 
@@ -45,7 +46,9 @@ pub struct Status {
 }
 
 pub struct Session {
-    store: ConfigStore,
+    store: Box<dyn Settings>,
+    /// Where this program keeps its own data (history, the agents' log); only handed back.
+    data_dir: std::path::PathBuf,
     config: AppConfig,
     vault: Option<OpenVault>,
     notice: Option<Notice>,
@@ -55,10 +58,11 @@ pub struct Session {
 
 impl Session {
     /// Reads the app config. Cheap: the last vault is reopened by [`Session::start`].
-    pub fn load(store: ConfigStore, stamp: &str) -> Self {
-        let (config, warning) = store.load(stamp);
+    pub fn load(store: Box<dyn Settings>, data_dir: std::path::PathBuf) -> Self {
+        let (config, warning) = store.load();
         Self {
             store,
+            data_dir,
             config,
             vault: None,
             notice: None,
@@ -206,7 +210,7 @@ impl Session {
 
     /// Agents' settings as on disk now: `duly agents` may have changed them while the app runs.
     pub fn reload_agents(&mut self) {
-        if let (disk, None) = self.store.load(&crate::clock::stamp()) {
+        if let (disk, None) = self.store.load() {
             self.config.agents = disk.agents;
         }
     }
@@ -248,7 +252,7 @@ impl Session {
     }
 
     pub fn config_dir(&self) -> std::path::PathBuf {
-        self.store.dir().to_path_buf()
+        self.data_dir.clone()
     }
 
     /// `light`, `dark` or `system` (F029).
