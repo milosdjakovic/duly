@@ -13,12 +13,7 @@ use crate::vault::Result;
 /// The keychain entries' service name.
 pub const SERVICE: &str = "Duly SMTP";
 
-pub trait Secrets: Send + Sync {
-    fn get(&self, key: &str) -> Result<Option<String>>;
-    fn set(&self, key: &str, secret: &str) -> Result<()>;
-    /// Removing one that isn't there is fine.
-    fn delete(&self, key: &str) -> Result<()>;
-}
+pub use crate::ports::Secrets;
 
 /// The keychain user an account's password is stored under: `<username>@<host>`, so the same
 /// account on a second machine finds its own entry.

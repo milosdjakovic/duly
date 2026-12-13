@@ -1,4 +1,4 @@
-use super::{Result, VaultPath};
+use crate::vault::{Result, VaultPath};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EntryKind {
@@ -12,7 +12,8 @@ pub struct Entry {
     pub kind: EntryKind,
 }
 
-/// Storage of vault files (text, and the odd image). Knows nothing about TOML or records; [`super::Vault`] does.
+/// Storage of vault files (text, and the odd image). Knows nothing about TOML or records;
+/// [`crate::vault::Vault`] does. Adapters: a folder (`FileVault`); later the vault server.
 pub trait VaultStore: Send + Sync {
     /// The file's text, or `None` if it doesn't exist.
     fn read(&self, path: &VaultPath) -> Result<Option<String>>;

@@ -11,14 +11,13 @@ mod file;
 mod merge;
 pub mod migrations;
 mod path;
-mod store;
 
+pub use crate::ports::{Entry, EntryKind, VaultStore};
 pub use error::VaultError;
 pub use file::FileVault;
 pub use file::atomic_write;
 pub(crate) use file::keep_aside;
 pub use path::{VaultPath, validate_slug};
-pub use store::{Entry, EntryKind, VaultStore};
 
 use serde::{Serialize, de::DeserializeOwned};
 use toml_edit::DocumentMut;

@@ -39,7 +39,7 @@ None new: behaviour is unchanged; every existing scenario's test still passes.
 - Startup and the watcher's timing unchanged (cloud folders that appear late).
 
 ## Plan
-- [ ] 1. `ports` module: `VaultStore` and `Secrets` moved there (old paths re-exported).
+- [x] 1. `ports` module: `VaultStore` and `Secrets` moved there (old paths re-exported). (check.sh → passes)
 - [ ] 2. `Clock` port; the system clock and a fixed one.
 - [ ] 3. `Mailer` port; SMTP adapter; a fake for tests.
 - [ ] 4. `History` port; git adapter; no global hooks; shell and command through the session.

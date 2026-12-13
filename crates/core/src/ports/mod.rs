@@ -1,0 +1,9 @@
+//! Ports (decision 0032): the core's own interfaces to everything outside it. Adapters implement
+//! them; each program (the desktop app, the command, later the server) wires its own, and tests
+//! use fakes. A new outside dependency gets a port here first.
+
+mod secrets;
+mod vault_store;
+
+pub use secrets::Secrets;
+pub use vault_store::{Entry, EntryKind, VaultStore};
