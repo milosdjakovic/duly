@@ -1,9 +1,11 @@
 use std::fs;
 
 use super::invoice::{self, EmailMessage};
+use super::outgoing::Part;
 use super::secrets::Memory;
-use super::smtp::{self, Part};
 use crate::pdf::tests::{day, draft, sample};
+use crate::ports::Mailer;
+use crate::testing::Mailbox;
 
 fn put(path: &std::path::Path, text: &str) {
     fs::write(path, text).unwrap(); // allow-direct-write
@@ -179,13 +181,9 @@ fn the_logo_and_signature_are_inside_the_email() {
     // scenario: MAIL-07
     assert_eq!(o.bcc, ["billing@example.com"], "a copy to myself");
 
-    let (m, id) = smtp::build(&o).unwrap();
-    let raw = String::from_utf8_lossy(&m.formatted()).into_owned();
-    assert!(raw.contains("Content-ID: <logo>"), "{raw}");
-    assert!(raw.contains("filename=\"as-38-2026.pdf\""));
-    assert!(raw.contains("Cc: boss@example.co.uk"));
-    assert!(!raw.contains("Bcc:"), "Bcc stays out of the headers");
-    assert!(id.starts_with('<'));
+    // How these become headers and parts is the SMTP adapter's (its tests).
+    assert_eq!(o.cc, ["boss@example.co.uk"]);
+    assert_eq!(o.attachments[0].name, "as-38-2026.pdf");
 
     // An SVG logo isn't shown by mail apps: left out, the email still goes.
     let text = fs::read_to_string(&company)
@@ -267,6 +265,7 @@ fn the_signature_is_markdown_and_places_the_images() {
 
 /// What the command does: prepare, send through the server, record (or not sent).
 fn send_email(
+    mailer: &dyn Mailer,
     vault: &crate::vault::Vault,
     dir: &std::path::Path,
     file: &crate::invoices::InvoiceFile,
@@ -292,7 +291,7 @@ fn send_email(
         Prepared::Go(r) => r,
         Prepared::Stop(s) => return s,
     };
-    match super::accounts::send(&ready.account, &secrets, &ready.email) {
+    match mailer.send(&ready.account, &ready.email) {
         Ok(id) => send::record(
             vault,
             &ready,
@@ -327,11 +326,12 @@ fn message() -> EmailMessage {
 // scenario: MAIL-05
 #[test]
 fn send_email_numbers_saves_the_pdf_emails_it_and_records_it() {
-    let server = super::testserver::start(false);
+    let server = Mailbox::default();
     let (dir, vault) = sample();
-    local_account(dir.path(), server.port);
+    local_account(dir.path(), 2525);
     let file = draft(&vault);
     let crate::invoices::IssueResult::Issued { file: sent } = send_email(
+        &server,
         &vault,
         dir.path(),
         &file,
@@ -368,52 +368,47 @@ fn send_email_numbers_saves_the_pdf_emails_it_and_records_it() {
         "{detail}"
     );
 
-    let mails = server.mails.lock().unwrap();
+    // What went to the mailer; how it goes over the wire (greeting, Message-ID at the sender's
+    // domain, a Bcc only in the envelope) is the SMTP adapter's, in its own tests.
+    let mails = server.emails();
     assert_eq!(mails.len(), 1);
-    assert_eq!(mails[0].to.len(), 3, "to, cc and bcc");
-    // This computer's name stays private: not in the greeting, not in the Message-ID.
-    assert_eq!(mails[0].hello, "EHLO [127.0.0.1]");
+    assert_eq!(mails[0].to, ["accounts@example.co.uk"]);
+    assert_eq!(mails[0].cc, ["boss@example.co.uk"]);
     assert!(detail.ends_with("@example.com>"), "{detail}");
-    assert!(
-        mails[0].data.contains("@example.com>\r\n"),
-        "the header too"
-    );
     // scenario: MAIL-07
-    assert!(
-        mails[0]
-            .to
-            .iter()
-            .any(|r| r.contains("audit@example.co.uk")),
-        "{:?}",
-        mails[0].to
-    );
-    assert!(
-        !mails[0].data.contains("audit@example.co.uk"),
-        "a Bcc isn't in the headers"
-    );
+    assert_eq!(mails[0].bcc, ["audit@example.co.uk"]);
     assert!(
         mails[0].from.contains("billing@example.com"),
         "{}",
         mails[0].from
     );
-    let data = &mails[0].data;
-    assert!(data.contains("filename=\"as-38-2026.pdf\""), "{data}");
+    assert_eq!(mails[0].attachments[0].name, "as-38-2026.pdf");
     let saved = fs::read(dir.path().join("output/acme-studio/2026/as-38-2026.pdf")).unwrap();
     assert!(saved.starts_with(b"%PDF-"));
-    assert!(data.contains("Content-Type: text/html") && data.contains("Content-Type: text/plain"));
+    assert!(
+        mails[0].html.is_some() && !mails[0].text.is_empty(),
+        "HTML and plain text"
+    );
 }
 
 // scenario: MAIL-06
 #[test]
 fn a_refused_email_leaves_it_not_sent_and_send_tries_again() {
-    let refusing = super::testserver::start(true);
+    let refusing = Mailbox::refusing();
     let (dir, vault) = sample();
-    local_account(dir.path(), refusing.port);
+    local_account(dir.path(), 2525);
     let file = draft(&vault);
     let crate::invoices::IssueResult::NotSent {
         file: kept,
         message: why,
-    } = send_email(&vault, dir.path(), &file, Some("AS-38/2026"), &message())
+    } = send_email(
+        &refusing,
+        &vault,
+        dir.path(),
+        &file,
+        Some("AS-38/2026"),
+        &message(),
+    )
     else {
         panic!("not reported as not sent");
     };
@@ -422,15 +417,15 @@ fn a_refused_email_leaves_it_not_sent_and_send_tries_again() {
     assert_eq!(kept.invoice.number.as_deref(), Some("AS-38/2026"));
 
     // The server takes it now: the same invoice goes, its own PDF replaced, not doubled.
-    let server = super::testserver::start(false);
-    let text = fs::read_to_string(dir.path().join("vault.toml"))
-        .unwrap()
-        .replace(
-            &format!("port = {}", refusing.port),
-            &format!("port = {}", server.port),
-        );
-    fs::write(dir.path().join("vault.toml"), text).unwrap(); // allow-direct-write
-    let again = send_email(&vault, dir.path(), &kept, Some("AS-38/2026"), &message());
+    let server = Mailbox::default();
+    let again = send_email(
+        &server,
+        &vault,
+        dir.path(),
+        &kept,
+        Some("AS-38/2026"),
+        &message(),
+    );
     assert!(
         matches!(again, crate::invoices::IssueResult::Issued { .. }),
         "{again:?}"
@@ -439,7 +434,7 @@ fn a_refused_email_leaves_it_not_sent_and_send_tries_again() {
         .unwrap()
         .count();
     assert_eq!(pdfs, 1);
-    assert_eq!(server.mails.lock().unwrap().len(), 1);
+    assert_eq!(server.emails().len(), 1);
 }
 
 #[test]
@@ -560,24 +555,36 @@ fn without_an_account_i_prepare_the_email_and_say_when_it_went() {
 // A sent invoice is never emailed again, nor its saved PDF rewritten; a stale revision stops too.
 #[test]
 fn a_sent_invoice_isnt_emailed_twice() {
-    let server = super::testserver::start(false);
+    let server = Mailbox::default();
     let (dir, vault) = sample();
-    local_account(dir.path(), server.port);
+    local_account(dir.path(), 2525);
     let file = draft(&vault);
-    let crate::invoices::IssueResult::Issued { file: sent } =
-        send_email(&vault, dir.path(), &file, Some("AS-38/2026"), &message())
-    else {
+    let crate::invoices::IssueResult::Issued { file: sent } = send_email(
+        &server,
+        &vault,
+        dir.path(),
+        &file,
+        Some("AS-38/2026"),
+        &message(),
+    ) else {
         panic!("not sent");
     };
     let pdf = dir.path().join("output/acme-studio/2026/as-38-2026.pdf");
     let before = fs::read(&pdf).unwrap();
     put(&pdf, "touched? no");
-    let again = send_email(&vault, dir.path(), &sent, Some("AS-38/2026"), &message());
+    let again = send_email(
+        &server,
+        &vault,
+        dir.path(),
+        &sent,
+        Some("AS-38/2026"),
+        &message(),
+    );
     assert!(
         matches!(&again, crate::invoices::IssueResult::Problem { message } if message.contains("sent already")),
         "{again:?}"
     );
-    assert_eq!(server.mails.lock().unwrap().len(), 1);
+    assert_eq!(server.emails().len(), 1);
     assert_eq!(
         fs::read_to_string(&pdf).unwrap(),
         "touched? no",
@@ -587,7 +594,7 @@ fn a_sent_invoice_isnt_emailed_twice() {
 
     // A numbered invoice changed since it was read: nothing goes.
     let (dir, vault) = sample();
-    local_account(dir.path(), server.port);
+    local_account(dir.path(), 2525);
     let stale = crate::invoices::InvoiceFile {
         revision: "stale".into(),
         ..crate::invoices::load(
@@ -597,12 +604,19 @@ fn a_sent_invoice_isnt_emailed_twice() {
         )
         .unwrap()
     };
-    let r = send_email(&vault, dir.path(), &stale, Some("AS-37/2026"), &message());
+    let r = send_email(
+        &server,
+        &vault,
+        dir.path(),
+        &stale,
+        Some("AS-37/2026"),
+        &message(),
+    );
     assert!(
         matches!(r, crate::invoices::IssueResult::ChangedOnDisk),
         "{r:?}"
     );
-    assert_eq!(server.mails.lock().unwrap().len(), 1);
+    assert_eq!(server.emails().len(), 1);
 }
 
 // scenario: MAIL-09
@@ -652,12 +666,18 @@ fn a_value_from_my_records_never_becomes_markup() {
 
 /// A sent AS-38/2026 (3,700.00 EUR, due 29/12/2026) through a local server.
 fn sent_invoice(
+    mailer: &dyn Mailer,
     vault: &crate::vault::Vault,
     dir: &std::path::Path,
 ) -> crate::invoices::InvoiceFile {
-    let crate::invoices::IssueResult::Issued { file } =
-        send_email(vault, dir, &draft(vault), Some("AS-38/2026"), &message())
-    else {
+    let crate::invoices::IssueResult::Issued { file } = send_email(
+        mailer,
+        vault,
+        dir,
+        &draft(vault),
+        Some("AS-38/2026"),
+        &message(),
+    ) else {
         panic!("not sent");
     };
     *file
@@ -665,13 +685,14 @@ fn sent_invoice(
 
 /// What the reminder command does: prepare, send, record.
 fn remind(
+    mailer: &dyn Mailer,
     vault: &crate::vault::Vault,
     path: &str,
     message: &EmailMessage,
 ) -> crate::vault::Result<String> {
     let secrets = Memory::default();
     let ready = super::reminder::prepare(vault, &secrets, path, message, day("2026-12-30"))?;
-    let id = super::accounts::send(&ready.account, &secrets, &ready.email)?;
+    let id = mailer.send(&ready.account, &ready.email)?;
     super::reminder::record(vault, path, &ready.email, &id, "2026-12-30T10:00:00+01:00")?;
     Ok(id)
 }
@@ -679,9 +700,9 @@ fn remind(
 // scenario: REMIND-01
 #[test]
 fn a_reminder_says_what_is_still_owed_and_the_second_is_firmer() {
-    let server = super::testserver::start(false);
+    let server = Mailbox::default();
     let (dir, vault) = sample();
-    local_account(dir.path(), server.port);
+    local_account(dir.path(), 2525);
     // Not sent yet: nothing to remind of.
     let err = super::reminder::compose(
         &vault,
@@ -692,7 +713,7 @@ fn a_reminder_says_what_is_still_owed_and_the_second_is_firmer() {
     .unwrap_err();
     assert!(err.to_string().contains("Only a sent invoice"), "{err}");
 
-    let sent = sent_invoice(&vault, dir.path());
+    let sent = sent_invoice(&server, &vault, dir.path());
     crate::invoices::payments::record(
         &vault,
         &sent.path,
@@ -726,7 +747,7 @@ fn a_reminder_says_what_is_still_owed_and_the_second_is_firmer() {
     );
     assert_eq!(first.to, ["accounts@example.co.uk"]);
 
-    remind(&vault, &sent.path, &message()).unwrap();
+    remind(&server, &vault, &sent.path, &message()).unwrap();
     let inv = crate::invoices::load(&vault, &sent.path, day("2026-12-30"))
         .unwrap()
         .invoice;
@@ -737,7 +758,7 @@ fn a_reminder_says_what_is_still_owed_and_the_second_is_firmer() {
         second.subject,
         "Second reminder: invoice AS-38/2026 is overdue"
     );
-    remind(&vault, &sent.path, &message()).unwrap();
+    remind(&server, &vault, &sent.path, &message()).unwrap();
     let inv = crate::invoices::load(&vault, &sent.path, day("2026-12-30"))
         .unwrap()
         .invoice;
@@ -780,14 +801,15 @@ fn a_reminder_says_what_is_still_owed_and_the_second_is_firmer() {
 // scenario: REMIND-02
 #[test]
 fn a_reminder_goes_with_the_pdf_and_is_kept_in_the_history_and_nothing_else_changes() {
-    let server = super::testserver::start(false);
+    let server = Mailbox::default();
     let (dir, vault) = sample();
-    local_account(dir.path(), server.port);
-    let sent = sent_invoice(&vault, dir.path());
+    local_account(dir.path(), 2525);
+    let sent = sent_invoice(&server, &vault, dir.path());
     let before = crate::invoices::load(&vault, &sent.path, day("2026-12-30"))
         .unwrap()
         .invoice;
     let id = remind(
+        &server,
         &vault,
         &sent.path,
         &EmailMessage {
@@ -822,16 +844,12 @@ fn a_reminder_goes_with_the_pdf_and_is_kept_in_the_history_and_nothing_else_chan
         },
         "only the history changes"
     );
-    let mails = server.mails.lock().unwrap();
-    let data = &mails.last().unwrap().data;
-    assert!(
-        data.contains("Subject: Reminder: invoice AS-38/2026"),
-        "{data}"
-    );
-    assert!(data.contains("filename=\"as-38-2026.pdf\""), "{data}");
+    let mails = server.emails();
+    let last = mails.last().unwrap();
+    assert_eq!(last.subject, "Reminder: invoice AS-38/2026");
+    assert_eq!(last.attachments[0].name, "as-38-2026.pdf");
 
     // A paid invoice gets none.
-    drop(mails);
     let file = crate::invoices::load(&vault, &sent.path, day("2026-12-30")).unwrap();
     crate::invoices::payments::record(
         &vault,
@@ -845,7 +863,7 @@ fn a_reminder_goes_with_the_pdf_and_is_kept_in_the_history_and_nothing_else_chan
         day("2026-12-30"),
     )
     .unwrap();
-    let err = remind(&vault, &sent.path, &message()).unwrap_err();
+    let err = remind(&server, &vault, &sent.path, &message()).unwrap_err();
     assert!(err.to_string().contains("paid"), "{err}");
     let err =
         super::reminder::record_by_hand(&vault, &sent.path, "Sent by hand", "now").unwrap_err();

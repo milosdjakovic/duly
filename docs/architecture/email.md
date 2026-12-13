@@ -6,10 +6,12 @@
   app-specific password), Fastmail, custom host/port/TLS.
 - Accounts in `vault.toml` `[[email_accounts]]`; a company's `[sending].account` picks one, a
   client's `[email].account` overrides it; none = the first (decision 0025).
-- `crates/core/src/email/`: `accounts` (load, save, delete, test email), `secrets` (keychain;
-  `AGENT_SECRETS=<file>` in debug builds for tests and e2e), `smtp` (build and send; blocking,
-  run off the vault lock), `testserver` (a tiny SMTP server for Rust tests; e2e has
-  `e2e/smtp_sink.py`).
+- `crates/core/src/email/`: `accounts` (load, save, delete, test email), `secrets` (the key an
+  account's password is stored under), `outgoing` (an email before it's built, and the address
+  rules); sending goes through the `Mailer` port (decision 0032).
+- `crates/adapters/src/`: `smtp` (`SmtpMailer`: build and send; blocking, run off the vault lock),
+  `keychain` (`AGENT_SECRETS=<file>` in debug builds for tests and e2e), `testserver` (a tiny SMTP
+  server for its tests; e2e has `e2e/smtp_sink.py`). Core tests use `testing::Mailbox`.
 - Settings → Email: add, change, delete accounts; "Send a test email" to the account's own address.
 - Privacy: the SMTP greeting is `[127.0.0.1]` and the Message-ID is random at the sender's domain,
   so the computer's name never leaves it. Passwords are stored exactly as typed.

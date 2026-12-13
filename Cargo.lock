@@ -1183,9 +1183,11 @@ dependencies = [
  "duly-core",
  "git2",
  "keyring",
+ "lettre",
  "notify",
  "serde_json",
  "tempfile",
+ "uuid",
 ]
 
 [[package]]
@@ -1212,7 +1214,6 @@ dependencies = [
  "base64 0.23.1",
  "chrono",
  "deunicode",
- "lettre",
  "objc2",
  "objc2-foundation",
  "pulldown-cmark",
@@ -1228,7 +1229,6 @@ dependencies = [
  "typst-layout",
  "typst-pdf",
  "typst-render",
- "uuid",
  "zip",
 ]
 

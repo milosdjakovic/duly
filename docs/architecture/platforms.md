@@ -24,9 +24,11 @@ app (decision 0031). The project is shaped so each one can be added without rewr
   on the web, a bottom bar on mobile.
 
 ## What is enforced now
-- **Rust:** a workspace of three crates. `crates/core` (the core) and `crates/cli` (the `duly` command
+- **Rust:** a workspace of four crates. `crates/core` (the core) and `crates/cli` (the `duly` command
   and MCP server) don't depend on Tauri (`crates/core/src/boundary_tests.rs`); only `src-tauri`, the
-  desktop shell, does.
+  desktop shell, does. The core reaches files, history, mail, passwords and changes only through its
+  ports; `crates/adapters` holds the implementations (ports-and-adapters.md, decision 0032), so the
+  server is new adapters, not a new core.
 - **Svelte:** `@tauri-apps/*` is imported only in `src/lib/api` (lint rule in `eslint.config.js`).
 - **Commands stay thin:** a handler only validates, calls a core function and maps errors, so an HTTP
   route can mirror it one to one.
@@ -45,6 +47,7 @@ Each step comes only when it's wanted. Folders move at the step that needs them,
 Target layout after step 4:
 ```
 crates/core      Rust core (no Tauri, no HTTP)
+crates/adapters  git history, SMTP, keychain, file watching; the server's adapters beside them
 crates/cli       the `duly` command and MCP server
 apps/desktop     Tauri shell (today's src-tauri shell modules and src/routes layout)
 apps/server      HTTP API, accounts, passkeys, git vaults, sending, management page

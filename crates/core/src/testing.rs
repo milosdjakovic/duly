@@ -39,3 +39,47 @@ pub fn sample() -> (tempfile::TempDir, Vault) {
 pub fn day(s: &str) -> chrono::NaiveDate {
     crate::invoices::compute::date(s).unwrap()
 }
+
+/// A [`crate::ports::Mailer`] that keeps every email it's given instead of sending it, or
+/// refuses them all like a server that answers 550. The SMTP adapter has its own tests.
+#[derive(Default)]
+pub struct Mailbox {
+    pub refuse: bool,
+    pub sent: std::sync::Mutex<Vec<(crate::model::EmailAccount, crate::email::outgoing::Outgoing)>>,
+}
+
+impl Mailbox {
+    pub fn refusing() -> Self {
+        Self {
+            refuse: true,
+            ..Self::default()
+        }
+    }
+    /// What was sent, in order.
+    pub fn emails(&self) -> Vec<crate::email::outgoing::Outgoing> {
+        self.sent
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(_, o)| o.clone())
+            .collect()
+    }
+}
+
+impl crate::ports::Mailer for Mailbox {
+    fn send(
+        &self,
+        account: &crate::model::EmailAccount,
+        email: &crate::email::outgoing::Outgoing,
+    ) -> crate::vault::Result<String> {
+        if self.refuse {
+            return Err(crate::email::fail(format!(
+                "{} refused the email: 550 no such user",
+                account.host
+            )));
+        }
+        let mut sent = self.sent.lock().unwrap();
+        sent.push((account.clone(), email.clone()));
+        Ok(format!("<test-{}@example.com>", sent.len()))
+    }
+}

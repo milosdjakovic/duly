@@ -32,6 +32,10 @@ OUT = ROOT / "e2e" / "out"
 TARGET = ROOT / "src-tauri" / "target"
 APP = TARGET / "e2e-app"
 PORT = 47811
+# The day the run takes as today, for the app, the duly command it runs, and the flows: schedules
+# and due dates depend on it, so a run gives the same weeks and numbers on any day.
+TODAY = "2026-12-12"
+os.environ["AGENT_TODAY"] = TODAY
 
 sys.path.insert(0, str(ROOT / "e2e"))
 import smtp_sink  # noqa: E402

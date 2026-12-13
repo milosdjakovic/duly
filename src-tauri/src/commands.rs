@@ -1262,7 +1262,7 @@ fn agent_background() -> bool {
 }
 
 fn today() -> chrono::NaiveDate {
-    chrono::Local::now().date_naive()
+    crate::clock::today()
 }
 
 /// A poisoned lock only means an earlier command panicked; the session data is still usable.
@@ -1685,7 +1685,7 @@ pub async fn batch_email(
 /// The mail server of `account`, for the batch sends.
 fn smtp_send(
     account: &crate::model::EmailAccount,
-    email: &crate::email::smtp::Outgoing,
+    email: &crate::email::outgoing::Outgoing,
 ) -> std::result::Result<String, String> {
     crate::wiring::mailer()
         .send(account, email)

@@ -3,8 +3,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::fail;
+use super::outgoing::{LOCAL_HOSTS, Outgoing, is_address};
 use super::secrets::{Secrets, key};
-use super::smtp::{self, LOCAL_HOSTS, Outgoing};
 use crate::model::{EmailAccount, VaultSettings};
 use crate::records::{revision, word};
 use crate::vault::{Result, Vault, VaultError};
@@ -152,7 +152,7 @@ fn clean(mut a: EmailAccount) -> Result<EmailAccount> {
     if a.name.is_empty() {
         return Err(invalid("An account needs a name, like Work Gmail."));
     }
-    if a.email.is_empty() || a.email.parse::<lettre::Address>().is_err() {
+    if a.email.is_empty() || !is_address(&a.email) {
         return Err(invalid(format!("\"{}\" isn't an email address.", a.email)));
     }
     if a.host.is_empty() || a.host.contains(char::is_whitespace) {
@@ -298,9 +298,4 @@ pub fn test_email(account: &EmailAccount) -> Outgoing {
         ),
         ..Outgoing::default()
     }
-}
-
-/// Sends `o` through `account` with its saved password. Blocks: call off the vault lock.
-pub fn send(account: &EmailAccount, secrets: &dyn Secrets, o: &Outgoing) -> Result<String> {
-    smtp::deliver(account, secrets, o)
 }

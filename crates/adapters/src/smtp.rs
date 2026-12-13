@@ -1,5 +1,5 @@
-//! Building and sending one email over SMTP. Sending blocks: callers run it off the vault lock
-//! and off the UI's thread.
+//! The [`Mailer`] adapter: building one email and sending it over SMTP from the user's own
+//! account (decision 0032). Sending blocks: callers run it off the vault lock and the UI's thread.
 
 use std::net::Ipv4Addr;
 use std::time::Duration;
@@ -10,35 +10,11 @@ use lettre::transport::smtp::authentication::Credentials;
 use lettre::transport::smtp::extension::ClientId;
 use lettre::{Message, SmtpTransport, Transport};
 
-use super::fail;
-use crate::model::EmailAccount;
-use crate::ports::{Mailer, Secrets};
-use crate::vault::Result;
-
-/// Hosts `security = "none"` may use: a server on this computer.
-pub const LOCAL_HOSTS: [&str; 3] = ["localhost", "127.0.0.1", "::1"];
-
-/// A file in the email: inline ones are shown in the HTML by `cid:<name>`.
-#[derive(Debug, Clone)]
-pub struct Part {
-    pub name: String,
-    pub content_type: String,
-    pub bytes: Vec<u8>,
-}
-
-/// One email, before it's built.
-#[derive(Debug, Clone, Default)]
-pub struct Outgoing {
-    pub from: String,
-    pub to: Vec<String>,
-    pub cc: Vec<String>,
-    pub bcc: Vec<String>,
-    pub subject: String,
-    pub text: String,
-    pub html: Option<String>,
-    pub inline: Vec<Part>,
-    pub attachments: Vec<Part>,
-}
+use duly_core::email::fail;
+use duly_core::email::outgoing::{LOCAL_HOSTS, Outgoing};
+use duly_core::model::EmailAccount;
+use duly_core::ports::{Mailer, Secrets};
+use duly_core::vault::Result;
 
 /// `"Name <a@b.c>"` or `"a@b.c"`; a newline can never get in.
 pub fn mailbox(text: &str) -> Result<Mailbox> {
@@ -134,7 +110,7 @@ impl Mailer for SmtpMailer {
 
 /// Builds `email` and sends it through `account` with its saved password; returns its Message-ID.
 pub fn deliver(account: &EmailAccount, secrets: &dyn Secrets, email: &Outgoing) -> Result<String> {
-    let password = secrets.get(&super::secrets::key(account))?;
+    let password = secrets.get(&duly_core::email::secrets::key(account))?;
     if password.is_none() && account.security != "none" {
         return Err(fail(format!(
             "The account \"{}\" has no password saved on this computer: add it in Settings, Email.",
@@ -192,3 +168,6 @@ fn explain(host: &str, e: &lettre::transport::smtp::Error) -> String {
     }
     format!("Couldn't send through {host}: {text}")
 }
+
+#[cfg(test)]
+mod tests;

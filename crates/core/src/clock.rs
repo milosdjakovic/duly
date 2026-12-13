@@ -10,7 +10,15 @@ pub fn stamp() -> String {
     chrono::Local::now().format("%Y-%m-%d_%H-%M-%S").to_string()
 }
 
-/// Today in the machine's time zone.
+/// Today in the machine's time zone. A debug build started with `AGENT_TODAY=YYYY-MM-DD` takes
+/// that day instead, so the e2e run gives the same weeks and numbers on any day (e2e/run.py).
 pub fn today() -> chrono::NaiveDate {
+    #[cfg(debug_assertions)]
+    if let Some(day) = std::env::var("AGENT_TODAY")
+        .ok()
+        .and_then(|d| chrono::NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok())
+    {
+        return day;
+    }
     chrono::Local::now().date_naive()
 }

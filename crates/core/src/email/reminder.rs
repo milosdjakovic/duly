@@ -6,9 +6,9 @@ use chrono::NaiveDate;
 
 use super::fail;
 use super::invoice::{self, EmailMessage, InvoiceEmail};
+use super::outgoing::{Outgoing, Part};
 use super::secrets::Secrets;
 use super::send;
-use super::smtp::{Outgoing, Part};
 use crate::invoices::payments;
 use crate::model::{EmailAccount, HistoryEntry, Invoice};
 use crate::vault::{Result, Vault, VaultError, VaultPath};

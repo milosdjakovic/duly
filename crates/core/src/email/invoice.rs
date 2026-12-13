@@ -7,8 +7,8 @@ use pulldown_cmark::{Event, Parser, html};
 use serde::{Deserialize, Serialize};
 
 use super::accounts;
+use super::outgoing::{Outgoing, Part};
 use super::secrets::{Secrets, key};
-use super::smtp::{Outgoing, Part};
 use crate::invoices::{self, Loaded};
 use crate::model::{EmailAccount, Identity, Invoice};
 use crate::placeholders::{Facts, InvoiceFacts, Use, Warning, WarningKind};

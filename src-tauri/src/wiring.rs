@@ -12,7 +12,7 @@ pub fn secrets() -> Box<dyn Secrets> {
 
 /// Email: SMTP from the user's own account, its password from [`secrets`].
 pub fn mailer() -> Box<dyn Mailer> {
-    Box::new(crate::email::smtp::SmtpMailer { secrets: secrets() })
+    Box::new(duly_adapters::smtp::SmtpMailer { secrets: secrets() })
 }
 
 /// A vault's history: git, outside the vault, in this computer's app data folder `config_dir`.

@@ -48,8 +48,10 @@ None new: behaviour is unchanged; every existing scenario's test still passes.
       (`after_change`); shell and command wire it (check.sh, e2e history and agents → pass).
 - [x] 5. `Changes` port; `FolderWatcher` adapter; the shell wires it (check.sh, e2e sync conflict, history → pass).
 - [x] 6. `Settings` port; `ConfigStore` is its adapter and stamps a broken file itself (check.sh → passes).
-- [ ] 7. `crates/adapters`; the core drops the outside libraries; boundary test.
-- [ ] 8. Docs: architecture/ports-and-adapters.md, overview, storage, platforms.
+- [x] 7. `crates/adapters` (watcher, keychain, git, SMTP); the core drops notify, keyring, git2, lettre,
+      uuid; core mail tests use `testing::Mailbox`, wire tests moved to the adapter; boundary test.
+      (cargo test --workspace, e2e 38/38 with the date pinned)
+- [x] 8. Docs: architecture/ports-and-adapters.md, overview, storage, platforms, email, Rust rules.
 
 ## Docs to update
 - `docs/architecture/ports-and-adapters.md` (new), `overview.md`, `storage.md`, `platforms.md`,

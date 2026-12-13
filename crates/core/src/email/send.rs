@@ -7,8 +7,8 @@ use chrono::NaiveDate;
 
 use super::fail;
 use super::invoice::{self, EmailMessage};
+use super::outgoing::{self, Outgoing, Part};
 use super::secrets::{Secrets, key};
-use super::smtp::{self, Outgoing, Part};
 use crate::invoices::{self, InvoiceSave, IssueResult, Loaded};
 use crate::model::{EmailAccount, Invoice};
 use crate::numbering::FirstNumber;
@@ -129,7 +129,7 @@ pub fn checked(
     }
     for a in message.to.iter().chain(&message.cc).chain(&message.bcc) {
         if !a.trim().is_empty() {
-            smtp::mailbox(a)?;
+            outgoing::check_mailbox(a)?;
         }
     }
     Ok(account)

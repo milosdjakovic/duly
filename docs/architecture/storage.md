@@ -11,7 +11,8 @@
   `trash`, plus `write_bytes` (images, same atomic write) and `exists`. `FileVault` is the folder implementation.
 - `Vault`: typed records on any store. `load::<T>(path)`, `save(path, &record)` → `Written | Unchanged`,
   `delete(path)` (to trash). Records implement `Record` (`KIND`) and give their own path (`VaultSettings::path()`).
-- Later backends (F027) implement `VaultStore` and store the same TOML text; format logic stays in `Vault`.
+- `VaultStore` is a port (`ports/`, decision 0032). Later backends (the vault server, decision 0031)
+  implement it and store the same TOML text; format logic stays in `Vault`.
 - Errors: `VaultError`, serializable (`{"kind": "too_new", "path": …}`) for the UI.
 - Slugs (`a-z0-9-`, no leading or trailing dash) are checked with `validate_slug` before they become paths.
 

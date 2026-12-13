@@ -9,9 +9,9 @@ use serde::Serialize;
 
 use super::fail;
 use super::invoice::{self, EmailMessage, InvoiceEmail};
+use super::outgoing::Outgoing;
 use super::secrets::Secrets;
 use super::send::{self, Prepared};
-use super::smtp::Outgoing;
 use crate::invoices::{self, IssueResult, Loaded};
 use crate::model::{EmailAccount, Invoice};
 use crate::records::revision;

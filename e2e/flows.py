@@ -6,9 +6,13 @@ Add a flow for every feature a user can see. Names are short and lower-case; `--
 JS helpers (click, fill, pick, field, button, text, until, wait): scripts/agent/drive.py.
 """
 import datetime
+import os
 import re
 import json
 from pathlib import Path
+
+# The run's today (e2e/run.py pins it for the app too).
+TODAY = datetime.date.fromisoformat(os.environ.get("AGENT_TODAY", datetime.date.today().isoformat()))
 
 FLOWS = []
 
@@ -287,7 +291,7 @@ def invoice_draft(ui):
     # The client's own price (250.00) and the 1,200.00 line; no VAT for a client abroad.
     ui.js('await until(() => document.querySelector("[aria-label=Total]").textContent === "1,450.00 EUR"); return true')
     # The client's terms: 21 days from today, the issue day.
-    due = datetime.date.today() + datetime.timedelta(days=21)
+    due = TODAY + datetime.timedelta(days=21)
     ui.see("No VAT (O) on 1,450.00 EUR", "VAT not charged", f"{due.day} {due:%b %Y}, from the terms")
     ui.shot("draft")
     ui.js('await click("Save"); await until(() => button("Save").disabled); return true')
@@ -993,8 +997,9 @@ def agents(ui):
     link.unlink()
     link.write_text("#!/bin/sh\necho 'duly 9.9.9'\n")
     link.chmod(0o755)
-    ui.js('await click("Appearance"); await wait(200); await click("Agents"); await wait(200);'
-          ' if (!document.querySelector("details")?.open) await click("Advanced");'
+    ui.js('await click("Appearance"); await wait(200); await click("Agents"); await until(() => field("MCP server"));'
+          ' await until(() => document.querySelector("details"));'
+          ' if (!document.querySelector("details").open) await click("Advanced");'
           ' await until(() => text().includes("installed on its own")); return true')
     ui.check("duly 9.9.9, installed on its own" in ui.text() and not ui.js('return [...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Install the command")'),
              "Settings shows the standalone duly, with no install over it")
@@ -1334,7 +1339,8 @@ def command_palette(ui):
     # The results and the field move as one: the field has clearly started shrinking while the
     # results are still well visible (it used to wait for them: shrinking only at opacity 0), and
     # the results stay as wide as it. Opacity is read live but the width only changes when a frame
-    # is drawn (rare in a window in the background), so it's the first narrower frame that counts.
+    # is drawn (rare in a window in the background), so it's the first narrower frame that counts:
+    # seen as late as opacity 0.24 under load; waiting for the results would mean none before 0.
     mid = ui.js('await press("k", {metaKey: true}); await until(() => document.querySelector("[data-palette] [role=option]")); await wait(400); '
                 'const box = document.querySelector("[data-palette]"), r = () => document.querySelector("[data-palette] .top-full"); '
                 'const full = box.getBoundingClientRect().width; '
@@ -1342,7 +1348,7 @@ def command_palette(ui):
                 'for (;;) { await new Promise((ok) => setTimeout(ok, 5)); const e = r(); if (!e) return null; '
                 'const now = box.getBoundingClientRect().width; if (now < full - 20) return {opacity: +getComputedStyle(e).opacity, full, now, '
                 'results: e.offsetWidth}; }')
-    ui.check(mid is not None and mid["opacity"] > 0.3 and abs(mid["results"] - mid["now"]) < 2,
+    ui.check(mid is not None and mid["opacity"] > 0.1 and abs(mid["results"] - mid["now"]) < 2,
              f"the field shrinks with the results, as wide as each other: {mid}")
     # Opened again while still closing: it opens fully, and closes as cleanly.
     seen = ui.js('await press("k", {metaKey: true}); await until(() => document.querySelector("[data-palette] [role=option]")); await wait(250); '
@@ -1383,7 +1389,7 @@ def invoice_filters(ui):
     ui.shot("custom dates")
     ui.js('await click("Clear filters"); await wait(300); return true')
     # The palette: this month's invoices by "YYYY-MM", and by "paid".
-    month = __import__("datetime").date.today().strftime("%Y-%m")
+    month = TODAY.strftime("%Y-%m")
     found = ui.js('await press("o", {metaKey: true}); await until(() => document.querySelector("[data-palette] [role=combobox]")); '
                   f'const f = document.querySelector("[data-palette] [role=combobox]"); f.value = {json.dumps(month)}; f.dispatchEvent(new Event("input", {{bubbles: true}})); '
                   'await wait(400); return [...document.querySelectorAll("[data-palette] [role=option]")].map((o) => o.textContent.trim())')

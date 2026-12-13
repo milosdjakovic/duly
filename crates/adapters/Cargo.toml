@@ -14,6 +14,8 @@ name = "duly_adapters"
 duly-core = { path = "../core" }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
 notify = "9.0.0"
+lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "builder", "native-tls"] }
+uuid = { version = "1", features = ["v4"] }
 git2 = { version = "0.21.0", default-features = false }
 serde_json = "1"
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }

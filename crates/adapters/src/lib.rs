@@ -4,4 +4,7 @@
 
 pub mod git;
 pub mod keychain;
+pub mod smtp;
+#[cfg(test)]
+mod testserver;
 pub mod watch;

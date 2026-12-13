@@ -6,9 +6,16 @@ Edition 2024, one Cargo workspace (root `Cargo.toml`). All logic and I/O live in
 ## Where code goes
 - `crates/core`: the core; every domain module. No Tauri (checked by `boundary_tests.rs`), so a server
   and a standalone command can reuse it (`docs/architecture/platforms.md`).
+- `crates/core` reaches the outside only through its ports (`src/ports/`: vault files, history, mail,
+  passwords, changes, settings); it never uses `git2`, `lettre`, `keyring` or `notify`
+  (`boundary_tests.rs`). A new outside dependency gets a port first
+  (`docs/architecture/ports-and-adapters.md`).
+- `crates/adapters`: the adapters (git history, SMTP, the keychain, file watching), with tests that
+  run them for real. No business rules: what to record or send, and when, stays in the core.
 - `crates/cli`: the `duly` command and MCP server (`agents`). No Tauri either.
 - `src-tauri`: the desktop shell only (Tauri 2): `lib.rs`, `main.rs`, `commands.rs`, `events.rs`,
-  `window.rs`, `menu.rs`, `drive.rs`. It passes what the core needs in (time, paths, window state).
+  `window.rs`, `menu.rs`, `drive.rs`, `wiring.rs` (its adapters, built in one place). It passes what
+  the core needs in (time, paths, window state).
 - Test helpers other crates need go in `crates/core/src/testing.rs` (feature `test-support`).
 
 ## Commands

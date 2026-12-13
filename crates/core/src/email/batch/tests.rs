@@ -1,11 +1,13 @@
 use std::fs;
 
 use super::*;
+use crate::email::outgoing::Outgoing;
 use crate::email::secrets::Memory;
-use crate::email::testserver;
 use crate::invoices::{InvoiceFile, InvoiceSave};
 use crate::model::{Line, Period};
 use crate::pdf::tests::{NOW, day, sample};
+use crate::ports::Mailer;
+use crate::testing::Mailbox;
 
 const TODAY: &str = "2026-12-08";
 
@@ -53,11 +55,11 @@ fn week(vault: &Vault, client: &str, start: &str, end: &str) -> InvoiceFile {
     draft_for(vault, client, start, end, false)
 }
 
-/// The account's server, as the app sends.
-fn smtp(
-    secrets: &Memory,
+/// The mailer, as the app sends.
+fn mail(
+    mailbox: &Mailbox,
 ) -> impl Fn(&EmailAccount, &Outgoing) -> std::result::Result<String, String> + Sync + '_ {
-    move |a, e| crate::email::accounts::send(a, secrets, e).map_err(|e| e.to_string())
+    move |a, e| mailbox.send(a, e).map_err(|e| e.to_string())
 }
 
 fn message() -> EmailMessage {
@@ -78,9 +80,9 @@ fn status(vault: &Vault, path: &str) -> (String, Option<String>) {
 // scenario: SCHED-10
 #[test]
 fn one_email_carries_every_pdf_and_numbers_follow_the_weeks() {
-    let server = testserver::start(false);
+    let server = Mailbox::default();
     let (dir, vault) = sample();
-    local_account(dir.path(), server.port);
+    local_account(dir.path(), 2525);
     // Made out of order: the numbers still follow the weeks.
     let c = week(&vault, "example-tech", "2026-11-30", "2026-12-04");
     let a = week(&vault, "example-tech", "2026-11-16", "2026-11-20");
@@ -107,7 +109,7 @@ fn one_email_carries_every_pdf_and_numbers_follow_the_weeks() {
         &secrets,
         &paths,
         &message(),
-        &smtp(&secrets),
+        &mail(&server),
         NOW,
         day(TODAY),
     )
@@ -121,27 +123,23 @@ fn one_email_carries_every_pdf_and_numbers_follow_the_weeks() {
     let (first, _) = load(&vault, &done[0].path).unwrap();
     assert_eq!(first.period.unwrap().start, "2026-11-16");
 
-    let mails = server.mails.lock().unwrap();
+    let mails = server.emails();
     assert_eq!(mails.len(), 1, "one email");
     for n in ["as-38-2026", "as-39-2026", "as-40-2026"] {
-        assert!(mails[0].data.contains(n), "{n} attached");
+        assert!(
+            mails[0].attachments.iter().any(|a| a.name.contains(n)),
+            "{n} attached"
+        );
     }
-    assert!(
-        mails[0]
-            .to
-            .iter()
-            .any(|t| t.contains("audit@example.co.uk")),
-        "Bcc kept: {:?}",
-        mails[0].to
-    );
+    assert_eq!(mails[0].bcc, ["audit@example.co.uk"], "Bcc kept");
 }
 
 // scenario: SCHED-11
 #[test]
 fn one_email_each_from_the_template_and_one_that_cant_go_doesnt_stop_the_others() {
-    let server = testserver::start(false);
+    let server = Mailbox::default();
     let (dir, vault) = sample();
-    local_account(dir.path(), server.port);
+    local_account(dir.path(), 2525);
     // A client without an email address: its invoice can't go.
     let text = fs::read_to_string(dir.path().join("clients/example-tech.toml"))
         .unwrap()
@@ -156,7 +154,7 @@ fn one_email_each_from_the_template_and_one_that_cant_go_doesnt_stop_the_others(
         dir.path(),
         &secrets,
         &[b.path, lost.path.clone(), a.path],
-        &smtp(&secrets),
+        &mail(&server),
         NOW,
         day(TODAY),
     )
@@ -187,26 +185,22 @@ fn one_email_each_from_the_template_and_one_that_cant_go_doesnt_stop_the_others(
         "the earliest week gets the first number"
     );
     assert_eq!(start(&done[2].path), "2026-11-23");
-    let mails = server.mails.lock().unwrap();
+    let mails = server.emails();
     assert_eq!(mails.len(), 2);
-    assert!(
-        mails[0]
-            .data
-            .contains("Invoice AS-38/2026 from ACME STUDIO DOO")
-    );
-    assert!(
-        mails[1]
-            .data
-            .contains("Invoice AS-39/2026 from ACME STUDIO DOO")
-    );
-    assert!(!mails[0].data.contains("as-39-2026"));
+    let all = |o: &Outgoing| {
+        let names: Vec<&str> = o.attachments.iter().map(|a| a.name.as_str()).collect();
+        format!("{}\n{}\n{}", o.subject, o.text, names.join("\n"))
+    };
+    assert!(all(&mails[0]).contains("Invoice AS-38/2026 from ACME STUDIO DOO"));
+    assert!(all(&mails[1]).contains("Invoice AS-39/2026 from ACME STUDIO DOO"));
+    assert!(!all(&mails[0]).contains("as-39-2026"));
 }
 
 #[test]
 fn a_batch_that_stops_says_what_became_of_every_draft() {
-    let server = testserver::start(false);
+    let server = Mailbox::default();
     let (dir, vault) = sample();
-    local_account(dir.path(), server.port);
+    local_account(dir.path(), 2525);
     let a = week(&vault, "example-tech", "2026-11-16", "2026-11-20");
     let empty = draft_for(&vault, "example-tech", "2026-11-23", "2026-11-27", true);
     let c = week(&vault, "example-tech", "2026-11-30", "2026-12-04");
@@ -217,7 +211,7 @@ fn a_batch_that_stops_says_what_became_of_every_draft() {
         &secrets,
         &[a.path, empty.path.clone(), c.path.clone()],
         &message(),
-        &smtp(&secrets),
+        &mail(&server),
         NOW,
         day(TODAY),
     )
@@ -236,7 +230,7 @@ fn a_batch_that_stops_says_what_became_of_every_draft() {
     assert_eq!(rows[2].path, c.path);
     assert_eq!(rows[2].problem.as_deref(), Some(NOT_REACHED));
     assert_eq!(status(&vault, &c.path), ("draft".into(), None));
-    assert!(server.mails.lock().unwrap().is_empty(), "no email went");
+    assert!(server.emails().is_empty(), "no email went");
 }
 
 #[test]
@@ -268,9 +262,9 @@ fn one_email_is_for_one_client_and_only_drafts() {
 
 #[test]
 fn a_refused_email_leaves_them_numbered_and_says_so() {
-    let refusing = testserver::start(true);
+    let refusing = Mailbox::refusing();
     let (dir, vault) = sample();
-    local_account(dir.path(), refusing.port);
+    local_account(dir.path(), 2525);
     let a = week(&vault, "example-tech", "2026-11-16", "2026-11-20");
     let b = week(&vault, "example-tech", "2026-11-23", "2026-11-27");
     let secrets = Memory::default();
@@ -280,7 +274,7 @@ fn a_refused_email_leaves_them_numbered_and_says_so() {
         &secrets,
         &[a.path, b.path],
         &message(),
-        &smtp(&secrets),
+        &mail(&refusing),
         NOW,
         day(TODAY),
     )

@@ -1,4 +1,4 @@
-use crate::email::smtp::Outgoing;
+use crate::email::outgoing::Outgoing;
 use crate::model::EmailAccount;
 use crate::vault::Result;
 
