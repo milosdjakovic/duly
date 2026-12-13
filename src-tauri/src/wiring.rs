@@ -17,7 +17,7 @@ pub fn mailer() -> Box<dyn Mailer> {
 
 /// A vault's history: git, outside the vault, in this computer's app data folder `config_dir`.
 pub fn history(config_dir: &Path, vault: &Path) -> Box<dyn History> {
-    Box::new(crate::history::git::GitHistory::new(config_dir, vault))
+    Box::new(duly_adapters::git::GitHistory::new(config_dir, vault))
 }
 
 /// Changes made to the open vault outside the app: watching its folder.

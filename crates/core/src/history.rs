@@ -1,9 +1,7 @@
 //! Vault history (F034, decisions 0021 and 0032). The core decides when to record and words each
 //! change ("Invoice AS-37/2026 changed"; "Changed outside the app" for what it didn't write);
 //! where and how it's stored is the [`History`] port's adapter: git outside the vault today
-//! ([`git`]), maybe a journal inside the vault (F048) or the vault server later.
-
-pub mod git;
+//! (`duly_adapters::git`), maybe a journal inside the vault (F048) or the vault server later.
 
 use std::collections::HashMap;
 use std::fs;

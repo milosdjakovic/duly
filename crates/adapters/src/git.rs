@@ -9,7 +9,7 @@ use std::sync::Mutex;
 
 use git2::{Delta, ObjectType, Oid, Repository, Signature, Time, TreeBuilder};
 
-use super::{ChangeKind, FileChange, History, VaultChange};
+use duly_core::ports::{ChangeKind, FileChange, History, VaultChange};
 
 const BRANCH: &str = "refs/heads/main";
 
@@ -295,3 +295,6 @@ fn push(git_dir: &Path, remote: &str) -> Result<(), String> {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

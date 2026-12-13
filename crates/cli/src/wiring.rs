@@ -7,5 +7,5 @@ use duly_core::ports::History;
 
 /// A vault's history: git, outside the vault, in this computer's app data folder `config_dir`.
 pub fn history(config_dir: &Path, vault: &Path) -> Box<dyn History> {
-    Box::new(duly_core::history::git::GitHistory::new(config_dir, vault))
+    Box::new(duly_adapters::git::GitHistory::new(config_dir, vault))
 }

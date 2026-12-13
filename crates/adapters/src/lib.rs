@@ -2,5 +2,6 @@
 //! library. Each program (the desktop app, the `duly` command) picks and wires its own; the core
 //! never depends on this crate.
 
+pub mod git;
 pub mod keychain;
 pub mod watch;

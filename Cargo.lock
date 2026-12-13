@@ -1181,6 +1181,7 @@ version = "0.2.0"
 dependencies = [
  "chrono",
  "duly-core",
+ "git2",
  "keyring",
  "notify",
  "serde_json",
@@ -1193,8 +1194,8 @@ version = "0.2.0"
 dependencies = [
  "chrono",
  "dirs",
+ "duly-adapters",
  "duly-core",
- "git2",
  "serde",
  "serde_json",
  "specta",
@@ -1211,7 +1212,6 @@ dependencies = [
  "base64 0.23.1",
  "chrono",
  "deunicode",
- "git2",
  "lettre",
  "objc2",
  "objc2-foundation",
