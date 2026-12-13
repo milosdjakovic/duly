@@ -86,7 +86,8 @@ it can. A tool without a stop hook runs `scripts/agent/check.sh` before saying i
   `text-ellipsis` or `line-clamp`; long text wraps or is cut with `clip-end` / `clip-lines-2`.
   Checked by `src/lib/no-ellipsis.test.ts`.
 - **Nothing is ever sent automatically from the user's machines** (decision 0031): sending, billing
-  and reminders are a click. The app may only notify the user about what's due.
+  and reminders are a click. The app may only notify the user about what's due. This holds until the
+  user explicitly decides otherwise, in a new decision; never relax it on an agent's own judgement.
 - No personal or business data (names, IBANs, addresses) in the repo. Use fictional fixtures.
 - **Evidence before claims.** Say "passes", "fixed" or "done" only about a check you ran in this
   message and saw succeed; otherwise say it's unverified. "Should work", "probably", "seems to" are
