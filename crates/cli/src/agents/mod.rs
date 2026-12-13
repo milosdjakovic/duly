@@ -100,14 +100,9 @@ pub fn commit_step(config: &AppConfig, config_dir: &Path, vault: &str, summary: 
         return;
     };
     let root = Path::new(vault);
-    let git = crate::history::git_dir(config_dir, root);
-    if !crate::history::exists(&git) {
-        return;
-    }
-    let made = crate::history::snapshot_step(&git, root, now, &format!("Agent: {summary}"));
-    if let (Ok(Some(_)), true, Some(remote)) = (&made, h.push_after, &h.remote) {
-        let _ = crate::history::push(&git, remote);
-    }
+    let kept = crate::wiring::history(config_dir, root);
+    let step = format!("Agent: {summary}");
+    let _ = crate::history::after_change(kept.as_ref(), root, h, now, Some(&step));
 }
 
 /// One thing an agent did, for Settings → Agents.

@@ -2,6 +2,7 @@
 //! their agents. The desktop app's binary answers it; a standalone `duly` binary comes with its release.
 
 pub mod agents;
+mod wiring;
 
 // The core's modules, reachable as `crate::…` in the agents' code like before the split.
 pub(crate) use duly_core::{

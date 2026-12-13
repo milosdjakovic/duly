@@ -1,7 +1,9 @@
 //! The desktop app's adapters, built in this one place (decision 0032): the core sees only its
 //! ports. Another program (the `duly` command, later the server) wires its own.
 
-use duly_core::ports::{Mailer, Secrets};
+use std::path::Path;
+
+use duly_core::ports::{History, Mailer, Secrets};
 
 /// Passwords: the system keychain (a file in debug runs started with `AGENT_SECRETS`).
 pub fn secrets() -> Box<dyn Secrets> {
@@ -11,4 +13,9 @@ pub fn secrets() -> Box<dyn Secrets> {
 /// Email: SMTP from the user's own account, its password from [`secrets`].
 pub fn mailer() -> Box<dyn Mailer> {
     Box::new(crate::email::smtp::SmtpMailer { secrets: secrets() })
+}
+
+/// A vault's history: git, outside the vault, in this computer's app data folder `config_dir`.
+pub fn history(config_dir: &Path, vault: &Path) -> Box<dyn History> {
+    Box::new(crate::history::git::GitHistory::new(config_dir, vault))
 }

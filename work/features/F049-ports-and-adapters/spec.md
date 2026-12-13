@@ -44,7 +44,8 @@ None new: behaviour is unchanged; every existing scenario's test still passes.
 - [x] 2. `Clock`: no trait, time is passed in as values (Ruling in notes.md); the config backup
       stamp moves with the Settings port (6).
 - [x] 3. `Mailer` port; `SmtpMailer` adapter; the shell wires it in `wiring.rs` (check.sh → passes).
-- [ ] 4. `History` port; git adapter; no global hooks; shell and command through the session.
+- [x] 4. `History` port; `GitHistory` adapter; the core words changes and pushes after a change
+      (`after_change`); shell and command wire it (check.sh, e2e history and agents → pass).
 - [ ] 5. `Changes` port; the watcher adapter.
 - [ ] 6. `Settings` port; the config file adapter.
 - [ ] 7. `crates/adapters`; the core drops the outside libraries; boundary test.

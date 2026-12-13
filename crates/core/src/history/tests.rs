@@ -10,12 +10,12 @@ fn setup() -> (
     tempfile::TempDir,
     crate::vault::Vault,
     tempfile::TempDir,
-    PathBuf,
+    git::GitHistory,
 ) {
     let (dir, vault) = sample();
     let cfg = tempfile::tempdir().unwrap();
-    let git = git_dir(cfg.path(), dir.path());
-    start(&git, dir.path(), T1).unwrap();
+    let git = git::GitHistory::new(cfg.path(), dir.path());
+    start(&git, T1).unwrap();
     (dir, vault, cfg, git)
 }
 
@@ -23,7 +23,7 @@ fn setup() -> (
 #[test]
 fn each_save_in_the_app_is_one_commit_saying_what_changed() {
     let (dir, vault, _cfg, git) = setup();
-    let log0 = log(&git, 10).unwrap();
+    let log0 = git.log(10).unwrap();
     assert_eq!(log0.len(), 1);
     assert_eq!(log0[0].message, "History started");
     assert!(
@@ -48,15 +48,17 @@ fn each_save_in_the_app_is_one_commit_saying_what_changed() {
         "nothing new, no commit"
     );
 
-    let entries = log(&git, 10).unwrap();
+    let entries = git.log(10).unwrap();
     assert_eq!(entries[0].message, "Client example-tech changed");
     assert_eq!(entries[0].files, ["clients/example-tech.toml"]);
     assert_eq!(entries[0].at, T2);
-    let recorded = file_at(&git, &entries[0].id, "clients/example-tech.toml")
+    let recorded = git
+        .file_at(&entries[0].id, "clients/example-tech.toml")
         .unwrap()
         .unwrap();
     assert!(recorded.contains("EXAMPLE TECH LTD"));
-    let before = file_at(&git, &entries[1].id, "clients/example-tech.toml")
+    let before = git
+        .file_at(&entries[1].id, "clients/example-tech.toml")
         .unwrap()
         .unwrap();
     assert!(before.contains("EXAMPLE TECHNOLOGIES LTD"));
@@ -130,7 +132,7 @@ fn walk(p: &Path) -> Vec<PathBuf> {
 #[test]
 fn the_vault_never_gets_a_git_folder_and_hidden_files_are_left_out() {
     let (dir, _vault, cfg, git) = setup();
-    assert!(git.starts_with(cfg.path().join("history")));
+    assert!(git.git_dir.starts_with(cfg.path().join("history")));
     assert!(!dir.path().join(".git").exists());
     fs::create_dir_all(dir.path().join(".duly")).unwrap();
     fs::write(dir.path().join(".duly/state"), "x").unwrap(); // allow-direct-write
@@ -145,7 +147,7 @@ fn the_vault_never_gets_a_git_folder_and_hidden_files_are_left_out() {
     // Two vaults with the same folder name keep separate histories.
     let other = tempfile::tempdir().unwrap();
     let twin = other.path().join(dir.path().file_name().unwrap());
-    assert_ne!(git_dir(cfg.path(), &twin), git);
+    assert_ne!(git::git_dir(cfg.path(), &twin), git.git_dir);
 }
 
 #[test]
@@ -162,17 +164,17 @@ fn many_changes_list_the_first_two_and_count_the_rest() {
         "Changed outside the app: Client c1 created; Client c2 created; Client c3 created"
     );
     assert_eq!(
-        describe("vault.toml", Delta::Modified, None),
+        describe("vault.toml", ChangeKind::Changed, None),
         "Vault settings changed"
     );
     assert_eq!(
-        describe("drafts/2026-12-09-acme.toml", Delta::Deleted, None),
+        describe("drafts/2026-12-09-acme.toml", ChangeKind::Deleted, None),
         "Draft 2026-12-09-acme deleted"
     );
     assert_eq!(
         describe(
             "invoices/acme/2026/x.toml",
-            Delta::Added,
+            ChangeKind::Created,
             Some("number = \"AS-1/2026\"")
         ),
         "Invoice AS-1/2026 created"
@@ -180,13 +182,13 @@ fn many_changes_list_the_first_two_and_count_the_rest() {
     assert_eq!(
         describe(
             "invoices/acme/2026/x.toml",
-            Delta::Added,
+            ChangeKind::Created,
             Some("status = \"draft\"")
         ),
         "Invoice x created"
     );
     assert_eq!(
-        describe("templates/invoice.typ", Delta::Modified, None),
+        describe("templates/invoice.typ", ChangeKind::Changed, None),
         "templates/invoice.typ changed"
     );
 }
@@ -198,31 +200,33 @@ fn stopping_keeps_or_deletes_the_history_and_starting_again_resumes() {
     fs::write(dir.path().join("clients/x.toml"), "name = \"X\"\n").unwrap(); // allow-direct-write
     snapshot(&git, dir.path(), T2).unwrap();
     // Kept: starting again goes on from there, with nothing new to record.
-    start(&git, dir.path(), T2).unwrap();
-    assert_eq!(log(&git, 10).unwrap().len(), 2);
-    delete(&git).unwrap();
-    assert!(!git.exists() && !exists(&git));
-    start(&git, dir.path(), T2).unwrap();
-    assert_eq!(log(&git, 10).unwrap().len(), 1);
+    start(&git, T2).unwrap();
+    assert_eq!(git.log(10).unwrap().len(), 2);
+    git.delete().unwrap();
+    assert!(!git.git_dir.exists() && !git.kept());
+    start(&git, T2).unwrap();
+    assert_eq!(git.log(10).unwrap().len(), 1);
 }
 
 // scenario: HIST-05
 #[test]
 fn pushing_sends_the_history_to_the_repository_named() {
-    if git_program().is_none() {
+    let (dir, _vault, cfg, git) = setup();
+    if !git.can_publish() {
         return;
     }
-    let (dir, _vault, cfg, git) = setup();
     let remote = cfg.path().join("remote.git");
-    Repository::init_bare(&remote).unwrap();
-    push(&git, &remote.display().to_string()).unwrap();
-    let r = Repository::open_bare(&remote).unwrap();
-    let head = r.refname_to_id(BRANCH).unwrap();
+    git2::Repository::init_bare(&remote).unwrap();
+    git.publish(&remote.display().to_string()).unwrap();
+    let r = git2::Repository::open_bare(&remote).unwrap();
+    let head = r.refname_to_id("refs/heads/main").unwrap();
     assert_eq!(
         r.find_commit(head).unwrap().summary().ok().flatten(),
         Some("History started")
     );
-    let err = push(&git, &dir.path().join("nowhere").display().to_string()).unwrap_err();
+    let err = git
+        .publish(&dir.path().join("nowhere").display().to_string())
+        .unwrap_err();
     assert!(!err.is_empty());
     let _ = day("2026-12-09");
 }

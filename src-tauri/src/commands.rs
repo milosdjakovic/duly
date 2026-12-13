@@ -1111,9 +1111,9 @@ fn open_path(s: &Session) -> Result<String> {
 fn history_view(s: &Session) -> Result<HistoryView> {
     let path = open_path(s)?;
     let config = s.history_for(&path);
-    let git = crate::history::git_dir(&s.config_dir(), std::path::Path::new(&path));
+    let kept = crate::wiring::history(&s.config_dir(), std::path::Path::new(&path));
     let entries = if config.is_some() {
-        crate::history::log(&git, 30).map_err(agents_err)?
+        kept.log(30).map_err(agents_err)?
     } else {
         Vec::new()
     };
@@ -1122,7 +1122,7 @@ fn history_view(s: &Session) -> Result<HistoryView> {
         entries,
         remote: config.as_ref().and_then(|c| c.remote.clone()),
         push_after: config.as_ref().is_some_and(|c| c.push_after),
-        git: crate::history::git_program().is_some(),
+        git: kept.can_publish(),
         pushed: crate::history::pushed(&path),
     })
 }
@@ -1139,9 +1139,9 @@ pub async fn vault_history(state: AppState<'_>) -> Result<HistoryView> {
 pub async fn set_vault_history(state: AppState<'_>, on: bool, forget: bool) -> Result<HistoryView> {
     let mut s = lock(&state);
     let path = open_path(&s)?;
-    let git = crate::history::git_dir(&s.config_dir(), std::path::Path::new(&path));
+    let kept = crate::wiring::history(&s.config_dir(), std::path::Path::new(&path));
     if on {
-        crate::history::start(&git, std::path::Path::new(&path), &now()).map_err(agents_err)?;
+        crate::history::start(kept.as_ref(), &now()).map_err(agents_err)?;
         let keep = s
             .history_for(&path)
             .unwrap_or(crate::config::HistoryConfig {
@@ -1152,7 +1152,7 @@ pub async fn set_vault_history(state: AppState<'_>, on: bool, forget: bool) -> R
     } else {
         s.set_history(&path, None);
         if forget {
-            crate::history::delete(&git).map_err(agents_err)?;
+            kept.delete().map_err(agents_err)?;
         }
     }
     history_view(&s)
@@ -1183,18 +1183,17 @@ pub async fn set_history_remote(
 #[tauri::command]
 #[specta::specta]
 pub async fn push_history(state: AppState<'_>) -> Result<HistoryView> {
-    let (path, git, remote) = {
+    let (path, kept, remote) = {
         let s = lock(&state);
         let path = open_path(&s)?;
         let remote = s
             .history_for(&path)
             .and_then(|h| h.remote)
             .ok_or_else(|| agents_err("Name a repository to push to first.".into()))?;
-        let git = crate::history::git_dir(&s.config_dir(), std::path::Path::new(&path));
-        (path, git, remote)
+        let kept = crate::wiring::history(&s.config_dir(), std::path::Path::new(&path));
+        (path, kept, remote)
     };
-    let result = crate::history::push(&git, &remote);
-    crate::history::set_pushed(&path, crate::history::pushed_text(&result, &now()));
+    crate::history::publish(kept.as_ref(), &path, &remote, &now());
     history_view(&lock(&state))
 }
 

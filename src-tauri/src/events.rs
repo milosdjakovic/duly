@@ -91,13 +91,14 @@ pub fn record_history(app: &AppHandle, vault: &str) {
         };
         let Some(history) = history else { return };
         let root = std::path::Path::new(&vault);
-        let git = crate::history::git_dir(&dir, root);
-        let made = crate::history::snapshot(&git, root, &crate::commands::now());
-        if let (Ok(Some(_)), true, Some(remote)) = (&made, history.push_after, &history.remote) {
-            let result = crate::history::push(&git, remote);
-            let text = crate::history::pushed_text(&result, &crate::commands::now());
-            crate::history::set_pushed(&vault, text);
-        }
+        let kept = crate::wiring::history(&dir, root);
+        let _ = crate::history::after_change(
+            kept.as_ref(),
+            root,
+            &history,
+            &crate::commands::now(),
+            None,
+        );
     });
 }
 

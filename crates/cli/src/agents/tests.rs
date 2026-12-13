@@ -429,7 +429,7 @@ mod import {
         tempfile::TempDir,
         Vault,
         tempfile::TempDir,
-        std::path::PathBuf,
+        Box<dyn crate::history::History>,
     ) {
         let (dir, vault) = sample();
         let cfg = tempfile::tempdir().unwrap();
@@ -440,8 +440,8 @@ mod import {
             ..Default::default()
         }];
         ConfigStore::new(cfg.path()).save(&c).unwrap();
-        let git = crate::history::git_dir(cfg.path(), dir.path());
-        crate::history::start(&git, dir.path(), NOW).unwrap();
+        let git = crate::wiring::history(cfg.path(), dir.path());
+        crate::history::start(git.as_ref(), NOW).unwrap();
         (dir, vault, cfg, git)
     }
 
@@ -490,11 +490,7 @@ mod import {
                 .contains("Nobody Ltd")
         );
         assert_eq!(invoices(&vault), before, "a check changes nothing");
-        assert_eq!(
-            crate::history::log(&git, 10).unwrap().len(),
-            1,
-            "no step recorded"
-        );
+        assert_eq!(git.log(10).unwrap().len(), 1, "no step recorded");
 
         // From a file too, named by it.
         let file = cfg.path().join("Old app export.csv");
@@ -551,7 +547,7 @@ mod import {
         assert_eq!(v["summary"]["invoices"], 3);
         assert_eq!(invoices(&vault), before + 3);
 
-        let log = crate::history::log(&git, 10).unwrap();
+        let log = git.log(10).unwrap();
         let messages: Vec<&str> = log.iter().map(|c| c.message.as_str()).collect();
         assert_eq!(
             messages,
@@ -566,7 +562,7 @@ mod import {
         // Again: every number is there already, nothing comes in, no step.
         let (ok, text) = tool(cfg.path(), "import_invoices", json!({ "csv": CSV }));
         assert!(ok, "{text}");
-        assert_eq!(crate::history::log(&git, 10).unwrap().len(), 3);
+        assert_eq!(git.log(10).unwrap().len(), 3);
     }
 }
 

@@ -3375,7 +3375,7 @@ export type VatLimit_Serialize = {
 	missing: Missing[],
 };
 
-/**  One commit, for Settings → Vault → History. */
+/**  One recorded change, for Settings → Vault → History. */
 export type VaultChange = {
 	id: string,
 	/**  RFC 3339. */

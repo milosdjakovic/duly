@@ -1,34 +1,19 @@
-//! Vault history (F034, decision 0021): a git repository per vault in the app's own data folder,
-//! never inside the vault, so a synced folder never gets a `.git`. The repository is bare: each
-//! snapshot is built straight from the vault's files as a tree, so git never touches the vault.
-//! After each burst of changes the watcher reports, one commit says what changed, in words
-//! ("Invoice AS-37/2026 changed"); changes the app didn't write are marked "Changed outside the
-//! app". Pushing uses the user's own git and credentials, to a repository they name.
+//! Vault history (F034, decisions 0021 and 0032). The core decides when to record and words each
+//! change ("Invoice AS-37/2026 changed"; "Changed outside the app" for what it didn't write);
+//! where and how it's stored is the [`History`] port's adapter: git outside the vault today
+//! ([`git`]), maybe a journal inside the vault (F048) or the vault server later.
+
+pub mod git;
 
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use git2::{Delta, ObjectType, Oid, Repository, Signature, Time, TreeBuilder};
-use serde::Serialize;
+pub use crate::ports::{ChangeKind, FileChange, History, VaultChange};
 
-const BRANCH: &str = "refs/heads/main";
 const OUTSIDE: &str = "Changed outside the app";
-
-/// One commit, for Settings → Vault → History.
-#[derive(Debug, Clone, PartialEq, Serialize, specta::Type)]
-pub struct VaultChange {
-    pub id: String,
-    /// RFC 3339.
-    pub at: String,
-    /// The first line.
-    pub message: String,
-    pub files: Vec<String>,
-}
-
-/// One snapshot at a time per process: the watcher and a command may both ask.
-static BUSY: Mutex<()> = Mutex::new(());
+const STARTED: &str = "History started";
 
 /// What the app itself wrote lately (path, content hash; `None` = removed), so a change it didn't
 /// write is told apart.
@@ -86,100 +71,76 @@ fn by_app(vault: &Path, rel: &str) -> bool {
         .is_some_and(|(_, h)| *h == now)
 }
 
-/// Where the history of the vault at `vault` is kept: `<config>/history/<name>-<hash>.git`.
-pub fn git_dir(config_dir: &Path, vault: &Path) -> PathBuf {
-    let name: String = vault
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default()
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
-        .collect();
-    let hash = fnv(vault.to_string_lossy().as_bytes());
-    config_dir
-        .join("history")
-        .join(format!("{name}-{hash:016x}.git"))
-}
-
-pub fn exists(git_dir: &Path) -> bool {
-    Repository::open_bare(git_dir).is_ok()
-}
-
-fn e(err: git2::Error) -> String {
-    err.message().to_owned()
-}
-
-fn signature(now: &str) -> Result<Signature<'static>, String> {
-    let at = chrono::DateTime::parse_from_rfc3339(now).map_err(|err| err.to_string())?;
-    let time = Time::new(at.timestamp(), at.offset().local_minus_utc() / 60);
-    Signature::new("Duly", "history@duly.invalid", &time).map_err(e)
-}
-
 /// Starts keeping history (or resumes it, when it was kept before): records the vault as it is.
-pub fn start(git_dir: &Path, vault: &Path, now: &str) -> Result<(), String> {
-    if !exists(git_dir) {
-        fs::create_dir_all(git_dir).map_err(|err| err.to_string())?;
-        let repo = Repository::init_bare(git_dir).map_err(e)?;
-        repo.set_head(BRANCH).map_err(e)?;
-    }
-    snapshot_as(git_dir, vault, now, Some("History started"), None)?;
-    Ok(())
+pub fn start(history: &dyn History, now: &str) -> Result<(), String> {
+    history.start(now, STARTED)
 }
 
-/// Deletes what's recorded.
-pub fn delete(git_dir: &Path) -> Result<(), String> {
-    if git_dir.exists() {
-        fs::remove_dir_all(git_dir).map_err(|err| err.to_string())?;
-    }
-    Ok(())
+/// Records the vault at `vault` as it is now if anything changed. Returns the first line.
+pub fn snapshot(history: &dyn History, vault: &Path, now: &str) -> Result<Option<String>, String> {
+    let made = history.record(now, &|changes| {
+        let lines: Vec<String> = changes.iter().map(line).collect();
+        let outside = changes.iter().any(|c| !by_app(vault, &c.path));
+        message(&lines, outside)
+    })?;
+    Ok(made.map(|m| m.lines().next().unwrap_or_default().to_owned()))
 }
 
-/// Hidden entries, temporary files from atomic writes, editor backups: never recorded.
-fn skipped(name: &str) -> bool {
-    name.starts_with('.') || name.ends_with(".tmp") || name.ends_with('~')
+/// [`snapshot`] for one step someone took, like an agent's tool call (F045): `head` is the first
+/// line ("Agent: Imported 12 invoices from 2025.csv") and the files it changed follow.
+pub fn snapshot_step(
+    history: &dyn History,
+    now: &str,
+    head: &str,
+) -> Result<Option<String>, String> {
+    let made = history.record(now, &|changes| {
+        let lines: Vec<String> = changes.iter().map(line).collect();
+        format!("{head}\n\n{}", lines.join("\n"))
+    })?;
+    Ok(made.map(|m| m.lines().next().unwrap_or_default().to_owned()))
 }
 
-/// The tree of `dir`, or `None` when nothing in it is recorded.
-fn tree(repo: &Repository, dir: &Path) -> Result<Option<Oid>, String> {
-    let mut builder: TreeBuilder = repo.treebuilder(None).map_err(e)?;
-    let entries = fs::read_dir(dir).map_err(|err| format!("{}: {err}", dir.display()))?;
-    for entry in entries.flatten() {
-        let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
-            continue;
-        };
-        if skipped(&name) {
-            continue;
-        }
-        let path = entry.path();
-        let Ok(meta) = fs::metadata(&path) else {
-            continue;
-        };
-        if meta.is_dir() {
-            if entry.file_type().is_ok_and(|t| t.is_symlink()) {
-                continue;
-            }
-            if let Some(oid) = tree(repo, &path)? {
-                builder.insert(&name, oid, 0o040000).map_err(e)?;
-            }
-        } else if meta.is_file() {
-            let bytes = fs::read(&path).map_err(|err| format!("{}: {err}", path.display()))?;
-            let oid = repo.blob(&bytes).map_err(e)?;
-            builder.insert(&name, oid, 0o100644).map_err(e)?;
-        }
-    }
-    if builder.is_empty() {
+/// After a change to the vault at `vault`: records it (worded as a `step` someone took, when
+/// given) and, when the user asked for it, publishes at once; the push's result is kept for
+/// Settings. Nothing happens unless history is kept.
+pub fn after_change(
+    history: &dyn History,
+    vault: &Path,
+    config: &crate::config::HistoryConfig,
+    now: &str,
+    step: Option<&str>,
+) -> Result<Option<String>, String> {
+    if !history.kept() {
         return Ok(None);
     }
-    builder.write().map(Some).map_err(e)
+    let made = match step {
+        Some(head) => snapshot_step(history, now, head),
+        None => snapshot(history, vault, now),
+    }?;
+    if let (Some(_), true, Some(remote)) = (&made, config.push_after, &config.remote) {
+        let result = history.publish(remote);
+        set_pushed(&vault.display().to_string(), pushed_text(&result, now));
+    }
+    Ok(made)
+}
+
+/// Publishes now, keeping the result for Settings.
+pub fn publish(history: &dyn History, vault: &str, remote: &str, now: &str) {
+    let result = history.publish(remote);
+    set_pushed(vault, pushed_text(&result, now));
+}
+
+fn line(c: &FileChange) -> String {
+    describe(&c.path, c.kind, c.text.as_deref())
 }
 
 /// "Invoice AS-37/2026 changed", "Client example-tech created", "Services changed"; other files
 /// by their path.
-fn describe(path: &str, status: Delta, text: Option<&str>) -> String {
-    let verb = match status {
-        Delta::Added => "created",
-        Delta::Deleted => "deleted",
-        _ => "changed",
+fn describe(path: &str, kind: ChangeKind, text: Option<&str>) -> String {
+    let verb = match kind {
+        ChangeKind::Created => "created",
+        ChangeKind::Deleted => "deleted",
+        ChangeKind::Changed => "changed",
     };
     let parts: Vec<&str> = path.split('/').collect();
     let stem = |p: &str| {
@@ -228,189 +189,6 @@ fn message(lines: &[String], outside: bool) -> String {
         format!("{head}\n\n{}", lines.join("\n"))
     } else {
         head
-    }
-}
-
-/// Records the vault as it is now if anything changed. Returns the commit's first line.
-pub fn snapshot(git_dir: &Path, vault: &Path, now: &str) -> Result<Option<String>, String> {
-    snapshot_as(git_dir, vault, now, None, None)
-}
-
-/// [`snapshot`] for one step someone took, like an agent's tool call (F045): `head` is the first
-/// line ("Agent: Imported 12 invoices from 2025.csv") and the files it changed follow.
-pub fn snapshot_step(
-    git_dir: &Path,
-    vault: &Path,
-    now: &str,
-    head: &str,
-) -> Result<Option<String>, String> {
-    snapshot_as(git_dir, vault, now, None, Some(head))
-}
-
-fn snapshot_as(
-    git_dir: &Path,
-    vault: &Path,
-    now: &str,
-    fixed: Option<&str>,
-    step: Option<&str>,
-) -> Result<Option<String>, String> {
-    let _busy = BUSY.lock().unwrap_or_else(|e| e.into_inner());
-    let repo = Repository::open_bare(git_dir).map_err(e)?;
-    let empty = repo.treebuilder(None).map_err(e)?.write().map_err(e)?;
-    let new = tree(&repo, vault)?.unwrap_or(empty);
-    let parent = repo
-        .refname_to_id(BRANCH)
-        .ok()
-        .and_then(|id| repo.find_commit(id).ok());
-    let old = parent.as_ref().map(|p| p.tree_id());
-    if old == Some(new) {
-        return Ok(None);
-    }
-    let new_tree = repo.find_tree(new).map_err(e)?;
-    let old_tree = old.map(|o| repo.find_tree(o)).transpose().map_err(e)?;
-    let text = match fixed {
-        Some(t) => t.to_owned(),
-        None => {
-            let diff = repo
-                .diff_tree_to_tree(old_tree.as_ref(), Some(&new_tree), None)
-                .map_err(e)?;
-            let mut lines = Vec::new();
-            let mut outside = false;
-            for d in diff.deltas() {
-                let file = if d.status() == Delta::Deleted {
-                    d.old_file()
-                } else {
-                    d.new_file()
-                };
-                let path = file
-                    .path()
-                    .map(|p| p.to_string_lossy().replace('\\', "/"))
-                    .unwrap_or_default();
-                let blob = repo.find_blob(file.id()).ok();
-                let content = blob
-                    .as_ref()
-                    .and_then(|b| std::str::from_utf8(b.content()).ok());
-                lines.push(describe(&path, d.status(), content));
-                outside |= !by_app(vault, &path);
-            }
-            match step {
-                Some(head) => format!("{head}\n\n{}", lines.join("\n")),
-                None => message(&lines, outside),
-            }
-        }
-    };
-    let sig = signature(now)?;
-    let parents: Vec<&git2::Commit> = parent.iter().collect();
-    repo.commit(Some(BRANCH), &sig, &sig, &text, &new_tree, &parents)
-        .map_err(e)?;
-    Ok(Some(text.lines().next().unwrap_or_default().to_owned()))
-}
-
-/// The latest `n` commits, newest first.
-pub fn log(git_dir: &Path, n: usize) -> Result<Vec<VaultChange>, String> {
-    let repo = Repository::open_bare(git_dir).map_err(e)?;
-    let Ok(head) = repo.refname_to_id(BRANCH) else {
-        return Ok(Vec::new());
-    };
-    let mut walk = repo.revwalk().map_err(e)?;
-    walk.push(head).map_err(e)?;
-    let mut out = Vec::new();
-    for id in walk.take(n) {
-        let c = repo.find_commit(id.map_err(e)?).map_err(e)?;
-        let tree = c.tree().map_err(e)?;
-        let before = c.parent(0).ok().and_then(|p| p.tree().ok());
-        let diff = repo
-            .diff_tree_to_tree(before.as_ref(), Some(&tree), None)
-            .map_err(e)?;
-        let files = diff
-            .deltas()
-            .filter_map(|d| {
-                let f = if d.status() == Delta::Deleted {
-                    d.old_file()
-                } else {
-                    d.new_file()
-                };
-                f.path().map(|p| p.to_string_lossy().replace('\\', "/"))
-            })
-            .collect();
-        let t = c.time();
-        let at = chrono::FixedOffset::east_opt(t.offset_minutes() * 60)
-            .and_then(|o| {
-                chrono::DateTime::from_timestamp(t.seconds(), 0).map(|d| d.with_timezone(&o))
-            })
-            .map(|d| d.to_rfc3339())
-            .unwrap_or_default();
-        out.push(VaultChange {
-            id: id_short(c.id()),
-            at,
-            message: c.summary().ok().flatten().unwrap_or_default().to_owned(),
-            files,
-        });
-    }
-    Ok(out)
-}
-
-fn id_short(id: Oid) -> String {
-    id.to_string()[..7].to_owned()
-}
-
-/// The text of `path` as recorded in commit `id` (for tests and a later "see this version").
-pub fn file_at(git_dir: &Path, id: &str, path: &str) -> Result<Option<String>, String> {
-    let repo = Repository::open_bare(git_dir).map_err(e)?;
-    let obj = repo.revparse_single(id).map_err(e)?;
-    let tree = obj
-        .peel(ObjectType::Tree)
-        .map_err(e)?
-        .into_tree()
-        .map_err(|_| "no tree".to_owned())?;
-    let Ok(entry) = tree.get_path(Path::new(path)) else {
-        return Ok(None);
-    };
-    let blob = repo.find_blob(entry.id()).map_err(e)?;
-    Ok(std::str::from_utf8(blob.content()).ok().map(str::to_owned))
-}
-
-/// The user's own git, where a program started from the dock can find it. On macOS `/usr/bin/git`
-/// is only a stub that asks to install the developer tools, so it counts only when they're there.
-pub fn git_program() -> Option<PathBuf> {
-    let name = if cfg!(windows) { "git.exe" } else { "git" };
-    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
-        .map(|p| std::env::split_paths(&p).collect())
-        .unwrap_or_default();
-    for d in ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"] {
-        dirs.push(PathBuf::from(d));
-    }
-    dirs.into_iter().map(|d| d.join(name)).find(|p| {
-        p.is_file()
-            && (!cfg!(target_os = "macos")
-                || p != Path::new("/usr/bin/git")
-                || Path::new("/Library/Developer/CommandLineTools/usr/bin/git").exists()
-                || Path::new("/Applications/Xcode.app").exists())
-    })
-}
-
-/// Pushes the history to `remote` (a URL or path) with the user's git and credentials; never asks
-/// in a terminal. Returns git's own words when it fails.
-pub fn push(git_dir: &Path, remote: &str) -> Result<(), String> {
-    let git = git_program().ok_or("Pushing needs git on this computer: install it first.")?;
-    let _busy = BUSY.lock().unwrap_or_else(|e| e.into_inner());
-    let out = std::process::Command::new(git)
-        .arg(format!("--git-dir={}", git_dir.display()))
-        .args(["push", "--quiet", remote, &format!("{BRANCH}:{BRANCH}")])
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")
-        .stdin(std::process::Stdio::null())
-        .output()
-        .map_err(|err| err.to_string())?;
-    if out.status.success() {
-        Ok(())
-    } else {
-        let text = String::from_utf8_lossy(&out.stderr).trim().to_owned();
-        Err(if text.is_empty() {
-            "The push failed.".into()
-        } else {
-            text
-        })
     }
 }
 
