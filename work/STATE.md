@@ -6,8 +6,7 @@ Nothing in progress. F049 (ports and adapters) done; 0.2.0 drafted, not publishe
 F019 parked; F048 history journal is an idea (needs a decision first).
 
 ## Done 2026-12-14
-- F049 ports and adapters: core talks to git, mail, keychain, file watching only through
-  `ports/`; adapters in `crates/adapters`; e2e pins today (`AGENT_TODAY`).
+- F049 ports and adapters (`ports/`, `crates/adapters`); e2e pins today (`AGENT_TODAY`).
 
 ## Done earlier
 - F047 standalone duly, F046 core and cli crates, decision 0031 (server later), palette morph.
