@@ -192,17 +192,25 @@ fn an_email_goes_to_everyone_with_this_computers_name_kept_private() {
     assert!(mails[0].data.contains("filename=\"as-38-2026.pdf\""));
 }
 
-/// The core checks addresses itself (`check_mailbox`, `is_address`); this adapter's parser must
-/// agree, or an address the core accepts would fail only at sending.
+/// The core checks addresses itself (`check_mailbox`, `is_address`), before an invoice is
+/// numbered; this adapter parses them only when it sends. So whatever the core accepts, the mail
+/// library must accept too, or a number is used up by an email that can't go. On the usual
+/// addresses they agree both ways; on odd ones the core may refuse more, never less.
 #[test]
 fn the_cores_address_rules_agree_with_the_mail_library() {
     use duly_core::email::outgoing::{check_mailbox, is_address};
-    let cases = [
+    let usual = [
         "a@example.com",
+        "A.User@Example.COM",
         "first.last@example.co.uk",
         "x+tag@sub.example.com",
         "o'brien@example.ie",
         "user_name-1@example-shop.com",
+        "user@bücher.de",
+        "jos\u{e9}@example.com",
+        "jose\u{301}@example.com",
+        "x@a\u{301}.com",
+        "a@b_c.example",
         "\"quoted name\"@example.com",
         "a@[127.0.0.1]",
         "nobody",
@@ -218,21 +226,62 @@ fn the_cores_address_rules_agree_with_the_mail_library() {
         "a@exa mple.com",
         "a,b@example.com",
         "a<b@example.com",
+        "\"\"@example.com",
     ];
-    for c in cases {
+    let odd = [
+        "a@[]",
+        "a@exa\u{200b}mple.com",
+        "a@[::1]",
+        "a@[1.2.3]",
+        "\"a\\\"b\"@example.com",
+    ];
+    for c in usual {
         assert_eq!(is_address(c), c.parse::<lettre::Address>().is_ok(), "{c}");
     }
-    let boxes = [
+    for c in odd {
+        assert!(
+            !is_address(c) || c.parse::<lettre::Address>().is_ok(),
+            "the core accepts {c}"
+        );
+    }
+    let usual = [
         "Jane Doe <jane@example.com>",
         "\"Acme Studio\" <billing@example.com>",
         "\"Back\\\\slash\\\\\" <billing@example.com>",
+        "\"Doe, Jane\" <jane@example.com>",
+        "Doe, Jane <jane@example.com>",
+        "Jane \"J\" Doe <jane@example.com>",
+        "Jane (Work) <jane@example.com>",
+        "Jane [Acme] <jane@example.com>",
+        "Jane \\ Doe <jane@example.com>",
+        "J. R. Doe <jane@example.com>",
+        "Zoë Ångström <zoe@example.com>",
+        "< jane@example.com >",
         "<jane@example.com>",
         "jane@example.com",
         "Jane <nobody>",
         "Jane <jane@example.com",
         "Jane jane@example.com",
+        "Jane <jane@example.com> <x@example.com>",
+        "Jane: <jane@example.com>",
+        "Jane; <jane@example.com>",
     ];
-    for c in boxes {
+    for c in usual {
+        assert!(
+            check_mailbox(c).is_err() || mailbox(c).is_ok(),
+            "the core accepts {c}"
+        );
+    }
+    for c in [
+        "Jane Doe <jane@example.com>",
+        "\"Doe, Jane\" <jane@example.com>",
+        "Zoë Ångström <zoe@example.com>",
+        "<jane@example.com>",
+        "jane@example.com",
+        "Jane <nobody>",
+        "Jane \"J\" Doe <jane@example.com>",
+        "J. R. Doe <jane@example.com>",
+    ] {
         assert_eq!(check_mailbox(c).is_ok(), mailbox(c).is_ok(), "{c}");
     }
 }

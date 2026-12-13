@@ -461,17 +461,21 @@ fn nothing_is_numbered_when_the_email_cant_go() {
     assert!(e.contains("no email account"), "{e}");
     // An account, but a bad address.
     local_account(dir.path(), 25);
-    let bad = EmailMessage {
-        to: vec!["nobody".into()],
-        ..message()
-    };
-    assert!(
-        prepare(&bad)
-            .err()
-            .unwrap()
-            .to_string()
-            .contains("isn't an email address")
-    );
+    // A name the mail library refuses too, pasted from a mail client: refused before a number.
+    for to in ["nobody", "Jane (Work) <jane@example.com>", "\"\"@example.com"] {
+        let bad = EmailMessage {
+            to: vec![to.into()],
+            ..message()
+        };
+        assert!(
+            prepare(&bad)
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("isn't an email address"),
+            "{to}"
+        );
+    }
     let still = crate::invoices::load(&vault, &file.path, day("2026-12-08")).unwrap();
     assert!(still.invoice.is_draft(), "no number given");
 

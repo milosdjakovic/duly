@@ -20,3 +20,13 @@
   narrower frame from opacity 0.1 (seen at 0.24 under load); waiting for the results means none
   before 0, and the flow still fails on that behaviour — cost if wrong: none.
 - 2026-12-14: Left in the core: `cloud.rs` uses macOS's file manager (objc2) to bring back iCloud files the system evicted; it serves the folder vault and could become part of its adapter later.
+- 2026-12-14: Review: the core's address rules accepted names the mail library refuses
+  (`Jane (Work) <a@b.c>`), which would number an invoice and then not send it. Fixed: display
+  names are parsed word by word, combining marks and `_` in domains allowed, `""@x` refused; the
+  cross-check now requires "core accepts ⇒ library accepts" on odd inputs, equality on usual ones.
+  `after_change` got a core test with a recording `History`.
+- 2026-12-14: Ruling (review nit): "Pushed HH:MM" uses the time the change was recorded, not
+  after the push; at most a minute apart — cost if wrong: none.
+- 2026-12-14: Left for the server: `history::by_app` reads the vault folder with `std::fs` to
+  tell the app's writes from outside ones; a vault server's adapter would need it through the
+  port (or `VaultStore`). Not a regression; folder vaults only today.
