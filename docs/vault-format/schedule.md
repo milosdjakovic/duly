@@ -22,7 +22,7 @@ offset_days = 0                    # added to the rule's date, may be negative
 # issue_date = "period_end"        # short form, same as rule = "period_end"
 # The period end goes into supply_date either way (invoice.md), so nothing needs backdating.
 combine = false                    # false: one invoice per period; true: one invoice, a line per period
-mode = "draft"                     # draft | send (send automatically after generating)
+mode = "draft"                     # draft | send: kept for a vault server (decision 0031); the app never sends by itself
 
 [terms]                            # optional override
 type = "net"

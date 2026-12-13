@@ -44,7 +44,7 @@ Done when the first user can run their invoicing in it for real, installed like 
 
 Not in the first version: PDF import (F015; CSV import covers it), reports beyond Overview and
 the CSV export (F018), tray and notifications (F019), exchange rates for the VAT limit (F032
-step 5), issue-date rules and automatic sending (F013 later), and the list below.
+step 5), issue-date rules (F013 later); automatic sending only ever on a vault server (decision 0031), and the list below.
 
 ## Later (planned, not first version)
 OAuth email (Gmail, Microsoft), quotes, bank statement matching, payment links, other languages,
