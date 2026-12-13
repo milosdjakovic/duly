@@ -29,7 +29,6 @@ pub mod setup;
 pub mod tax;
 mod threshold;
 pub mod vault;
-pub mod watch;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod testing;

@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use notify::{RecursiveMode, Watcher};
 
-pub use crate::ports::{Change, Changes, Watching};
+pub use duly_core::ports::{Change, Changes, Watching};
 
 /// The [`Changes`] adapter for a vault folder: native file events, polling where there are none.
 pub struct FolderWatcher {

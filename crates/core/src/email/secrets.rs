@@ -1,13 +1,13 @@
-//! Where passwords live: the OS keychain, never the vault (decision 0025). Tests and the e2e run
-//! use a file or memory instead, so they never touch the real keychain.
+//! Where passwords live: never the vault (decision 0025). The keychain adapter is in
+//! `duly-adapters`; tests use [`Memory`].
 
-#[cfg(any(test, debug_assertions))]
+#[cfg(test)]
 use std::collections::BTreeMap;
-#[cfg(debug_assertions)]
-use std::path::PathBuf;
 
+#[cfg(test)]
 use super::fail;
 use crate::model::EmailAccount;
+#[cfg(test)]
 use crate::vault::Result;
 
 /// The keychain entries' service name.
@@ -23,82 +23,6 @@ pub fn key(account: &EmailAccount) -> String {
         account.username(),
         account.host.trim().to_lowercase()
     )
-}
-
-/// The system's: macOS Keychain, Windows Credential Manager, Secret Service on Linux. A debug
-/// build started with `AGENT_SECRETS=<file>` keeps them in that file instead (tests, e2e).
-pub fn system() -> Box<dyn Secrets> {
-    #[cfg(debug_assertions)]
-    if let Some(file) = std::env::var_os("AGENT_SECRETS") {
-        return Box::new(FileSecrets(PathBuf::from(file)));
-    }
-    Box::new(Keychain)
-}
-
-pub struct Keychain;
-
-fn keychain_error(e: keyring::Error) -> crate::vault::VaultError {
-    fail(format!("The system keychain refused: {e}"))
-}
-
-impl Secrets for Keychain {
-    fn get(&self, key: &str) -> Result<Option<String>> {
-        let entry = keyring::Entry::new(SERVICE, key).map_err(keychain_error)?;
-        match entry.get_password() {
-            Ok(p) => Ok(Some(p)),
-            Err(keyring::Error::NoEntry) => Ok(None),
-            Err(e) => Err(keychain_error(e)),
-        }
-    }
-    fn set(&self, key: &str, secret: &str) -> Result<()> {
-        keyring::Entry::new(SERVICE, key)
-            .and_then(|e| e.set_password(secret))
-            .map_err(keychain_error)
-    }
-    fn delete(&self, key: &str) -> Result<()> {
-        let entry = keyring::Entry::new(SERVICE, key).map_err(keychain_error)?;
-        match entry.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(e) => Err(keychain_error(e)),
-        }
-    }
-}
-
-/// A JSON file of key → password. Only for debug builds' tests and e2e runs.
-#[cfg(debug_assertions)]
-pub struct FileSecrets(pub PathBuf);
-
-#[cfg(debug_assertions)]
-impl FileSecrets {
-    fn read(&self) -> BTreeMap<String, String> {
-        std::fs::read_to_string(&self.0)
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default()
-    }
-    fn write(&self, all: &BTreeMap<String, String>) -> Result<()> {
-        let text = serde_json::to_string_pretty(all).map_err(|e| fail(e.to_string()))?;
-        std::fs::write(&self.0, text).map_err(|e| fail(e.to_string())) // allow-direct-write
-    }
-}
-
-#[cfg(debug_assertions)]
-impl Secrets for FileSecrets {
-    fn get(&self, key: &str) -> Result<Option<String>> {
-        Ok(self.read().get(key).cloned())
-    }
-    fn set(&self, key: &str, secret: &str) -> Result<()> {
-        let mut all = self.read();
-        all.insert(key.to_owned(), secret.to_owned());
-        self.write(&all)
-    }
-    fn delete(&self, key: &str) -> Result<()> {
-        let mut all = self.read();
-        if all.remove(key).is_some() {
-            self.write(&all)?;
-        }
-        Ok(())
-    }
 }
 
 /// Held in memory, for tests.

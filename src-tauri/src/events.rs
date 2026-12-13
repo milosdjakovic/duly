@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
 
-use crate::watch::{Change, Watching};
+use duly_core::ports::{Change, Watching};
 
 /// Files in the open vault changed outside the app (or were written by it: screens compare
 /// revisions). Vault-relative paths with `/`.

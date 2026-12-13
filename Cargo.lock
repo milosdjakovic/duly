@@ -1143,6 +1143,7 @@ dependencies = [
  "chrono",
  "deunicode",
  "dirs",
+ "duly-adapters",
  "duly-cli",
  "duly-core",
  "git2",
@@ -1175,6 +1176,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "duly-adapters"
+version = "0.2.0"
+dependencies = [
+ "chrono",
+ "duly-core",
+ "keyring",
+ "notify",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "duly-cli"
 version = "0.2.0"
 dependencies = [
@@ -1199,9 +1212,7 @@ dependencies = [
  "chrono",
  "deunicode",
  "git2",
- "keyring",
  "lettre",
- "notify",
  "objc2",
  "objc2-foundation",
  "pulldown-cmark",

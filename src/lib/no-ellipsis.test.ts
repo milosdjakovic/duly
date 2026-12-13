@@ -57,7 +57,7 @@ describe("UI text", () => {
 				return name.endsWith(".rs") && !/tests?\.rs$/.test(name) ? [path] : [];
 			});
 		// The desktop shell and the workspace's crates: the core's errors, the duly command's output.
-		const dirs = [["src-tauri", "src"], ["crates", "core", "src"], ["crates", "cli", "src"]];
+		const dirs = [["src-tauri", "src"], ["crates", "core", "src"], ["crates", "cli", "src"], ["crates", "adapters", "src"]];
 		const found = dirs.flatMap((dir) => rust(join(ROOT, "..", ...dir))).flatMap((path) =>
 			readFileSync(path, "utf8")
 				.split("\n")

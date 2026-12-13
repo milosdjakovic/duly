@@ -1,0 +1,25 @@
+[package]
+name = "duly-adapters"
+description = "The invoicing app's adapters: git history, SMTP, the keychain, file watching (decision 0032)."
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+
+[lib]
+name = "duly_adapters"
+
+[dependencies]
+duly-core = { path = "../core" }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+notify = "9.0.0"
+serde_json = "1"
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }
+
+[dev-dependencies]
+duly-core = { path = "../core", features = ["test-support"] }
+tempfile = "3"
+
+[lints]
+workspace = true

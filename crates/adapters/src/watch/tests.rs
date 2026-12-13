@@ -1,5 +1,5 @@
 use super::*;
-use crate::vault::VaultStore;
+use duly_core::vault::VaultStore;
 use std::fs;
 use std::sync::mpsc::Receiver;
 
@@ -120,10 +120,10 @@ fn a_burst_arrives_in_few_batches_and_hidden_files_are_dropped() {
 fn an_atomic_write_reports_the_file_not_its_temp() {
     let dir = tempfile::tempdir().unwrap();
     let (_w, rx) = watch(dir.path());
-    crate::vault::FileVault::open(dir.path())
+    duly_core::vault::FileVault::open(dir.path())
         .unwrap()
         .write(
-            &crate::vault::VaultPath::new("vault.toml").unwrap(),
+            &duly_core::vault::VaultPath::new("vault.toml").unwrap(),
             "x = 1\n",
         )
         .unwrap();

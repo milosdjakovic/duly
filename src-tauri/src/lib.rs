@@ -14,7 +14,6 @@ pub(crate) use duly_cli::agents;
 pub(crate) use duly_core::{
     blocks, clients, clock, config, conflicts, dashboard, email, export, history, identities,
     invoices, model, numbering, pdf, placeholders, schedules, services, session, setup, tax, vault,
-    watch,
 };
 
 /// Path of the generated TypeScript bindings, relative to `src-tauri/`.

@@ -7,7 +7,7 @@ use duly_core::ports::{Changes, History, Mailer, Secrets, Settings};
 
 /// Passwords: the system keychain (a file in debug runs started with `AGENT_SECRETS`).
 pub fn secrets() -> Box<dyn Secrets> {
-    crate::email::secrets::system()
+    duly_adapters::keychain::system()
 }
 
 /// Email: SMTP from the user's own account, its password from [`secrets`].
@@ -22,8 +22,8 @@ pub fn history(config_dir: &Path, vault: &Path) -> Box<dyn History> {
 
 /// Changes made to the open vault outside the app: watching its folder.
 pub fn changes() -> Box<dyn Changes> {
-    Box::new(crate::watch::FolderWatcher {
-        timing: crate::watch::Timing::APP,
+    Box::new(duly_adapters::watch::FolderWatcher {
+        timing: duly_adapters::watch::Timing::APP,
     })
 }
 
