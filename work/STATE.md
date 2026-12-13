@@ -2,8 +2,7 @@
 Updated: 2026-12-12
 
 ## Now
-Nothing in progress. F047 done (duly on its own: 5 platforms, install scripts, duly agents,
-Settings shows it); the Homebrew tap is its next step when asked. Nothing tagged or published.
+F049 — step 1: ports module (VaultStore, Secrets moved). F019 parked; F048 history journal is an idea.
 
 ## Done 2026-12-12
 - F047 standalone duly, F046 core and cli crates, decision 0031 (server later), palette morph.

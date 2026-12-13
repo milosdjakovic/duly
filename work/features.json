@@ -252,7 +252,8 @@
       "id": "F019",
       "area": "desktop",
       "title": "Tray icon, start at login, daily check, OS notifications",
-      "status": "todo",
+      "status": "later",
+      "note": "2026-12-13: parked by the user. Idea kept: option A (menu bar, a daily summary notification, each kind off by default), never sending anything (decision 0031).",
       "verify": [
         "notification for a due schedule"
       ],
@@ -512,6 +513,24 @@
       "verify": ["Standalone bin, same output", "duly agents needs a person to grant", "install.sh against a fake release", "Release workflow builds 5 archives", "Settings shows standalone duly"],
       "spec": "work/features/F047-standalone-duly/spec.md",
       "note": "User asked 2026-12-12; decision 0031."
+    },
+    {
+      "id": "F048",
+      "area": "vault",
+      "title": "Idea: vault history as a journal inside the vault (one new file per change, never edited), so it syncs with iCloud or Google Drive and every computer sees it; export to git",
+      "status": "maybe",
+      "verify": [],
+      "spec": null,
+      "note": "2026-12-13: an alternative to git history kept per computer (decision 0021). Needs a decision first."
+    },
+    {
+      "id": "F049",
+      "area": "platform",
+      "title": "Ports and adapters: the core reaches files, history, mail, passwords, changes, time and settings only through its own traits; adapters in crates/adapters; behaviour unchanged",
+      "status": "in_progress",
+      "verify": ["duly-core has no git2, lettre, keyring, notify or tauri dependency", "all tests and e2e pass", "duly output unchanged"],
+      "spec": "work/features/F049-ports-and-adapters/spec.md",
+      "note": "User asked 2026-12-13; decision 0032."
     }
   ]
 }

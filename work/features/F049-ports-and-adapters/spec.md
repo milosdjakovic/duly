@@ -1,0 +1,53 @@
+# F049 Ports and adapters
+
+## Goal
+The core reaches the outside world (files, history, mail, passwords, changes, time, settings) only
+through its own traits, so the vault server, a history journal (F048) or a web app later means
+writing an adapter, not changing the core. The app behaves exactly as before.
+
+## Approach
+Decision 0032: traits in `crates/core/src/ports/`, adapters in a new `crates/adapters`, each
+program wiring its own; moved one port per step, each step green (tests and e2e).
+
+## Scope
+- Ports: `VaultStore` and `Secrets` (exist, moved), `Clock`, `Mailer`, `History`, `Changes`, `Settings`.
+- `History` replaces the global hooks the file writer calls today; the shell and the command
+  record and push through the session, never `history::` directly.
+- `crates/adapters` (`duly-adapters`): the folder vault, git history, SMTP, the keychain, file
+  watching, the config file, the system clock.
+- Fakes for tests in `duly-core`'s `testing` (a fixed clock, a mailer that keeps what it was given,
+  history in memory).
+- The boundary test also fails when `duly-core` depends on `git2`, `lettre`, `keyring` or `notify`.
+
+## Out of scope
+- A history journal (F048), the server (0031), any new behaviour or UI.
+
+## Scenarios
+None new: behaviour is unchanged; every existing scenario's test still passes.
+
+## Acceptance
+- [ ] `duly-core`'s dependency tree has no `git2`, `lettre`, `keyring`, `notify` or `tauri*` (test).
+- [ ] Nothing outside `crates/adapters` calls git, SMTP, the keychain or the watcher (grep in the test).
+- [ ] The shell and the command build their adapters in one function each.
+- [ ] Core tests that sent mail or committed to git use the fakes, except the adapters' own tests.
+- [ ] `scripts/agent/check.sh` passes; `pnpm e2e` passes; `duly` output unchanged on the sample vault.
+
+## Review focus
+- History still records every save and every change made outside the app, with the same messages.
+- Push after each change still pushes, once, after the commit.
+- No port leaks an adapter type (a `git2::Oid`, a `lettre::Message`) into the core.
+- Startup and the watcher's timing unchanged (cloud folders that appear late).
+
+## Plan
+- [ ] 1. `ports` module: `VaultStore` and `Secrets` moved there (old paths re-exported).
+- [ ] 2. `Clock` port; the system clock and a fixed one.
+- [ ] 3. `Mailer` port; SMTP adapter; a fake for tests.
+- [ ] 4. `History` port; git adapter; no global hooks; shell and command through the session.
+- [ ] 5. `Changes` port; the watcher adapter.
+- [ ] 6. `Settings` port; the config file adapter.
+- [ ] 7. `crates/adapters`; the core drops the outside libraries; boundary test.
+- [ ] 8. Docs: architecture/ports-and-adapters.md, overview, storage, platforms.
+
+## Docs to update
+- `docs/architecture/ports-and-adapters.md` (new), `overview.md`, `storage.md`, `platforms.md`,
+  `src-tauri/AGENTS.md` (where adapters go), `docs/INDEX.md`.
