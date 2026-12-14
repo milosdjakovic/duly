@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
 	import { commands, errorText, type Invoice } from "$lib/api";
-	import { Button, Dialog, Input, TagInput, Textarea } from "$lib/ui";
+	import { Button, Dialog, Input, Tabs, TagInput, Textarea } from "$lib/ui";
 	import PdfPages from "./PdfPages.svelte";
 
 	export type Message = {
@@ -134,24 +134,18 @@
 
 <Dialog bind:open class="sm:max-w-3xl" {title} {description}>
 	<div class="flex flex-col gap-4">
-		<div role="tablist" aria-label="Send" class="flex w-fit gap-1 rounded-full bg-muted p-1">
-			{#each TABS as t (t.id)}
-				<button
-					type="button"
-					role="tab"
-					aria-selected={tab === t.id}
-					class={[
-						"h-8 rounded-full border px-3 text-sm whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-						tab === t.id
-							? "surface-item glass-rim text-foreground"
-							: "border-transparent text-muted-foreground hover:bg-hover hover:text-foreground",
-					]}
-					onclick={() => (t.id === "preview" ? showPreview() : (tab = t.id))}
-				>
-					{t.label}
-				</button>
-			{/each}
-		</div>
+		<Tabs
+			label="Send"
+			items={TABS}
+			value={tab}
+			onchange={(id) => {
+				if (id === "preview") {
+					showPreview();
+					return false;
+				}
+				tab = id as Tab;
+			}}
+		/>
 
 		{#if error}
 			<p role="alert" class="rounded-md border border-destructive/40 p-3 text-sm text-destructive">

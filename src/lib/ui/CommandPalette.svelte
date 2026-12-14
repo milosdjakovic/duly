@@ -252,8 +252,10 @@
 								class={[
 									query && open && "opacity-0",
 									!open && "transition-opacity duration-240 ease-slide",
-								]}>{trigger}</span
+								]}
 							>
+								{trigger}
+							</span>
 						{:else}
 							<span data-state={phase} class={["absolute", fadeOut]}>{trigger}</span>
 						{/if}

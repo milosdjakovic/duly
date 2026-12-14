@@ -13,7 +13,8 @@ mod wiring;
 pub(crate) use duly_cli::agents;
 pub(crate) use duly_core::{
     blocks, clients, clock, config, conflicts, dashboard, email, export, history, identities,
-    invoices, model, numbering, pdf, placeholders, schedules, services, session, setup, tax, vault,
+    invoices, model, numbering, pdf, placeholders, reports, schedules, services, session, setup,
+    tax, vault,
 };
 
 /// Path of the generated TypeScript bindings, relative to `src-tauri/`.
@@ -84,6 +85,11 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::send_invoice,
             commands::record_payment,
             commands::dashboard,
+            commands::report_periods,
+            commands::report_income,
+            commands::report_unpaid,
+            commands::report_tax,
+            commands::export_report_csv,
             commands::list_schedules,
             commands::read_schedule,
             commands::save_schedule,

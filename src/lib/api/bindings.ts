@@ -100,6 +100,16 @@ export const commands = {
 	recordPayment: (path: string, base: string, payment: NewPayment_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<InvoiceSave_Serialize>("record_payment", { path, base, payment }, options),
 	/**  The dashboard (F014): what to bill and send, who owes what, the year in numbers. */
 	dashboard: (options?: InvokeOptions) => __TAURI_INVOKE<Dashboard_Serialize>("dashboard", undefined, options),
+	/**  The periods Reports offers by name, worked out from today (F018). */
+	reportPeriods: (options?: InvokeOptions) => __TAURI_INVOKE<NamedPeriod[]>("report_periods", undefined, options),
+	/**  Billed and received in the filter's period, by month and client (F018). */
+	reportIncome: (filter: ReportFilter_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Income>("report_income", { filter }, options),
+	/**  What each client owes today, by how late (F018). */
+	reportUnpaid: (filter: ReportFilter_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Unpaid_Serialize>("report_unpaid", { filter }, options),
+	/**  Tax on what was supplied in the period, per company and rate (F018). */
+	reportTax: (filter: ReportFilter_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TaxReport>("report_tax", { filter }, options),
+	/**  A report as CSV in `folder` (F018). Returns the file's path. */
+	exportReportCsv: (kind: ReportKind, filter: ReportFilter_Deserialize, folder: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("export_report_csv", { kind, filter, folder }, options),
 	/**  Every schedule, with the periods it has to bill today (F013). */
 	listSchedules: (options?: InvokeOptions) => __TAURI_INVOKE<ScheduleCard_Serialize[]>("list_schedules", undefined, options),
 	readSchedule: (slug: string, options?: InvokeOptions) => __TAURI_INVOKE<ScheduleFile_Serialize>("read_schedule", { slug }, options),
@@ -1660,6 +1670,25 @@ export type ImportRow_Serialize = {
 	problem: string | null,
 };
 
+export type Income = {
+	/**  Every month of the period, for each currency with anything in it. */
+	by_month: IncomeRow[],
+	by_client: IncomeRow[],
+	/**  One per currency; `label` is "Total". */
+	totals: IncomeRow[],
+};
+
+/**  One row of Income: a month or a client, in one currency. */
+export type IncomeRow = {
+	/**  "Mar 2026", or the client's name. */
+	label: string,
+	currency: string,
+	billed: number | null,
+	received: number | null,
+	/**  Invoices billed (credit notes not counted). */
+	invoices: number,
+};
+
 /**
  *  Only what was typed is stored on a draft; issuing fills in the rest (number, snapshot, blocks,
  *  tax, totals), and from then on the file is what prints.
@@ -2227,6 +2256,14 @@ export type Missing = {
 	currency: string,
 };
 
+/**  A period the filter offers by name. */
+export type NamedPeriod = {
+	id: string,
+	label: string,
+	from: string,
+	to: string,
+};
+
 /**  Why a number can't be given yet. */
 export type Need = Need_Serialize | Need_Deserialize;
 
@@ -2588,6 +2625,30 @@ export type RecentEntry = {
 	/**  The folder isn't there now (moved, drive not connected). */
 	missing: boolean,
 };
+
+/**  What a report counts: a period (both days included), and one company or client, or all. */
+export type ReportFilter = ReportFilter_Serialize | ReportFilter_Deserialize;
+
+/**  What a report counts: a period (both days included), and one company or client, or all. */
+export type ReportFilter_Deserialize = {
+	/**  `YYYY-MM-DD`. */
+	from: string,
+	to: string,
+	company?: string | null,
+	client?: string | null,
+};
+
+/**  What a report counts: a period (both days included), and one company or client, or all. */
+export type ReportFilter_Serialize = {
+	/**  `YYYY-MM-DD`. */
+	from: string,
+	to: string,
+	company: string | null,
+	client: string | null,
+};
+
+/**  Which report, for CSV. */
+export type ReportKind = "income" | "unpaid" | "tax";
 
 export type SaveResult = { result: "saved"; slug: string; revision: string } | 
 /**  The file changed on disk since it was opened (or was deleted). Nothing was written. */
@@ -3115,6 +3176,25 @@ export type TaxPresets_Serialize = {
 	thresholds: TaxThreshold_Serialize[],
 };
 
+export type TaxReport = {
+	rows: TaxRow[],
+};
+
+/**  Tax of one company in one currency at one category and rate. */
+export type TaxRow = {
+	company: string,
+	company_name: string,
+	currency: string,
+	/**  EN 16931 category (S, Z, E, AE, O and so on). */
+	category: string,
+	rate_bp: number,
+	/**  The labels of the tax codes that gave it. */
+	codes: string[],
+	invoices: number,
+	base: number | null,
+	tax: number | null,
+};
+
 /**  `tax.toml` opened for editing. A missing file is an empty one. */
 export type TaxState = TaxState_Serialize | TaxState_Deserialize;
 
@@ -3300,6 +3380,51 @@ export type Totals_Serialize = {
 	subtotal: number | null,
 	tax: number | null,
 	total: number | null,
+};
+
+export type Unpaid = Unpaid_Serialize | Unpaid_Deserialize;
+
+/**  What one client owes in one currency, by how late. */
+export type UnpaidRow = UnpaidRow_Serialize | UnpaidRow_Deserialize;
+
+/**  What one client owes in one currency, by how late. */
+export type UnpaidRow_Deserialize = {
+	client_name: string,
+	/**  The client's slug, to open their invoices; none for the totals. */
+	client?: string | null,
+	currency: string,
+	/**  In the order of [`AGE_GROUPS`]. */
+	groups: (number | null)[],
+	owed: number | null,
+	invoices: number,
+};
+
+/**  What one client owes in one currency, by how late. */
+export type UnpaidRow_Serialize = {
+	client_name: string,
+	/**  The client's slug, to open their invoices; none for the totals. */
+	client: string | null,
+	currency: string,
+	/**  In the order of [`AGE_GROUPS`]. */
+	groups: (number | null)[],
+	owed: number | null,
+	invoices: number,
+};
+
+export type Unpaid_Deserialize = {
+	as_of: string,
+	groups: string[],
+	rows: UnpaidRow_Deserialize[],
+	/**  One per currency; `client_name` is "Total". */
+	totals: UnpaidRow_Deserialize[],
+};
+
+export type Unpaid_Serialize = {
+	as_of: string,
+	groups: string[],
+	rows: UnpaidRow_Serialize[],
+	/**  One per currency; `client_name` is "Total". */
+	totals: UnpaidRow_Serialize[],
 };
 
 /**  One company's limit and where it stands. */

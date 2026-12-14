@@ -7,7 +7,7 @@
   <TagInput label="Tags" bind:values={tags} description="For finding clients." />
 -->
 <script lang="ts">
-	import { X } from "@lucide/svelte";
+	import Chip from "./Chip.svelte";
 	import Field, { describedBy } from "./Field.svelte";
 
 	let {
@@ -83,19 +83,12 @@
 		class="flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-field border border-field-border bg-field px-1.5 py-1 transition-[color,box-shadow] focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50"
 	>
 		{#each values as value, i (i)}
-			<span
-				class="flex items-center gap-1 rounded-full border border-border py-0.5 pr-1 pl-2.5 text-xs"
+			<Chip
+				removeLabel="Remove {value} from {name}"
+				onremove={() => set(values.filter((_, j) => j !== i))}
 			>
 				{value}
-				<button
-					type="button"
-					class="rounded-full p-0.5 hover:bg-muted"
-					aria-label="Remove {value} from {name}"
-					onclick={() => set(values.filter((_, j) => j !== i))}
-				>
-					<X class="size-3" />
-				</button>
-			</span>
+			</Chip>
 		{/each}
 		<!-- svelte-ignore a11y_autofocus -->
 		<input

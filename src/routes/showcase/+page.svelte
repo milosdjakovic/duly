@@ -22,6 +22,7 @@
 		Button,
 		ButtonGroup,
 		Checkbox,
+		Chip,
 		Combobox,
 		CommandPalette,
 		Dialog,
@@ -33,7 +34,9 @@
 		Menu,
 		MorphText,
 		Select,
+		SidebarItem,
 		Switch,
+		Tabs,
 		TagInput,
 		Textarea,
 	} from "$lib/ui";
@@ -54,6 +57,9 @@
 	let currency = $state("EUR");
 	let country = $state("");
 	let tags = $state(["retainer", "eu"]);
+	let chips = $state(["EUR", "USD", "RSD"]);
+	let shown = $state("overview");
+	let tab = $state("income");
 	let checked = $state(true);
 	let on = $state(true);
 	let dialog = $state(false);
@@ -99,13 +105,24 @@
 		{
 			level: "Atoms",
 			about: "The smallest parts: one control or mark, not broken down further.",
-			entries: ["Button", "Keys", "Checkbox", "Switch", "MorphText", "HelpButton", "Loading"],
+			entries: [
+				"Button",
+				"Keys",
+				"Checkbox",
+				"Switch",
+				"Chip",
+				"SidebarItem",
+				"MorphText",
+				"HelpButton",
+				"Loading",
+			],
 		},
 		{
 			level: "Molecules",
 			about: "A few atoms working as one: a label, a control and its note; a button and its list.",
 			entries: [
 				"ButtonGroup",
+				"Tabs",
 				"Input",
 				"Textarea",
 				"TagInput",
@@ -201,9 +218,62 @@
 	{@render entry("Keys", "A shortcut as keycaps, one per key.", keys)}
 	{@render entry("Checkbox", "One on/off choice inside a form.", checkboxes)}
 	{@render entry("Switch", "A setting that acts at once, the switch at the row's end.", switches)}
+	{@render entry("Chip", "A small value with a button to remove it.", chipList)}
+	{@render entry(
+		"SidebarItem",
+		"A section in the sidebar; in the rail only its icon, growing to its name on hover.",
+		sidebarItems,
+	)}
 	{@render entry("MorphText", "A label that morphs when it changes (click it).", morphText)}
 	{@render entry("HelpButton", "A round ? whose tooltip explains a screen.", help)}
 	{@render entry("Loading", "A spinner, shown only after a moment.", loading)}
+{/snippet}
+
+{#snippet chipList()}
+	<div class="flex flex-wrap items-center gap-1.5">
+		{#each chips as c (c)}
+			<Chip removeLabel="Remove {c}" onremove={() => (chips = chips.filter((x) => x !== c))}>
+				{c}
+			</Chip>
+		{/each}
+		{#if !chips.length}
+			<Button variant="secondary" onclick={() => (chips = ["EUR", "USD", "RSD"])}>Put back</Button>
+		{/if}
+	</div>
+{/snippet}
+{#snippet sidebarItems()}
+	<div class="flex gap-6">
+		<div class="flex w-48 flex-col gap-1 rounded-md bg-sidebar p-2">
+			<SidebarItem
+				label="Overview"
+				icon={FolderOpen}
+				selected={shown === "overview"}
+				onclick={() => (shown = "overview")}
+			/>
+			<SidebarItem
+				label="Clients"
+				icon={Users}
+				selected={shown === "clients"}
+				onclick={() => (shown = "clients")}
+			/>
+		</div>
+		<div class="flex w-13 flex-col gap-1 rounded-md bg-sidebar p-2">
+			<SidebarItem
+				rail
+				label="Overview"
+				icon={FolderOpen}
+				selected={shown === "overview"}
+				onclick={() => (shown = "overview")}
+			/>
+			<SidebarItem
+				rail
+				label="Clients"
+				icon={Users}
+				selected={shown === "clients"}
+				onclick={() => (shown = "clients")}
+			/>
+		</div>
+	</div>
 {/snippet}
 
 {#snippet buttons()}
@@ -259,6 +329,7 @@
 		"Buttons as one pill; each part highlights to the edge.",
 		buttonGroups,
 	)}
+	{@render entry("Tabs", "One of a few views; arrow keys move between them.", tabsList)}
 	{@render entry(
 		"Input",
 		"Label above, the field, a note or an error below; placeholders with / or the label's button.",
@@ -280,6 +351,17 @@
 	{@render entry("Disclosure", "A part that opens when its summary is clicked.", disclosures)}
 {/snippet}
 
+{#snippet tabsList()}
+	<Tabs
+		label="Reports"
+		items={[
+			{ id: "income", label: "Income" },
+			{ id: "unpaid", label: "Unpaid" },
+			{ id: "tax", label: "Tax" },
+		]}
+		bind:value={tab}
+	/>
+{/snippet}
 {#snippet buttonGroups()}
 	<div class="flex items-center gap-3">
 		<ButtonGroup label="History">

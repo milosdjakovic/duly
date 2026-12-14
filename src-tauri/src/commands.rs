@@ -17,6 +17,7 @@ use crate::model::{
     Block, Client, ClientRate, Identity, Invoice, Line, Period, Service, TaxCode, TaxFile,
 };
 use crate::numbering::FirstNumber;
+use crate::reports;
 use crate::schedules;
 use crate::services::{
     self, ClientPrice, LineDefaults, ServiceCards, ServiceDeleteResult, ServiceFile,
@@ -828,19 +829,7 @@ pub async fn export_invoices_csv(
         day_arg(&to)?,
         today(),
     )?;
-    let dir = std::path::Path::new(&folder);
-    let stem = format!("invoices {from} to {to}");
-    let mut target = dir.join(format!("{stem}.csv"));
-    let mut n = 2;
-    while target.exists() {
-        target = dir.join(format!("{stem} ({n}).csv"));
-        n += 1;
-    }
-    crate::vault::atomic_write(&target, csv.as_bytes()).map_err(|e| VaultError::Io {
-        path: target.display().to_string(),
-        message: e.to_string(),
-    })?;
-    Ok(target.display().to_string())
+    save_new(&folder, &format!("invoices {from} to {to}"), &csv)
 }
 
 /// The PDFs of sent invoices issued from `from` to `to`, into `folder` (F017).
@@ -1596,6 +1585,81 @@ pub async fn prepare_invoice_email(
 #[specta::specta]
 pub async fn dashboard(state: AppState<'_>) -> Result<crate::dashboard::Dashboard> {
     crate::dashboard::build(&lock(&state).records()?, today())
+}
+
+/// The periods Reports offers by name, worked out from today (F018).
+#[tauri::command]
+#[specta::specta]
+pub async fn report_periods() -> Result<Vec<reports::NamedPeriod>> {
+    Ok(reports::periods(today()))
+}
+
+/// Billed and received in the filter's period, by month and client (F018).
+#[tauri::command]
+#[specta::specta]
+pub async fn report_income(
+    state: AppState<'_>,
+    filter: reports::ReportFilter,
+) -> Result<reports::Income> {
+    reports::income(&lock(&state).records()?, &filter, today())
+}
+
+/// What each client owes today, by how late (F018).
+#[tauri::command]
+#[specta::specta]
+pub async fn report_unpaid(
+    state: AppState<'_>,
+    filter: reports::ReportFilter,
+) -> Result<reports::Unpaid> {
+    reports::unpaid(&lock(&state).records()?, &filter, today())
+}
+
+/// Tax on what was supplied in the period, per company and rate (F018).
+#[tauri::command]
+#[specta::specta]
+pub async fn report_tax(
+    state: AppState<'_>,
+    filter: reports::ReportFilter,
+) -> Result<reports::TaxReport> {
+    reports::tax(&lock(&state).records()?, &filter, today())
+}
+
+/// A report as CSV in `folder` (F018). Returns the file's path.
+#[tauri::command]
+#[specta::specta]
+pub async fn export_report_csv(
+    state: AppState<'_>,
+    kind: reports::ReportKind,
+    filter: reports::ReportFilter,
+    folder: String,
+) -> Result<String> {
+    let csv = reports::csv(&lock(&state).records()?, kind, &filter, today())?;
+    let name = match kind {
+        reports::ReportKind::Income => "income",
+        reports::ReportKind::Unpaid => "unpaid",
+        reports::ReportKind::Tax => "tax",
+    };
+    let stem = match kind {
+        reports::ReportKind::Unpaid => format!("{name} {}", today().format("%Y-%m-%d")),
+        _ => format!("{name} {} to {}", filter.from, filter.to),
+    };
+    save_new(&folder, &stem, &csv)
+}
+
+/// Writes `text` as `<stem>.csv` in `folder`, numbering the name when one is there.
+fn save_new(folder: &str, stem: &str, text: &str) -> Result<String> {
+    let dir = std::path::Path::new(folder);
+    let mut target = dir.join(format!("{stem}.csv"));
+    let mut n = 2;
+    while target.exists() {
+        target = dir.join(format!("{stem} ({n}).csv"));
+        n += 1;
+    }
+    crate::vault::atomic_write(&target, text.as_bytes()).map_err(|e| VaultError::Io {
+        path: target.display().to_string(),
+        message: e.to_string(),
+    })?;
+    Ok(target.display().to_string())
 }
 
 /// Every schedule, with the periods it has to bill today (F013).

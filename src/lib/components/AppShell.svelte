@@ -42,7 +42,7 @@
 		Settings,
 		Users,
 	} from "@lucide/svelte";
-	import { Button, HelpButton, MorphText } from "$lib/ui";
+	import { Button, HelpButton, MorphText, SidebarItem } from "$lib/ui";
 	import { fade } from "svelte/transition";
 	import NavButtons from "./NavButtons.svelte";
 	import { IMPORT, NEW } from "./history.svelte";
@@ -352,43 +352,15 @@
 />
 
 {#snippet item(target: NavItem)}
-	{@const selected = section === target.id}
-	<button
-		type="button"
-		aria-current={selected ? "page" : undefined}
-		aria-label={rail ? target.label : undefined}
-		class={[
-			// Same layout in the rail and full: the icon sits where the rail centres it (9 px + 1 px
-			// border inside a 36 px item), so it never moves while the width animates.
-			"flex h-9 w-full min-w-0 shrink-0 items-center gap-2 overflow-hidden rounded-full border pr-control pl-2.25 text-left text-sm whitespace-nowrap",
-			"group focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none",
-			// Rail: hovering (or focusing) an icon grows it to fit its name, floating over the pane.
-			// Leaving shrinks it first; the name and the pill fade only after (rail-peek, app.css).
-			rail && "rail-peek relative z-20 hover:w-(--fit) focus-visible:w-(--fit)",
-			selected
-				? "tab"
-				: rail
-					? "border-transparent text-sidebar-foreground/80 hover:surface-item hover:glass-rim hover:text-foreground"
-					: "border-transparent text-sidebar-foreground/80 hover:bg-sidebar-hover",
-		]}
+	<SidebarItem
+		label={target.label}
+		icon={target.icon}
+		selected={section === target.id}
+		{rail}
 		onclick={() => pick(target.id)}
 		onpointerenter={fit}
 		onfocus={fit}
-	>
-		<target.icon class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-		<span
-			class={[
-				"min-w-0 clip-end transition-opacity duration-100 ease-out",
-				// Hidden in the rail, but only once the width has finished shrinking (collapsing
-				// the sidebar, or leaving a grown item); shown at once.
-				rail &&
-					"opacity-0 delay-240 group-hover:opacity-100 group-hover:delay-0 group-focus-visible:opacity-100 group-focus-visible:delay-0",
-			]}
-			aria-hidden={rail ? "true" : undefined}
-		>
-			{target.label}
-		</span>
-	</button>
+	/>
 {/snippet}
 
 <div class="relative flex h-full flex-col bg-sidebar bg-(image:--sidebar-gradient)">

@@ -13,6 +13,7 @@
 	import CountryGroups from "./blocks/CountryGroups.svelte";
 	import EmailSettings from "./email/EmailSettings.svelte";
 	import EmailTemplates from "./email/EmailTemplates.svelte";
+	import { Tabs } from "$lib/ui";
 	import { SETTINGS_TABS, useShell, type SettingsTab } from "./shell.svelte";
 	import TaxSettings from "./tax/TaxSettings.svelte";
 	import VaultSettings from "./VaultSettings.svelte";
@@ -29,53 +30,23 @@
 
 	const TABS = SETTINGS_TABS;
 
-	async function pick(id: SettingsTab) {
-		if (id === tab) return;
-		if (shell?.guard && !(await shell.guard())) return;
-		if (shell) shell.settingsTab = id;
-		else own = id;
-	}
-
-	/** Arrow keys move between tabs, as in any tab list. */
-	function onkeydown(e: KeyboardEvent) {
-		const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-		if (!step) return;
-		e.preventDefault();
-		const at = TABS.findIndex((t) => t.id === tab);
-		const next = TABS[(at + step + TABS.length) % TABS.length];
-		pick(next.id).then(() => document.getElementById(`settings-tab-${next.id}`)?.focus());
+	/** Switching tabs asks the tab editing something first. */
+	async function pick(id: string) {
+		if (shell?.guard && !(await shell.guard())) return false;
+		if (shell) shell.settingsTab = id as SettingsTab;
+		else own = id as SettingsTab;
 	}
 </script>
 
 <div class="flex flex-col gap-6">
-	<div
-		role="tablist"
-		aria-label="Settings"
-		tabindex="-1"
-		class="flex w-fit flex-wrap gap-1 rounded-full bg-muted p-1"
-		{onkeydown}
-	>
-		{#each TABS as t (t.id)}
-			{@const selected = t.id === tab}
-			<button
-				type="button"
-				role="tab"
-				id="settings-tab-{t.id}"
-				aria-selected={selected}
-				aria-controls="settings-panel"
-				tabindex={selected ? 0 : -1}
-				class={[
-					"h-8 rounded-full border px-3 text-sm whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-					selected
-						? "surface-item glass-rim text-foreground"
-						: "border-transparent text-muted-foreground hover:bg-hover hover:text-foreground",
-				]}
-				onclick={() => pick(t.id)}
-			>
-				{t.label}
-			</button>
-		{/each}
-	</div>
+	<Tabs
+		label="Settings"
+		items={TABS}
+		value={tab}
+		onchange={pick}
+		controls="settings-panel"
+		id="settings-tab"
+	/>
 
 	<div id="settings-panel" role="tabpanel" aria-labelledby="settings-tab-{tab}">
 		{#if tab === "vault"}

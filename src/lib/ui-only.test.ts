@@ -32,7 +32,8 @@ function find(pattern: RegExp) {
 
 describe("App screens", () => {
 	it("use our components, never raw controls", () => {
-		expect(find(/<(button|input|select|textarea|dialog)[\s>]/)).toEqual([]);
+		// A tag may end its line, its attributes on the lines below.
+		expect(find(/<(button|input|select|textarea|dialog)([\s>]|$)/)).toEqual([]);
 	});
 
 	it("show loading with the Loading spinner, never a written line", () => {

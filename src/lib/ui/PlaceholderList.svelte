@@ -18,9 +18,7 @@
 		anchor instanceof HTMLInputElement || anchor instanceof HTMLTextAreaElement ? anchor : null,
 	);
 	const atSlash = $derived(
-		field
-			? { getBoundingClientRect: () => caretRect(field, Math.max(picker.at, 0)) }
-			: anchor,
+		field ? { getBoundingClientRect: () => caretRect(field, Math.max(picker.at, 0)) } : anchor,
 	);
 </script>
 

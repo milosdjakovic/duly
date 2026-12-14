@@ -23,3 +23,6 @@ export { default as Keys } from "./Keys.svelte";
 export { default as Key } from "./Key.svelte";
 export { default as Switch } from "./Switch.svelte";
 export { default as Disclosure } from "./Disclosure.svelte";
+export { default as Tabs, type TabItem } from "./Tabs.svelte";
+export { default as Chip } from "./Chip.svelte";
+export { default as SidebarItem } from "./SidebarItem.svelte";

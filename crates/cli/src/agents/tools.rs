@@ -107,6 +107,25 @@ pub const TOOLS: &[Tool] = &[
         writes: false,
     },
     Tool {
+        name: "report",
+        description: "A report for a period (this year when none): income (billed and received by month and client), unpaid (what each client owes by how late, today) or tax (per company and rate, by date of supply). As JSON, or as the app's CSV with format csv. Amounts in minor units in JSON.",
+        schema: || {
+            json!({
+                "type": "object",
+                "properties": {
+                    "kind": { "type": "string", "enum": ["income", "unpaid", "tax"] },
+                    "from": { "type": "string", "description": "First day, YYYY-MM-DD" },
+                    "to": { "type": "string", "description": "Last day, YYYY-MM-DD" },
+                    "company": { "type": "string", "description": "Only this company (its slug)" },
+                    "client": { "type": "string", "description": "Only this client (its slug)" },
+                    "format": { "type": "string", "enum": ["json", "csv"] }
+                },
+                "required": ["kind"]
+            })
+        },
+        writes: false,
+    },
+    Tool {
         name: "create_draft",
         description: "Prepares a draft invoice for a client. Lines come from a service (by slug) or are written out; amounts in minor units (cents). The user checks and sends it in the app.",
         schema: || {
@@ -293,6 +312,7 @@ pub fn call(
                 format!("Exported invoices {from} to {to}"),
             ))
         }
+        "report" => report(vault, args, today),
         "create_draft" => create_draft(vault, args, now, today),
         "bill_schedule" => {
             let slug = text_arg(args, "schedule")?;
@@ -572,4 +592,43 @@ fn create_draft(
         }
         InvoiceSave::ChangedOnDisk => Err("The draft changed while it was made; try again.".into()),
     }
+}
+
+/// `report`: one of the app's reports (F018), as JSON or CSV.
+fn report(vault: &Vault, args: &Value, today: NaiveDate) -> Result<(Value, String), String> {
+    use crate::reports::{self, ReportFilter, ReportKind};
+    let e = |e: crate::vault::VaultError| e.to_string();
+    let text = |key: &str| args.get(key).and_then(Value::as_str).map(str::to_owned);
+    let year = reports::periods(today)
+        .into_iter()
+        .find(|p| p.id == "this-year")
+        .ok_or("No period for this year.")?;
+    let filter = ReportFilter {
+        from: text("from").unwrap_or(year.from),
+        to: text("to").unwrap_or(year.to),
+        company: text("company"),
+        client: text("client"),
+    };
+    let kind = text_arg(args, "kind")?;
+    let k = match kind {
+        "income" => ReportKind::Income,
+        "unpaid" => ReportKind::Unpaid,
+        "tax" => ReportKind::Tax,
+        other => {
+            return Err(format!(
+                "There's no report \"{other}\": income, unpaid or tax."
+            ));
+        }
+    };
+    let said = format!("Read the {kind} report, {} to {}", filter.from, filter.to);
+    if text("format").as_deref() == Some("csv") {
+        let csv = reports::csv(vault, k, &filter, today).map_err(e)?;
+        return Ok((Value::String(csv), said));
+    }
+    let v = match k {
+        ReportKind::Income => json_of(&reports::income(vault, &filter, today).map_err(e)?)?,
+        ReportKind::Unpaid => json_of(&reports::unpaid(vault, &filter, today).map_err(e)?)?,
+        ReportKind::Tax => json_of(&reports::tax(vault, &filter, today).map_err(e)?)?,
+    };
+    Ok((v, said))
 }

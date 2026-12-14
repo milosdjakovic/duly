@@ -111,7 +111,11 @@
 			aria-describedby={describedBy(id, description, error)}
 			class="flex min-h-9 w-full items-center justify-between gap-2 py-1.5 rounded-field border border-transparent bg-control pr-2.25 pl-control text-left text-sm outline-none hover:bg-control-hover focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
 		>
-			<span class={["min-w-0 flex-1 text-left whitespace-normal", !shown && "text-muted-foreground"]}>{shown || placeholder}</span>
+			<span
+				class={["min-w-0 flex-1 text-left whitespace-normal", !shown && "text-muted-foreground"]}
+			>
+				{shown || placeholder}
+			</span>
 			<ChevronsUpDown class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
 		</Popover.Trigger>
 		<Popover.Content

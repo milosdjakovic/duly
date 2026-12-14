@@ -68,3 +68,9 @@ Then it downloads my platform's archive, checks its checksum, installs `duly` in
 Given `duly` on my PATH is a standalone install, not the app's link
 When I open Settings → Agents
 Then it shows that `duly`, its path and version, and offers no install over it
+
+### AGENT-12 An agent reads the reports, even with read-only access · auto
+Given agents may only read the vault
+When an agent asks for the income, unpaid or tax report, as JSON or as CSV
+Then it gets the report the app shows, for this year when it names no period, and nothing in the
+vault changes

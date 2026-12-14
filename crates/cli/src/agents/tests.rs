@@ -129,6 +129,7 @@ fn no_tool_sends_numbers_or_locks() {
             "get_invoice",
             "list_schedules",
             "invoices_csv",
+            "report",
             "create_draft",
             "bill_schedule",
             "import_guide",
@@ -638,4 +639,47 @@ fn a_duly_that_never_answers_doesnt_hold_the_app_up() {
         started.elapsed()
     );
     assert_eq!((s.state.as_str(), s.version.as_str()), ("standalone", ""));
+}
+
+// scenario: AGENT-12
+#[test]
+fn an_agent_reads_the_reports_with_read_only_access() {
+    let (dir, vault) = sample();
+    let cfg = tempfile::tempdir().unwrap();
+    config(cfg.path(), dir.path(), true, "read");
+    let before = invoices::list(&vault, day("2026-12-09")).unwrap();
+    let (code, out) = cli(&["report", "--kind", "income"], cfg.path());
+    assert_eq!(code, 0, "{out}");
+    let r: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        r["by_month"].as_array().map(Vec::len),
+        Some(0),
+        "nothing sent yet: {out}"
+    );
+    let (code, out) = cli(
+        &["report", "--kind", "unpaid", "--format", "csv"],
+        cfg.path(),
+    );
+    assert_eq!(code, 0, "{out}");
+    assert!(out.starts_with("client,currency,Not due yet,"), "{out}");
+    let (code, out) = cli(
+        &[
+            "report",
+            "--kind",
+            "tax",
+            "--from",
+            "2026-01-01",
+            "--to",
+            "2026-03-31",
+        ],
+        cfg.path(),
+    );
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(
+        serde_json::from_str::<Value>(&out).unwrap()["rows"],
+        json!([])
+    );
+    let (code, _) = cli(&["report", "--kind", "profit"], cfg.path());
+    assert_ne!(code, 0, "no such report");
+    assert_eq!(invoices::list(&vault, day("2026-12-09")).unwrap(), before);
 }

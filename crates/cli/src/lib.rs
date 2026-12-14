@@ -6,8 +6,8 @@ mod wiring;
 
 // The core's modules, reachable as `crate::…` in the agents' code like before the split.
 pub(crate) use duly_core::{
-    clients, config, dashboard, export, history, invoices, model, money, records, schedules,
-    services, vault,
+    clients, config, dashboard, export, history, invoices, model, money, records, reports,
+    schedules, services, vault,
 };
 
 /// `duly <command>` and `duly mcp` (F033): run without the window and return the exit code.

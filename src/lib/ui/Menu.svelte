@@ -54,9 +54,15 @@
 <Vendor.Root bind:open>
 	<Vendor.Trigger>
 		{#snippet child({ props })}
-			{#if trigger}{@render trigger(props)}{:else}<Button {...props} icon variant="tertiary" aria-label={label} class={className}>
-				<EllipsisVertical />
-			</Button>{/if}
+			{#if trigger}{@render trigger(props)}{:else}<Button
+					{...props}
+					icon
+					variant="tertiary"
+					aria-label={label}
+					class={className}
+				>
+					<EllipsisVertical />
+				</Button>{/if}
 		{/snippet}
 	</Vendor.Trigger>
 	<!-- Never closer than the pane's gap to the window's edge, and never taller than 22rem: a long

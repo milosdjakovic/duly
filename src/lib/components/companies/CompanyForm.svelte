@@ -16,7 +16,7 @@
 		type DeleteResult,
 		type ImageChange,
 	} from "$lib/api";
-	import { Button, Combobox, Dialog, Input, Loading, Select, Textarea } from "$lib/ui";
+	import { Button, Chip, Combobox, Dialog, Input, Loading, Select, Textarea } from "$lib/ui";
 	import { usePlaceholders } from "../placeholders.svelte";
 	import { formatMoney, parseMoney } from "$lib/money";
 	import { countryItems, countryName, currencyItems } from "$lib/data/countries";
@@ -599,19 +599,12 @@
 					</div>
 					<div class="flex flex-wrap items-center gap-2">
 						{#each account.currencies as code, c (c)}
-							<span
-								class="flex items-center gap-1 rounded-full border border-border py-0.5 pr-1 pl-2.5 text-xs"
+							<Chip
+								removeLabel="Remove {code} from account {i + 1}"
+								onremove={() => account.currencies.splice(c, 1)}
 							>
 								{code}
-								<button
-									type="button"
-									class="rounded-full p-0.5 hover:bg-muted"
-									aria-label="Remove {code} from account {i + 1}"
-									onclick={() => account.currencies.splice(c, 1)}
-								>
-									<X class="size-3" />
-								</button>
-							</span>
+							</Chip>
 						{/each}
 						{#key account.currencies.length}
 							<Combobox
