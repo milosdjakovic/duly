@@ -2,7 +2,7 @@
 Updated: 2026-12-14
 
 ## Now
-Nothing in progress. F049 (ports and adapters) done; 0.2.0 drafted, not published (user's call).
+Now: F018 Reports, step 2 (core income, unpaid, tax), defaults agreed 2026-12-14. 0.2.0 drafted, not published.
 F019 parked; F048 history journal is an idea (needs a decision first).
 
 ## Done 2026-12-14

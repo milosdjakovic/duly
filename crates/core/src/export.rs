@@ -25,7 +25,7 @@ fn refuse(path: &Path, message: impl Into<String>) -> VaultError {
 }
 
 /// `minor` as a plain decimal for the currency (`1234.50`), as a spreadsheet reads it.
-fn plain(minor: i64, currency: &str) -> String {
+pub(crate) fn plain(minor: i64, currency: &str) -> String {
     let digits = crate::money::minor_digits(currency);
     if digits == 0 {
         return minor.to_string();
@@ -38,7 +38,7 @@ fn plain(minor: i64, currency: &str) -> String {
 }
 
 /// One CSV field: quoted when it holds a comma, quote or line break.
-fn field(text: &str) -> String {
+pub(crate) fn field(text: &str) -> String {
     if text.contains([',', '"', '\n', '\r']) {
         format!("\"{}\"", text.replace('"', "\"\""))
     } else {

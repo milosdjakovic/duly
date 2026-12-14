@@ -1,2 +1,10 @@
 # F018 notes
 - 2026-12-14: Spec written; waiting for the user's read before step 1.
+- 2026-12-14: Ruling: Tax groups by category and rate, not by code: invoices round tax per rate,
+  so per-code tax would not add up to what was printed; each row names the codes that gave it.
+- 2026-12-14: Ruling: Unpaid is as of today and ignores the period (what is owed is owed); the
+  screen hides the period on that tab. An "as of" date picker can come later.
+- 2026-12-14: Ruling: the CSV lives in `reports::csv` (beside what it prints), using `export`'s
+  `plain` and `field`.
+- 2026-12-14: Test invoices written by hand must carry `[totals]` and `[[tax_summary]]` as sending
+  stores them; the card and the tax summary read those for a sent invoice.

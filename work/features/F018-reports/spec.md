@@ -24,12 +24,14 @@ changes a file.
 ## The three reports
 1. **Income.** Billed and received for each month of the period, then for each client. Both
    columns show, so the user needs no choice between "invoiced" and "paid" income.
-2. **Unpaid.** The invoices not paid in full, as of a date (default today). For each client,
+2. **Unpaid.** The invoices not paid in full, today. The period doesn't apply: what is owed is
+   owed whenever it was billed. For each client,
    what is owed in five groups: not due yet, 1 to 30 days late, 31 to 60, 61 to 90, more than
    90. A total row per currency. Each client row has a button that opens Invoices filtered to
    that client's unpaid invoices.
-3. **Tax.** For each company and tax code: the number of invoices, the amount before tax, and
-   the tax. By date of supply, as the VAT limit counts (decision 0020). Codes with no tax (exempt,
+3. **Tax.** For each company and tax rate (category and rate, as the invoices print them, since
+   tax is rounded per rate): the codes that gave it, the number of invoices, the amount before
+   tax, and the tax. By date of supply, as the VAT limit counts (decision 0020). Codes with no tax (exempt,
    reverse charge, not VAT) show too: accountants need those amounts.
 
 ## Scope
@@ -70,11 +72,11 @@ REPORT-01 to REPORT-08 in `docs/product/behaviour/reports.md` (planned).
 3. Any column the accountant wants in the CSV that isn't here?
 
 ## Plan
-- [ ] 1. Behaviour file `reports.md`, scenarios REPORT-01 to REPORT-08 (planned).
-- [ ] 2. Core: `reports::income`, with the Overview agreement test.
-- [ ] 3. Core: `reports::unpaid`.
-- [ ] 4. Core: `reports::tax`.
-- [ ] 5. CSV for each, in `export`.
+- [x] 1. Behaviour file `reports.md`, scenarios REPORT-01 to REPORT-08 (planned).
+- [x] 2. Core: `reports::income`, with the Overview agreement test.
+- [x] 3. Core: `reports::unpaid`.
+- [x] 4. Core: `reports::tax`.
+- [x] 5. CSV for each, in `reports::csv` (cargo test -p duly-core reports:: → 11 passed; 6 mutations caught).
 - [ ] 6. Commands and bindings; the `duly report` command.
 - [ ] 7. Screens: the section, filters, three tabs, ?, empty state; showcase if a new component.
 - [ ] 8. e2e flow `reports`; screenshots in both themes.

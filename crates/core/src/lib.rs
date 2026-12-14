@@ -22,6 +22,7 @@ mod periods;
 pub mod placeholders;
 pub mod ports;
 pub mod records;
+pub mod reports;
 pub mod schedules;
 pub mod services;
 pub mod session;
