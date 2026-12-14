@@ -18,7 +18,14 @@
 -->
 <script lang="ts" module>
 	export type Section =
-		"overview" | "invoices" | "schedules" | "clients" | "services" | "companies" | "settings";
+		| "overview"
+		| "invoices"
+		| "schedules"
+		| "clients"
+		| "services"
+		| "companies"
+		| "reports"
+		| "settings";
 	export const MIN_WIDTH = 150;
 	export const MAX_WIDTH = 320;
 	export const STORE_KEY = "shell.sidebar";
@@ -31,6 +38,7 @@
 		ArrowLeft,
 		ArrowRight,
 		Building2,
+		ChartColumn,
 		FilePlus,
 		FileText,
 		Import,
@@ -71,6 +79,7 @@
 		{ id: "clients", label: "Clients", icon: Users },
 		{ id: "services", label: "Services", icon: Package },
 		{ id: "companies", label: "Companies", icon: Building2 },
+		{ id: "reports", label: "Reports", icon: ChartColumn },
 	];
 	const settings: NavItem = { id: "settings", label: "Settings", icon: Settings };
 	const icons = Object.fromEntries([...sections, settings].map((s) => [s.id, s.icon]));

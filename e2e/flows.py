@@ -1008,6 +1008,10 @@ def agents(ui):
     ui.shot("standalone")
     # Left as the next flows expect it: the vault allowed to edit files.
     ui.js(f'await pick({json.dumps(vault["name"])}, "Read, drafts and edit files"); await wait(300); return true')
+    for _ in range(50):  # written when the save lands, sometimes after a busy moment
+        if 'access = "files"' in ui.config():
+            break
+        __import__("time").sleep(0.1)
     ui.check('access = "files"' in ui.config(), "allowed again for the next flows")
 
 
@@ -1396,3 +1400,54 @@ def invoice_filters(ui):
     ui.check(len(found) > 0, f"{month} finds this month's invoices: {found}")
     ui.shot("palette month")
     ui.js('await press("Escape", {}, document.querySelector("[data-palette] [role=combobox]")); await wait(300); return true')
+
+
+@flow
+def reports(ui):
+    """REPORT-01, REPORT-04, REPORT-05, REPORT-06, REPORT-08: Reports in the running app."""
+    go(ui, "Reports")
+    ui.see("Income", "Unpaid", "Tax", "By month", "By client", "Total")
+    ui.check(ui.js('const r = [...document.querySelectorAll("[role=group][aria-label=Filters] > *")].map((e) => Math.round(e.getBoundingClientRect().top)); return new Set(r).size') == 1,
+             "the filters fit on one row")
+    # REPORT-04: this year's billed and received agree with Overview, per currency.
+    dash = ui.js('return await window.__TAURI_INTERNALS__.invoke("dashboard")')
+    year = f"{TODAY.year}"
+    inc = ui.js('return await window.__TAURI_INTERNALS__.invoke("report_income",'
+                f' {{ filter: {{ from: "{year}-01-01", to: "{year}-12-31" }} }})')
+    for t in dash["totals"]:
+        mine = [m for m in inc["by_month"] if m["currency"] == t["currency"]]
+        ui.check([m["billed"] for m in mine] == t["billed_by_month"] and [m["received"] for m in mine] == t["received_by_month"],
+                 f"{t['currency']}: Reports and Overview agree month by month")
+    ui.check(len(dash["totals"]) > 0, "the vault has invoices to report")
+    ui.shot("income")
+
+    ui.js('await click("Unpaid"); await until(() => text().includes("As of today")); await wait(300); return true')
+    ui.check(not ui.js('return !!document.querySelector("[aria-label=Period]")'), "Unpaid has no period")
+    gap = ui.js('const t = [...document.querySelectorAll("#report-panel thead th")].map((th) => { const r = document.createRange(); r.selectNodeContents(th); return r.getBoundingClientRect(); }).filter((r) => r.width > 0); '
+                'return Math.min(...t.slice(1).map((r, i) => r.left - t[i].right))')
+    ui.check(gap >= 8, f"Unpaid's column headings keep apart: {gap}px")
+    broken = ui.js('return [...document.querySelectorAll("#report-panel td")].filter((td) => /EUR|RSD|USD/.test(td.textContent)).filter((td) => { const r = document.createRange(); r.selectNodeContents(td); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1; }).map((td) => td.textContent.trim())')
+    ui.check(broken == [], f"amounts stay on one line: {broken}")
+    owed = ui.js('const b = document.querySelector("button[aria-label^=\'Invoices of\']"); return b ? b.getAttribute("aria-label") : null')
+    ui.check(owed is not None or "Nothing is owed." in ui.js("return text()"), f"Unpaid shows who owes, or nothing: {owed}")
+    ui.shot("unpaid")
+    if owed:
+        # The row's Invoices opens that client's outstanding invoices.
+        ui.js(f'document.querySelector("button[aria-label=\'{owed}\']").click(); '
+              "await until(() => document.querySelector('h1')?.textContent.includes('Invoices')); await wait(400); return true")
+        status = ui.js('return document.querySelector("[aria-label=Status]")?.textContent.trim()')
+        ui.check(status == "Outstanding", f"Invoices opens filtered to what is outstanding: {status}")
+        ui.shot("unpaid invoices")
+        go(ui, "Reports")
+
+    ui.js('await click("Tax"); await until(() => text().includes("Tax codes") || text().includes("Nothing in this period")); await wait(300); return true')
+    ui.shot("tax")
+
+    # REPORT-08: the CSV (the folder picker can't be driven, so the command is called as its answer would).
+    out = ui.vault.parent / "reports"
+    out.mkdir(exist_ok=True)
+    path = ui.js('return await window.__TAURI_INTERNALS__.invoke("export_report_csv",'
+                 f' {{ kind: "income", filter: {{ from: "{year}-01-01", to: "{year}-12-31" }}, folder: {str(out)!r} }})')
+    rows = open(path, encoding="utf-8").read().splitlines()
+    ui.check(rows[0] == "section,label,currency,billed,received,invoices" and any(r.startswith("total,Total,") for r in rows),
+             f"the income CSV: {rows[:2]}")

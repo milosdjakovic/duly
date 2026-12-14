@@ -39,7 +39,7 @@ changes a file.
 - Filters: period (this month, last month, this quarter, last quarter, this year, last year, or
   two dates), company, client. Default: this year, all companies, all clients.
 - Save as CSV, one button per tab, with the columns as shown.
-- The `duly` command: `duly report income|unpaid|tax --from --to`, read only, for agents.
+- The `duly` command: `duly report --kind income|unpaid|tax [--from --to --company --client --format csv]`, read only, for agents (AGENT-12).
 - A ? in the corner says what each tab counts and by which date.
 - An empty period says only that there's nothing in it.
 
@@ -52,11 +52,11 @@ changes a file.
 REPORT-01 to REPORT-08 in `docs/product/behaviour/reports.md` (planned).
 
 ## Acceptance
-- [ ] Every REPORT scenario has a test (`// scenario: REPORT-xx`), mutation-checked.
-- [ ] For this year, Income's totals equal Overview's billed and received, per month (one test over
+- [x] Every REPORT scenario has a test (`// scenario: REPORT-xx`), mutation-checked.
+- [x] For this year, Income's totals equal Overview's billed and received, per month (one test over
       the sample vault).
-- [ ] The CSV opens in a spreadsheet with the same numbers as the screen.
-- [ ] e2e flow `reports` (filters, each tab, CSV), screenshots looked at in light and dark.
+- [x] The CSV opens in a spreadsheet with the same numbers as the screen.
+- [x] e2e flow `reports` (filters, each tab, CSV), screenshots looked at in light and dark.
 - [ ] `scripts/agent/check.sh` passes; the reviewer role has run.
 
 ## Review focus
@@ -77,10 +77,12 @@ REPORT-01 to REPORT-08 in `docs/product/behaviour/reports.md` (planned).
 - [x] 3. Core: `reports::unpaid`.
 - [x] 4. Core: `reports::tax`.
 - [x] 5. CSV for each, in `reports::csv` (cargo test -p duly-core reports:: → 11 passed; 6 mutations caught).
-- [ ] 6. Commands and bindings; the `duly report` command.
-- [ ] 7. Screens: the section, filters, three tabs, ?, empty state; showcase if a new component.
-- [ ] 8. e2e flow `reports`; screenshots in both themes.
-- [ ] 9. Docs: overview.md (module), behaviour README (area), user guide if any.
+- [x] 6. Commands and bindings; the `duly report` command (AGENT-12, mutation-checked).
+- [x] 7. Screens: the section, filters, three tabs, ?, empty state; `Tabs`, `Chip`, `SidebarItem` added to
+      `$lib/ui` and the showcase (Reports.test.ts 6 passed, 2 mutations caught).
+- [x] 8. e2e flow `reports` (Overview agreement, Unpaid to Invoices, CSV, column gaps); e2e 39/39;
+      screenshots looked at in light and dark.
+- [x] 9. Docs: overview.md (module), behaviour README (area).
 
 ## Docs to update
 - `docs/architecture/overview.md` (the `reports` module).

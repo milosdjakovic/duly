@@ -48,13 +48,29 @@ export class ShellSlot {
 	/** Switches section (asking the guard first), e.g. from a company to Settings → Tax. */
 	go: (
 		section:
-			"overview" | "invoices" | "schedules" | "clients" | "services" | "companies" | "settings",
+			| "overview"
+			| "invoices"
+			| "schedules"
+			| "clients"
+			| "services"
+			| "companies"
+			| "reports"
+			| "settings",
 	) => void = () => {};
 	/** The Settings tab shown when Settings opens next, e.g. "tax" from a company. */
 	settingsTab = $state<SettingsTab>("vault");
 
 	/** An invoice another section made (e.g. "New invoice" on a client), opened by Invoices. */
 	invoiceToOpen = $state<string | null>(null);
+
+	/** Filters Invoices opens with once, e.g. a client's unpaid invoices from Reports. */
+	invoiceFilters = $state.raw<{ client: string | null; status: "outstanding" } | null>(null);
+
+	/** Shows Invoices filtered, e.g. to one client's unpaid invoices (asking the guard first). */
+	showInvoices(filters: { client: string | null; status: "outstanding" }) {
+		this.invoiceFilters = filters;
+		this.go("invoices");
+	}
 
 	/** Shows the invoice at `path` in Invoices, e.g. a draft just made for a client. */
 	openInvoice(path: string) {

@@ -14,6 +14,7 @@
 	import Invoices from "$lib/components/invoices/Invoices.svelte";
 	import Schedules from "$lib/components/schedules/Schedules.svelte";
 	import Overview from "$lib/components/overview/Overview.svelte";
+	import Reports from "$lib/components/reports/Reports.svelte";
 	import Welcome from "$lib/components/Welcome.svelte";
 
 	let status = $state<Status | null>(null);
@@ -30,6 +31,7 @@
 		clients: "Clients",
 		services: "Services",
 		companies: "Companies",
+		reports: "Reports",
 		settings: "Settings",
 	};
 
@@ -114,6 +116,8 @@
 					<Services />
 				{:else if section === "invoices"}
 					<Invoices />
+				{:else if section === "reports"}
+					<Reports />
 				{:else}
 					<ProblemList problems={status.vault.problems} />
 					<Overview />

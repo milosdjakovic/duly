@@ -13,6 +13,7 @@
 	import PaneHelp from "../record/PaneHelp.svelte";
 	import RecordRow from "../record/RecordRow.svelte";
 	import RecordRows from "../record/RecordRows.svelte";
+	import { useShell } from "../shell.svelte";
 	import { revealLabel } from "../record/reveal";
 	import { formatDate, rangeText, statusLabel } from "./format";
 
@@ -41,7 +42,11 @@
 		companies?: Record<string, string>;
 	} = $props();
 
-	let filters = $state<Filters>({ ...NO_FILTERS });
+	// Filters another screen opened Invoices with (Reports, a client's unpaid invoices), once.
+	const shell = useShell();
+	const handed = shell?.invoiceFilters;
+	if (shell) shell.invoiceFilters = null;
+	let filters = $state<Filters>({ ...NO_FILTERS, ...handed });
 	const shown = $derived(cards.filter((c) => passes(c, filters)));
 	const name = (c: InvoiceCard) =>
 		`${c.number ?? "Draft"}${c.client_name ? ` for ${c.client_name}` : ""}`;
