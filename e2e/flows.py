@@ -107,15 +107,17 @@ def back_and_forward(ui):
     go(ui, "Services")
     ui.see("Software Development Services")
     # The pill looks like one button: the main button's glass and height; its halves have no
-    # surface of their own and fill it edge to edge; a divider between them stops short of the edges.
+    # surface of their own and fill it to its outer edge (the pill has no border to stop them; the
+    # glass rim is drawn over them); a divider between them stops short of the edges.
     size = ui.js("""await until(() => [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === "New service"));
         const el = (q) => document.querySelector(q);
         const g = el("[role=group][aria-label=History]"), b = el("button[aria-label=Back]"), f = el("button[aria-label=Forward]");
         const main = [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === "New service");
         const look = (e) => { const c = getComputedStyle(e), a = getComputedStyle(e, "::after");
-            return [c.backgroundColor, c.boxShadow, c.borderTopColor, c.borderTopWidth, a.backgroundImage].join(" | "); };
+            return [c.backgroundColor, c.boxShadow, a.backgroundImage].join(" | "); };
         const r = (e) => e.getBoundingClientRect(), d = getComputedStyle(f, "::before");
         return {pill: r(g).height, main: r(main).height, back: r(b).height, seam: r(f).left - r(b).right,
+            ends: [r(b).left - r(g).left, r(g).right - r(f).right, r(b).top - r(g).top, r(g).bottom - r(b).bottom],
             group: look(g), mainLook: look(main), halfFill: getComputedStyle(b).backgroundColor,
             divider: parseFloat(d.height), dividerFill: d.backgroundColor,
             dividerLeft: d.left, dividerShift: d.translate, dividerWidth: d.width,
@@ -123,8 +125,9 @@ def back_and_forward(ui):
             hides: [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } })
                 .flatMap((r) => r.cssRules ? [r, ...r.cssRules] : [r])
                 .filter((r) => r.style?.opacity === "0").map((r) => r.selectorText).join(" ")}""")
-    ui.check(size["pill"] == size["main"] and size["back"] == size["pill"] - 2 and size["seam"] == 0,
-             f"as tall as the main button, halves filling it edge to edge: {size}")
+    ui.check(size["pill"] == size["main"] and size["back"] == size["pill"] and size["seam"] == 0
+             and all(abs(e) < 0.5 for e in size["ends"]),
+             f"as tall as the main button, halves filling it to its outer edge: {size}")
     ui.check(size["group"] == size["mainLook"], f"the pill has the main button's glass look: {size}")
     ui.check(size["halfFill"] == "rgba(0, 0, 0, 0)", f"the halves have no surface of their own at rest: {size}")
     ui.check(0 < size["divider"] < size["back"] and size["dividerFill"] != "rgba(0, 0, 0, 0)",
@@ -1126,9 +1129,9 @@ def dropdowns(ui):
         ui.check((abs(m["left"]) <= 1 or m["pushed"]) and m["wider"] >= -1, f"{name} lines up with its trigger: {m}")
     # The history pill (a ButtonGroup): each half fills its part to the pill's edge, so its hover
     # highlight does too. A part with its own border or padding-clipped fill leaves a gap.
-    pill = ui.js("""const g = document.querySelector("[role=group][aria-label=History]"), gb = g.getBoundingClientRect(), bw = parseFloat(getComputedStyle(g).borderTopWidth);
+    pill = ui.js("""const g = document.querySelector("[role=group][aria-label=History]"), gb = g.getBoundingClientRect();
         return [...g.children].map((c) => { const b = c.getBoundingClientRect(), s = getComputedStyle(c);
-            return {border: s.borderTopWidth, clip: s.backgroundClip, top: b.top - gb.top - bw, bottom: gb.bottom - bw - b.bottom}; })""")
+            return {border: s.borderTopWidth, clip: s.backgroundClip, top: b.top - gb.top, bottom: gb.bottom - b.bottom}; })""")
     ui.check(len(pill) == 2 and all(p["border"] == "0px" and p["clip"] == "border-box" and abs(p["top"]) < 0.5 and abs(p["bottom"]) < 0.5 for p in pill),
              f"back and forward fill the pill, highlight edge to edge: {pill}")
     go(ui, "Invoices")
