@@ -56,7 +56,7 @@ export class ShellSlot {
 			| "companies"
 			| "reports"
 			| "settings",
-	) => void = () => {};
+	) => Promise<boolean> = async () => false;
 	/** The Settings tab shown when Settings opens next, e.g. "tax" from a company. */
 	settingsTab = $state<SettingsTab>("vault");
 
@@ -64,12 +64,13 @@ export class ShellSlot {
 	invoiceToOpen = $state<string | null>(null);
 
 	/** Filters Invoices opens with once, e.g. a client's unpaid invoices from Reports. */
-	invoiceFilters = $state.raw<{ client: string | null; status: "outstanding" } | null>(null);
+	invoiceFilters = $state.raw<InvoicesFor | null>(null);
 
-	/** Shows Invoices filtered, e.g. to one client's unpaid invoices (asking the guard first). */
-	showInvoices(filters: { client: string | null; status: "outstanding" }) {
+	/** Shows Invoices filtered, e.g. to one client's unpaid invoices (asking the guard first; if
+	 * the guard keeps the user where they are, the filters aren't kept for later). */
+	async showInvoices(filters: InvoicesFor) {
 		this.invoiceFilters = filters;
-		this.go("invoices");
+		if (!(await this.go("invoices"))) this.invoiceFilters = null;
 	}
 
 	/** Shows the invoice at `path` in Invoices, e.g. a draft just made for a client. */
@@ -84,6 +85,9 @@ export class ShellSlot {
 		this.go("settings");
 	}
 }
+
+/** What Invoices opens filtered to, from another screen. */
+export type InvoicesFor = { client: string | null; company: string | null; status: "outstanding" };
 
 const KEY = Symbol("shell");
 

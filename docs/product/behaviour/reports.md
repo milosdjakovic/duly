@@ -30,7 +30,9 @@ Given invoices supplied in the period with a 20 % code and a code with no tax, a
 an invoice supplied before the period
 When I open Reports, Tax, for the period
 Then each rate shows the codes that gave it, its number of invoices, its amount before tax and its
-tax (the credit note taken off), the one with no tax too; the earlier invoice isn't counted
+tax (the credit note taken off), the one with no tax too, and lines with no tax code as "No tax
+code"; a rate shows its category ("0 % (E)") so two rates of 0 % differ; the earlier invoice
+isn't counted
 
 ### REPORT-07 Filters narrow every report · auto
 Given invoices for two companies and three clients

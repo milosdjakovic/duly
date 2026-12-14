@@ -57,7 +57,7 @@ REPORT-01 to REPORT-08 in `docs/product/behaviour/reports.md` (planned).
       the sample vault).
 - [x] The CSV opens in a spreadsheet with the same numbers as the screen.
 - [x] e2e flow `reports` (filters, each tab, CSV), screenshots looked at in light and dark.
-- [ ] `scripts/agent/check.sh` passes; the reviewer role has run.
+- [x] `scripts/agent/check.sh` passes; the reviewer role has run (no blockers; its fixes are in).
 
 ## Review focus
 - A credit note counted twice, or in the wrong period.

@@ -248,29 +248,33 @@ fn row(label: &str, currency: &str) -> IncomeRow {
 pub fn income(vault: &Vault, filter: &ReportFilter, today: NaiveDate) -> Result<Income> {
     let range = filter.range()?;
     let cards = invoices::list(vault, today)?;
-    // (month, currency) and (client name, currency).
+    // (month, currency) and (client, currency): two clients of the same name stay apart.
     let mut months: BTreeMap<(NaiveDate, String), IncomeRow> = BTreeMap::new();
     let mut clients: BTreeMap<(String, String), IncomeRow> = BTreeMap::new();
     let mut totals: BTreeMap<String, IncomeRow> = BTreeMap::new();
-    let mut add =
-        |on: NaiveDate, client: &str, currency: &str, billed: i64, received: i64, invoice: bool| {
-            let month = first_of_month(on);
-            for r in [
-                months
-                    .entry((month, currency.into()))
-                    .or_insert_with(|| row(&month.format("%b %Y").to_string(), currency)),
-                clients
-                    .entry((client.into(), currency.into()))
-                    .or_insert_with(|| row(client, currency)),
-                totals
-                    .entry(currency.into())
-                    .or_insert_with(|| row("Total", currency)),
-            ] {
-                r.billed += billed;
-                r.received += received;
-                r.invoices += u32::from(invoice);
-            }
-        };
+    let mut add = |on: NaiveDate,
+                   (key, client): (&str, &str),
+                   currency: &str,
+                   billed: i64,
+                   received: i64,
+                   invoice: bool| {
+        let month = first_of_month(on);
+        for r in [
+            months
+                .entry((month, currency.into()))
+                .or_insert_with(|| row(&month.format("%b %Y").to_string(), currency)),
+            clients
+                .entry((key.into(), currency.into()))
+                .or_insert_with(|| row(client, currency)),
+            totals
+                .entry(currency.into())
+                .or_insert_with(|| row("Total", currency)),
+        ] {
+            r.billed += billed;
+            r.received += received;
+            r.invoices += u32::from(invoice);
+        }
+    };
     for c in cards
         .iter()
         .filter(|c| counts(&c.status) && c.problem.is_none())
@@ -288,7 +292,10 @@ pub fn income(vault: &Vault, filter: &ReportFilter, today: NaiveDate) -> Result<
         let billed = if credit { -c.total } else { c.total };
         add(
             d,
-            &c.client_name,
+            (
+                c.client.as_deref().unwrap_or(&c.client_name),
+                &c.client_name,
+            ),
             c.currency.as_deref().unwrap_or_default(),
             billed,
             0,
@@ -310,10 +317,11 @@ pub fn income(vault: &Vault, filter: &ReportFilter, today: NaiveDate) -> Result<
             .map(|c| c.client_name.clone())
             .or_else(|| inv.client.clone())
             .unwrap_or_default();
+        let key = inv.client.clone().unwrap_or_else(|| client.clone());
         let currency = inv.currency.clone().unwrap_or_default();
         for p in &inv.payments {
             if let Some(d) = compute::date(&p.date).filter(|d| range.has(*d)) {
-                add(d, &client, &currency, 0, p.amount, false);
+                add(d, (&key, &client), &currency, 0, p.amount, false);
             }
         }
     }
@@ -390,8 +398,11 @@ pub fn unpaid(vault: &Vault, filter: &ReportFilter, today: NaiveDate) -> Result<
             .map_or(0, |d| (today - d).num_days());
         let g = age_group(days);
         for r in [
-            rows.entry((c.client_name.clone(), currency.clone()))
-                .or_insert_with(|| unpaid_row(&c.client_name, c.client.clone(), &currency)),
+            rows.entry((
+                c.client.clone().unwrap_or_else(|| c.client_name.clone()),
+                currency.clone(),
+            ))
+            .or_insert_with(|| unpaid_row(&c.client_name, c.client.clone(), &currency)),
             totals
                 .entry(currency.clone())
                 .or_insert_with(|| unpaid_row("Total", None, &currency)),
@@ -441,7 +452,19 @@ pub fn tax(vault: &Vault, filter: &ReportFilter, today: NaiveDate) -> Result<Tax
         let sign = if file.invoice.is_credit_note() { -1 } else { 1 };
         let company = k.identity.clone().unwrap_or_default();
         let currency = k.currency.clone().unwrap_or_default();
-        for s in &k.tax_summary {
+        // Lines with no tax code aren't in the invoice's tax summary; they count all the same,
+        // as supplies with no tax (category "" on the row, "No tax code" on screen).
+        let untaxed: i64 = k
+            .lines
+            .iter()
+            .filter(|l| l.tax.is_none())
+            .map(|l| l.amount)
+            .sum();
+        let none = (untaxed != 0).then(|| crate::model::TaxSummary {
+            base: untaxed,
+            ..Default::default()
+        });
+        for s in k.tax_summary.iter().chain(none.as_ref()) {
             let r = rows
                 .entry((
                     company.clone(),
@@ -463,6 +486,9 @@ pub fn tax(vault: &Vault, filter: &ReportFilter, today: NaiveDate) -> Result<Tax
             r.base += sign * s.base;
             r.tax += sign * s.tax;
             r.invoices += u32::from(sign > 0);
+            if s.category.is_empty() {
+                continue;
+            }
             let used = k.lines.iter().filter_map(|l| l.tax.as_ref()).filter(|t| {
                 t.category.as_deref().unwrap_or_default() == s.category
                     && t.rate_bp.unwrap_or(0) == s.rate_bp
@@ -547,7 +573,11 @@ pub fn csv(
                     x.currency.clone(),
                     x.category.clone(),
                     format!("{}.{:02}", x.rate_bp / 100, x.rate_bp % 100),
-                    x.codes.join("; "),
+                    if x.category.is_empty() {
+                        "No tax code".to_owned()
+                    } else {
+                        x.codes.join("; ")
+                    },
                     x.invoices.to_string(),
                     plain(x.base, &x.currency),
                     plain(x.tax, &x.currency),

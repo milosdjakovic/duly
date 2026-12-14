@@ -33,7 +33,10 @@ fn invoice(
     let mut t = format!(
         "format_version = 4\nnumber = \"{number}\"\nkind = \"{kind}\"\nstatus = \"sent\"\nidentity = \"{company}\"\nclient = \"{client}\"\ncurrency = \"{currency}\"\nissue_date = \"{issued}\"\nsupply_date = \"{issued}\"\ndue_date = \"{due}\"\n\n[snapshot.from]\nname = \"{from}\"\n\n[snapshot.to]\nname = \"{to}\"\n"
     );
-    for (amount, code) in lines {
+    for (amount, code) in lines.iter().filter(|l| l.1.is_empty()) {
+        t += &format!("\n[[lines]]\ndescription = \"Work\"\namount = {amount}\n");
+    }
+    for (amount, code) in lines.iter().filter(|l| !l.1.is_empty()) {
         let (category, rate) = match *code {
             "rs-standard" => ("S", 2000),
             _ => ("O", 0),
@@ -44,7 +47,7 @@ fn invoice(
     }
     // What sending stores: the totals and the tax per category and rate.
     let mut groups: Vec<(&str, u32, i64)> = Vec::new();
-    for (amount, code) in lines {
+    for (amount, code) in lines.iter().filter(|l| !l.1.is_empty()) {
         let (category, rate) = if *code == "rs-standard" {
             ("S", 2000)
         } else {
@@ -637,4 +640,128 @@ fn a_report_saves_as_csv_with_the_numbers_on_screen() {
         lines[1],
         "ACME STUDIO DOO,EUR,S,20.00,Serbian VAT 20 %,1,1000.00,200.00"
     );
+}
+
+#[test]
+fn lines_with_no_tax_code_count_in_tax_as_no_tax_code_and_a_code_gone_from_the_list_by_its_id() {
+    let (dir, vault) = sample();
+    let d = dir.path();
+    invoice(
+        d,
+        "AS-1/2026",
+        "invoice",
+        "acme-studio",
+        "example-tech",
+        "EUR",
+        "2026-02-10",
+        "2026-02-28",
+        &[(50000, ""), (10000, "rs-standard")],
+        &[],
+    );
+    invoice(
+        d,
+        "AS-2/2026",
+        "invoice",
+        "acme-studio",
+        "example-tech",
+        "EUR",
+        "2026-02-12",
+        "2026-02-28",
+        &[(7000, "old-code")],
+        &[],
+    );
+    let r = tax(&vault, &year(), day(TODAY)).unwrap();
+    let none = r
+        .rows
+        .iter()
+        .find(|x| x.category.is_empty())
+        .expect("a row for no tax code");
+    assert_eq!((none.base, none.tax, none.invoices), (50000, 0, 1));
+    assert!(none.codes.is_empty());
+    let gone = r
+        .rows
+        .iter()
+        .find(|x| x.codes == ["old-code"])
+        .expect("the old code by its id");
+    assert_eq!(gone.base, 7000);
+    let text = csv(&vault, ReportKind::Tax, &year(), day(TODAY)).unwrap();
+    assert!(
+        text.lines()
+            .any(|l| l.starts_with("ACME STUDIO DOO,EUR,,0.00,No tax code,1,500.00,0.00")),
+        "{text}"
+    );
+    // Before tax adds up to what was billed before tax.
+    assert_eq!(r.rows.iter().map(|x| x.base).sum::<i64>(), 67000);
+}
+
+#[test]
+fn an_invoice_with_no_due_date_is_not_due_yet() {
+    let (dir, vault) = sample();
+    let d = dir.path();
+    invoice(
+        d,
+        "AS-1/2026",
+        "invoice",
+        "acme-studio",
+        "example-tech",
+        "EUR",
+        "2026-01-10",
+        "2026-01-31",
+        &[(10000, "rs-services-abroad")],
+        &[],
+    );
+    let path = d.join("invoices/acme-studio/2026/as-1-2026.toml");
+    let text = fs::read_to_string(&path)
+        .unwrap()
+        .replace("due_date = \"2026-01-31\"\n", "");
+    fs::write(&path, text).unwrap(); // allow-direct-write
+    let r = unpaid(&vault, &year(), day(TODAY)).unwrap();
+    assert_eq!(r.rows[0].groups, [10000, 0, 0, 0, 0]);
+}
+
+#[test]
+fn two_clients_with_the_same_name_stay_apart() {
+    let (dir, vault) = sample();
+    let d = dir.path();
+    invoice(
+        d,
+        "AS-1/2026",
+        "invoice",
+        "acme-studio",
+        "twin-a",
+        "EUR",
+        "2026-03-10",
+        "2026-03-31",
+        &[(10000, "rs-services-abroad")],
+        &[],
+    );
+    invoice(
+        d,
+        "AS-2/2026",
+        "invoice",
+        "acme-studio",
+        "twin-b",
+        "EUR",
+        "2026-03-12",
+        "2026-03-31",
+        &[(20000, "rs-services-abroad")],
+        &[],
+    );
+    for slug in ["twin-a", "twin-b"] {
+        let p = d.join(format!(
+            "invoices/acme-studio/2026/as-{}-2026.toml",
+            if slug == "twin-a" { 1 } else { 2 }
+        ));
+        let text = fs::read_to_string(&p)
+            .unwrap()
+            .replace(&format!("{slug} name"), "Twin Ltd");
+        fs::write(&p, text).unwrap(); // allow-direct-write
+    }
+    let i = income(&vault, &year(), day(TODAY)).unwrap();
+    assert_eq!(i.by_client.len(), 2, "{:?}", i.by_client);
+    assert!(i.by_client.iter().all(|c| c.label == "Twin Ltd"));
+    let u = unpaid(&vault, &year(), day(TODAY)).unwrap();
+    let slugs: Vec<_> = u.rows.iter().map(|r| r.client.clone().unwrap()).collect();
+    assert_eq!(slugs.len(), 2);
+    assert!(slugs.contains(&"twin-a".to_owned()) && slugs.contains(&"twin-b".to_owned()));
 }

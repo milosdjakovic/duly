@@ -16,3 +16,9 @@
   (that check not seen failing: the wrapped build was gone by then).
 - 2026-12-14: Opening Invoices from Reports with a long client name wraps the Client filter to three
   lines (InvoiceFilters, w-40). Older than F018; left as it is.
+- 2026-12-14: Review (no blockers) fixed: lines with no tax code now count in Tax as "No tax code"
+  (they aren't in an invoice's tax summary); rates show their category; Unpaid's Invoices button
+  hands over the company too; rows are keyed by client file name, so two clients of one name stay
+  apart; a tab's result is tied to the filter it was asked for (no old rows, no CSV of other
+  numbers, while a reload is out); refused navigation drops the filters handed to Invoices.
+  New tests seen failing on the old code (an invoice without a due date was already right).

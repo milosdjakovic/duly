@@ -2,16 +2,15 @@
 Updated: 2026-12-14
 
 ## Now
-Now: F018 Reports, step 2 (core income, unpaid, tax), defaults agreed 2026-12-14. 0.2.0 drafted, not published.
+Nothing in progress. F018 Reports done; 0.2.0 drafted, not published (user's call).
 F019 parked; F048 history journal is an idea (needs a decision first).
 
 ## Done 2026-12-14
-- F049 ports and adapters (`ports/`, `crates/adapters`); e2e pins today (`AGENT_TODAY`).
+- F018 Reports (income, unpaid by age, tax, CSV); F049 ports and adapters (`crates/adapters`).
 
 ## Done earlier
 - F047 standalone duly, F046 core and cli crates, decision 0031 (server later), palette morph.
-- F020 installers from CI (release.yml; unsigned, decision 0027), F034 vault history,
-  F033 duly command + MCP, F017 exports/backup/conflicts, F016 reminders, F029, F013, F035.
+- F020 installers (unsigned, 0027), F034 history, F033 duly + MCP, F017, F016, F029, F013, F035.
 
 ## Tell the user at the end
 - Their email account (Settings, Email) isn't added yet: sending needs it.
@@ -28,3 +27,4 @@ Disk tight: scripts/trim-cache.sh clears target past 10 GB. iCloud evicts vault 
 
 ## Open questions (for the user's accountant)
 - Wording of the two Serbian preset tax codes; company tax and threshold not set yet.
+- Reports: tax by supply or issue date; the 30-day groups; CSV columns (F018 spec).

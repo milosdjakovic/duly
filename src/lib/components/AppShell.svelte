@@ -141,9 +141,10 @@
 
 	/** Switches section unless the current screen wants to keep the user (unsaved changes). */
 	async function go(target: Section) {
-		if (target === section) return;
-		if (shell.guard && !(await shell.guard())) return;
+		if (target === section) return true;
+		if (shell.guard && !(await shell.guard())) return false;
 		onnavigate(target);
+		return true;
 	}
 
 	// Every section (and Settings tab) shown is a place in the history.

@@ -47,9 +47,11 @@
 	let clients = $state<{ value: string; label: string }[]>([]);
 	let companies = $state<{ value: string; label: string }[]>([]);
 
-	let income = $state<Income | null>(null);
-	let unpaid = $state<Unpaid | null>(null);
-	let tax = $state<TaxReport | null>(null);
+	// Each tab's last result, with the filter it was asked for: a result for another filter
+	// doesn't show (nor saves) as if it were this one's.
+	let incomeGot = $state<{ key: string; data: Income } | null>(null);
+	let unpaidGot = $state<{ key: string; data: Unpaid } | null>(null);
+	let taxGot = $state<{ key: string; data: TaxReport } | null>(null);
 	let error = $state("");
 	let saved = $state("");
 	let busy = $state(false);
@@ -85,21 +87,27 @@
 		}
 	});
 
+	const key = $derived(JSON.stringify(filter));
+	const income = $derived(incomeGot?.key === key ? incomeGot.data : null);
+	const unpaid = $derived(unpaidGot?.key === key ? unpaidGot.data : null);
+	const tax = $derived(taxGot?.key === key ? taxGot.data : null);
+
 	let asked = 0;
 	async function load() {
 		if (!from || !to) return;
 		const ask = ++asked;
 		const f = $state.snapshot(filter);
+		const k = JSON.stringify(f);
 		try {
 			if (tab === "income") {
 				const r = await commands.reportIncome(f);
-				if (ask === asked) income = r;
+				if (ask === asked) incomeGot = { key: k, data: r };
 			} else if (tab === "unpaid") {
 				const r = await commands.reportUnpaid(f);
-				if (ask === asked) unpaid = r;
+				if (ask === asked) unpaidGot = { key: k, data: r };
 			} else {
 				const r = await commands.reportTax(f);
-				if (ask === asked) tax = r;
+				if (ask === asked) taxGot = { key: k, data: r };
 			}
 			if (ask === asked) error = "";
 		} catch (e) {
@@ -138,7 +146,9 @@
 	const money = (minor: number | null, currency: string) => formatMoney(minor ?? 0, currency);
 	/** Empty for nothing, so the amounts that matter stand out. */
 	const some = (minor: number | null, currency: string) => (minor ? money(minor, currency) : "");
-	const rate = (bp: number) => `${(bp / 100).toLocaleString("en")} %`;
+	/** "20 %", with the category when it tells two rates apart ("0 % (E)"); none for no code. */
+	const rate = (bp: number, category: string) =>
+		category ? `${(bp / 100).toLocaleString("en")} % (${category})` : "No tax code";
 
 	const shown = $derived(tab === "income" ? income : tab === "unpaid" ? unpaid : tax);
 	const empty = $derived(
@@ -158,7 +168,9 @@
 {#snippet incomeTable(title: string, head: string, rows: IncomeRow[], total: IncomeRow, id: string)}
 	<section aria-labelledby={id} class="flex flex-col gap-3">
 		<h3 {id} class="font-semibold">{title}</h3>
-		<table class="w-full text-sm [&_td+td]:pl-4 [&_td+td]:whitespace-nowrap [&_th]:align-bottom [&_th+th]:pl-4">
+		<table
+			class="w-full text-sm [&_td+td]:pl-4 [&_td+td]:whitespace-nowrap [&_th]:align-bottom [&_th+th]:pl-4"
+		>
 			<thead class="text-left text-muted-foreground">
 				<tr>
 					<th class="py-1.5 font-normal">{head}</th>
@@ -225,7 +237,7 @@
 			items={[{ value: ALL, label: "All clients" }, ...clients]}
 			bind:value={client}
 		/>
-		<Button variant="secondary" class="ml-auto" disabled={busy || empty} onclick={save}>
+		<Button variant="secondary" class="ml-auto" disabled={busy || !shown || empty} onclick={save}>
 			Save as CSV
 		</Button>
 	</div>
@@ -247,8 +259,8 @@
 		aria-labelledby="report-tab-{tab}"
 		class="flex flex-col gap-8"
 	>
-		{#if !shown && !error}
-			<div class="relative h-24"><Loading /></div>
+		{#if !shown}
+			{#if !error}<div class="relative h-24"><Loading /></div>{/if}
 		{:else if empty}
 			<p class="text-sm text-muted-foreground">
 				{tab === "unpaid" ? "Nothing is owed." : "Nothing in this period."}
@@ -275,7 +287,9 @@
 		{:else if tab === "unpaid" && unpaid}
 			{#each unpaid.totals as total (total.currency)}
 				<section aria-label="Unpaid, {total.currency}" class="overflow-x-auto">
-					<table class="w-full text-sm [&_td+td]:pl-4 [&_td+td]:whitespace-nowrap [&_th]:align-bottom [&_th+th]:pl-4">
+					<table
+						class="w-full text-sm [&_td+td]:pl-4 [&_td+td]:whitespace-nowrap [&_th]:align-bottom [&_th+th]:pl-4"
+					>
 						<thead class="text-left text-muted-foreground">
 							<tr>
 								<th class="py-1.5 font-normal">Client</th>
@@ -302,7 +316,11 @@
 												variant="secondary"
 												aria-label="Invoices of {r.client_name}"
 												onclick={() =>
-													shell?.showInvoices({ client: r.client, status: "outstanding" })}
+													shell?.showInvoices({
+														client: r.client,
+														company: filter.company ?? null,
+														status: "outstanding",
+													})}
 											>
 												Invoices
 											</Button>
@@ -325,7 +343,9 @@
 				</section>
 			{/each}
 		{:else if tab === "tax" && tax}
-			<table class="w-full text-sm [&_td+td]:pl-4 [&_td+td]:whitespace-nowrap [&_th]:align-bottom [&_th+th]:pl-4">
+			<table
+				class="w-full text-sm [&_td+td]:pl-4 [&_td+td]:whitespace-nowrap [&_th]:align-bottom [&_th+th]:pl-4"
+			>
 				<thead class="text-left text-muted-foreground">
 					<tr>
 						{#if companies.length > 1}<th class="py-1.5 font-normal">Company</th>{/if}
@@ -340,7 +360,7 @@
 					{#each tax.rows as r (`${r.company} ${r.currency} ${r.category} ${r.rate_bp}`)}
 						<tr class="border-t border-border">
 							{#if companies.length > 1}<td class="py-2">{r.company_name}</td>{/if}
-							<td class="py-2 font-medium">{rate(r.rate_bp)}</td>
+							<td class="py-2 font-medium">{rate(r.rate_bp, r.category)}</td>
 							<td class="py-2">{r.codes.join(", ")}</td>
 							<td class="py-2 text-right">{r.invoices}</td>
 							<td class="py-2 text-right">{money(r.base, r.currency)}</td>
