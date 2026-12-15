@@ -84,7 +84,7 @@
 	}
 </script>
 
-<div class="mb-6 flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
+<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
 	<Select
 		aria-label="Client"
 		class="w-40"

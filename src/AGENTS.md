@@ -44,7 +44,11 @@ Svelte 5 (runes) + TypeScript, SvelteKit in SPA mode (`ssr = false`), Tailwind 4
 - **A row is never a button as a whole.** Lists are `RecordRows` / `RecordRow`
   (`components/record`): the row is still, its actions are buttons on its right (Edit, PDF, ⋮),
   as in Invoices, in Settings too. `src/lib/rows-not-buttons.test.ts` fails on a row button.
-- **The main pane's padding is equal on all four sides** (`p-8` in `AppShell`). Screens add no
+- **One space inside the main pane** (`--content-space`, 32 px): its padding on all four sides
+  (`p-content` in `AppShell`) and the space between a screen's blocks (its root is `flex flex-col
+  gap-content`). A block (a filter row, a notice) adds no margin of its own: the space above the
+  first block equals the space under it. `src/lib/screen-spacing.test.ts` and e2e check it.
+- **The main pane's padding is equal on all four sides**. Screens add no
   extra space at their top to make up for a missing title. With a ? in the corner the pane's end
   grows (`pb-25`) so the last row scrolls clear of the button.
 

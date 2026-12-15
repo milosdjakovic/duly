@@ -33,6 +33,32 @@ pub fn apply_appearance(app: &tauri::AppHandle, appearance: &str) {
     }
 }
 
+/// Shows the main window (it starts hidden; the page asks once it has painted, `show_window`).
+/// An app run for an agent in the background is left where it is, behind (`drive`).
+pub fn show(app: &tauri::AppHandle) {
+    #[cfg(debug_assertions)]
+    if crate::drive::background() {
+        return;
+    }
+    if let Some(window) = app.get_webview_window("main")
+        && !window.is_visible().unwrap_or(true)
+    {
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+/// Shows the window after a while even if the page never asks (it failed to load), so the app is
+/// never left running with no window.
+pub fn show_later(app: &tauri::AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(10));
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || show(&handle));
+    });
+}
+
 #[cfg(target_os = "macos")]
 fn add_unified_toolbar(window: &tauri::WebviewWindow) {
     use objc2::MainThreadMarker;

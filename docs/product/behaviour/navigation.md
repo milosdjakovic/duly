@@ -107,3 +107,9 @@ Given a place or a menu item with a long name ("EX-36/2026 EXAMPLE TECHNOLOGIES 
 When the menu shows it
 Then the menu is no wider than 24rem, and the name keeps its start and its end, with the middle
 faded out, never a "…"; the whole name shows on hover and is read out in full
+
+### NAV-18 One space inside the pane · auto
+Given any section
+When it shows
+Then the space above its first block (filters, a list, a section) is the same as the space
+between its blocks, and the same as the pane's padding on every side (32 px, `--content-space`)

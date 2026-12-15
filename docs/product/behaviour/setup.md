@@ -78,3 +78,9 @@ When I choose a Theme (System, Light or Dark) in Settings → Appearance
 Then the window changes at once, with no Save, and keeps the choice after a restart; it's kept
 for this computer only, in the app's config, never in the vault. "System" is the
 default and follows the system as it changes
+
+### APP-02 The first frame is in my theme · auto
+Given the theme is Dark (chosen, or the system's)
+When the app starts or restarts
+Then the window appears only once the page has painted, already dark: never a white frame first.
+If the page never loads, the window still shows after 10 seconds

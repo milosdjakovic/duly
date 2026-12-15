@@ -111,7 +111,7 @@ describe("AppShell", () => {
 			.getByRole("main")
 			.className.split(" ")
 			.filter((c) => /^p[xytrbl]?-/.test(c));
-		expect(padding).toEqual(["p-8"]);
+		expect(padding).toEqual(["p-content"]);
 	});
 
 	// scenario: NAV-04

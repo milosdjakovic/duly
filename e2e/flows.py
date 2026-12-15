@@ -1152,6 +1152,31 @@ def agent_import(ui):
 
 
 @flow
+def screen_spacing(ui):
+    """NAV-18: in every section the space above the first block is the space between blocks."""
+    measure = """const main = document.querySelector("main");
+        const flow = (k) => { const s = getComputedStyle(k); const r = k.getBoundingClientRect();
+            return s.position !== "absolute" && s.position !== "fixed" && r.height > 0; };
+        // The screen's blocks: the children of the innermost gap-content wrapper (the page's wrapper
+        // holds the screen's root, which holds its blocks).
+        const el = [...main.querySelectorAll(".gap-content")].find((g) => !g.querySelector(".gap-content")) ?? main;
+        const kids = [...el.children].filter(flow);
+        const top = main.getBoundingClientRect().top + main.clientTop;
+        const r = kids.map((k) => k.getBoundingClientRect());
+        return {first: r[0].top - top, gaps: r.slice(1).map((x, i) => x.top - r[i].bottom),
+                in: el.tagName + "." + el.className.split(" ").slice(0, 4).join("."),
+                blocks: kids.map((k) => k.tagName + "[" + (k.getAttribute("aria-label") ?? "") + "]")}"""
+    for section in ["Overview", "Invoices", "Schedules", "Clients", "Services", "Companies", "Reports"]:
+        go(ui, section)
+        ui.js("await wait(300); return true")
+        m = ui.js(measure)
+        ui.check(abs(m["first"] - 32) < 1 and all(abs(g - 32) < 1 for g in m["gaps"]),
+                 f"{section}: 32 px above the first block and between blocks: {m}")
+    go(ui, "Invoices")
+    ui.shot("invoices")
+
+
+@flow
 def dropdowns(ui):
     """NAV-15: every kind of dropdown starts at its trigger's left edge, at least as wide as it; the
     history pill's halves fill it edge to edge."""

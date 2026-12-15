@@ -924,6 +924,14 @@ pub async fn set_appearance(app: AppHandle, state: AppState<'_>, appearance: Str
     Ok(())
 }
 
+/// Shows the main window, once the page has painted in its theme: the window starts hidden, so
+/// the first frame is never a blank white one (tauri.conf.json `visible: false`).
+#[tauri::command]
+#[specta::specta]
+pub fn show_window(app: AppHandle) {
+    crate::window::show(&app);
+}
+
 /// A vault in Settings → Agents: one agents may use, or one this computer opened.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, specta::Type)]
 pub struct AgentVaultRow {

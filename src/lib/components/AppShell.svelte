@@ -521,7 +521,7 @@
 			>
 				<!-- With a ? in the corner the pane's end grows by the button and a gap, so the last
 				     row scrolls clear of it. -->
-				<main class={["min-w-0 flex-1 overflow-y-auto p-8", shell.help && "pb-25"]}>
+				<main class={["min-w-0 flex-1 overflow-y-auto p-content", shell.help && "pb-25"]}>
 					{@render children()}
 				</main>
 				{#if shell.help}

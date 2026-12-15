@@ -188,6 +188,11 @@ export const commands = {
 	remindByHand: (path: string, message: EmailMessage, prepare: boolean, options?: InvokeOptions) => __TAURI_INVOKE<InvoiceFile_Serialize>("remind_by_hand", { path, message, prepare }, options),
 	/**  Sets this machine's appearance and applies it to the window at once. */
 	setAppearance: (appearance: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_appearance", { appearance }, options),
+	/**
+	 *  Shows the main window, once the page has painted in its theme: the window starts hidden, so
+	 *  the first frame is never a blank white one (tauri.conf.json `visible: false`).
+	 */
+	showWindow: (options?: InvokeOptions) => __TAURI_INVOKE<void>("show_window", undefined, options),
 	/**  Settings → Agents (F033). */
 	agentsSettings: (options?: InvokeOptions) => __TAURI_INVOKE<AgentsView_Serialize>("agents_settings", undefined, options),
 	/**  Turns agents on or off. */

@@ -874,7 +874,7 @@
 	     the pane's padding, so nothing shows above it. -->
 	<section class="flex flex-col gap-4" aria-label={pdfTitle}>
 		<div
-			class="sticky -top-8 z-10 -mx-8 -mt-8 flex flex-wrap items-center gap-3 bg-(--pane) px-8 pt-8 pb-3"
+			class="sticky -top-content z-10 -mx-content -mt-content flex flex-wrap items-center gap-3 bg-(--pane) px-content pt-content pb-3"
 		>
 			<h2 class="min-w-0 flex-1 text-xl font-semibold">{pdfTitle}</h2>
 			<span

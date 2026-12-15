@@ -121,6 +121,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::send_reminder,
             commands::remind_by_hand,
             commands::set_appearance,
+            commands::show_window,
             commands::agents_settings,
             commands::set_agents_enabled,
             commands::set_agent_vault,
@@ -204,6 +205,7 @@ pub fn run() {
                 .map(|s| s.appearance().to_owned())
                 .unwrap_or_default();
             window::apply_appearance(app.handle(), &appearance);
+            window::show_later(app.handle());
             #[cfg(target_os = "macos")]
             menu::guard_terminate(app.handle());
             #[cfg(debug_assertions)]

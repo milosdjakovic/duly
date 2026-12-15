@@ -43,6 +43,9 @@
 	/* Raised surfaces (main pane, selected sidebar item): no offset, so the shadow is the same on
 	   every side; the blur stays inside --pane-gap so it never reaches the window edge. */
 	--pane-gap: 8px;
+	/* Inside the main pane: its padding on all four sides, and the space between a screen's blocks
+	   (filters, list, sections), so the space above the first block is the space under it. */
+	--content-space: 2rem;
 	--pane-radius: 12px;
 	--pane-shadow: 0 0 6px oklch(0 0 0 / 0.08);
 	/* Floating controls (`floating`): lifted, so the shadow falls below them. */

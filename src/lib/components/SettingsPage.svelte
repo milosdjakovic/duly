@@ -38,7 +38,7 @@
 	}
 </script>
 
-<div class="flex flex-col gap-6">
+<div class="flex flex-col gap-content">
 	<Tabs
 		label="Settings"
 		items={TABS}

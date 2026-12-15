@@ -122,7 +122,7 @@
 	{/if}
 {/snippet}
 
-<div class="flex flex-col gap-8">
+<div class="flex flex-col gap-content">
 	{#if error}
 		<p role="alert" class="rounded-md border border-destructive/40 p-3 text-sm text-destructive">
 			{error}

@@ -33,6 +33,7 @@
 	--spacing-control: var(--control-padding);
 	--color-item-hover: var(--item-hover);
 	--spacing-pane: var(--pane-gap);
+	--spacing-content: var(--content-space);
 	--color-chart-5: var(--chart-5);
 	--color-chart-4: var(--chart-4);
 	--color-chart-3: var(--chart-3);

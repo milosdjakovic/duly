@@ -89,7 +89,7 @@
 	<!-- Another vault gets a new shell: its history holds places in the old one (NAV-13). -->
 	{#key status.vault.path}
 		<AppShell {section} title={titles[section]} onnavigate={(s) => (section = s)}>
-			<div class="flex flex-col gap-6">
+			<div class="flex flex-col gap-content">
 				{#if !reachable}
 					<p
 						role="alert"
