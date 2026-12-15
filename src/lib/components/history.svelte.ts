@@ -30,6 +30,11 @@ export const KEEP = 50;
 
 const same = (a: Place, b: Place) =>
 	a.section === b.section && a.record === b.record && (a.tab ?? "") === (b.tab ?? "");
+/** `p` is `top` or below it: a record of its list, or its record's PDF ("…#pdf"). */
+const under = (top: Place, p: Place) =>
+	p.section === top.section &&
+	(p.tab ?? "") === (top.tab ?? "") &&
+	(top.record === null || p.record === top.record || !!p.record?.startsWith(top.record + "#"));
 const keyOf = (p: Place) => `${p.section} ${p.tab ?? ""} ${p.record ?? ""}`;
 
 export class History {
@@ -84,6 +89,17 @@ export class History {
 			this.places[this.at] = place;
 			this.places = this.places.slice(0, this.at + 1);
 			return;
+		}
+		// Back up a level (an invoice again after its PDF, a list again after its records): the
+		// loop under it closes, so Back goes up the way it came down, not around the loop again.
+		for (let j = this.at - 1; j >= 0; j--) {
+			if (!same(this.places[j], place)) continue;
+			if (this.places.slice(j + 1, this.at + 1).every((p) => under(place, p))) {
+				this.places = [...this.places.slice(0, j), place];
+				this.at = j;
+				return;
+			}
+			break;
 		}
 		this.places = [...this.places.slice(0, this.at + 1), place].slice(-KEEP);
 		this.at = this.places.length - 1;

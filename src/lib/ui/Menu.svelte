@@ -26,6 +26,7 @@
 	import { EllipsisVertical } from "@lucide/svelte";
 	import * as Vendor from "./vendor/dropdown-menu/index.js";
 	import Button from "./Button.svelte";
+	import ClipMiddle from "./ClipMiddle.svelte";
 	import { EDGE_GAP } from "./floating";
 
 	let {
@@ -65,13 +66,13 @@
 				</Button>{/if}
 		{/snippet}
 	</Vendor.Trigger>
-	<!-- Never closer than the pane's gap to the window's edge, and never taller than 22rem: a long
-	     list scrolls. -->
+	<!-- Never closer than the pane's gap to the window's edge, never taller than 22rem (a long
+	     list scrolls) and never wider than 24rem: a long label is cut in its middle (ClipMiddle). -->
 	<Vendor.Content
 		{align}
 		customAnchor={anchor ?? null}
 		collisionPadding={EDGE_GAP}
-		class="max-h-[min(var(--bits-dropdown-menu-content-available-height),22rem)]"
+		class="max-h-[min(var(--bits-dropdown-menu-content-available-height),22rem)] max-w-[24rem]"
 	>
 		{#each items as item, i (i)}
 			<Vendor.Item
@@ -80,7 +81,7 @@
 				onSelect={item.onselect}
 			>
 				{#if item.icon}<item.icon aria-hidden="true" />{/if}
-				{item.label}
+				<ClipMiddle text={item.label} />
 			</Vendor.Item>
 		{/each}
 	</Vendor.Content>

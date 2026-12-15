@@ -29,6 +29,7 @@
 	import { formatMoney, moneyInput, parseMoney } from "$lib/money";
 	import { formatDate, parseQuantity, percent, rangeText, statusLabel } from "./format";
 	import PdfPages from "./PdfPages.svelte";
+	import { cachedPdf, keepPdf } from "./pdfCache";
 	import SendDialog, { type Message } from "./SendDialog.svelte";
 	import { useShell } from "../shell.svelte";
 	import Payments from "./Payments.svelte";
@@ -44,6 +45,7 @@
 		start = null,
 		pdf = false,
 		onpdf,
+		zoom = $bindable(1),
 	}: {
 		path: string;
 		/** Opened from the list to export its PDF or mark it paid. */
@@ -53,6 +55,8 @@
 		pdf?: boolean;
 		/** Asks for the PDF to be shown (true) or closed; whoever shows this editor decides. */
 		onpdf: (pdf: boolean) => void;
+		/** The PDF's zoom: 1 is as wide as the pane. */
+		zoom?: number;
 		onback: () => void;
 		/** Issuing moves the file; the new path. */
 		onmoved: (path: string) => void;
@@ -493,10 +497,16 @@
 
 	async function loadPages() {
 		if (!inv) return;
-		pages = null;
+		const made = $state.snapshot(inv) as Invoice;
+		const key = JSON.stringify(made);
 		pagesError = "";
+		// Made from the same invoice a moment ago (its details and back): those pages, at once.
+		const kept = cachedPdf(key);
+		if (kept) return void (pages = kept);
+		pages = null;
 		try {
-			pages = await commands.invoicePdfPages($state.snapshot(inv) as Invoice);
+			pages = await commands.invoicePdfPages(made);
+			keepPdf(key, pages);
 		} catch (e) {
 			pagesError = errorText(e);
 		}
@@ -506,7 +516,8 @@
 	export function showPdf() {
 		onpdf(true);
 	}
-	// Made afresh each time it shows, from what the editor holds then (saved or not).
+	// Made each time it shows, from what the editor holds then (saved or not), unless the same
+	// invoice was made a moment ago (pdfCache).
 	let loaded = $derived(inv !== null);
 	$effect(() => {
 		if (pdf && loaded) untrack(loadPages);
@@ -864,7 +875,7 @@
 			{/if}
 		</div>
 		{@render said()}
-		<PdfPages {pages} error={pagesError} fill />
+		<PdfPages {pages} error={pagesError} fill bind:zoom />
 	</section>
 {/if}
 

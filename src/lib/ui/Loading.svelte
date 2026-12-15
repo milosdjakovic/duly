@@ -2,16 +2,22 @@
   Loading: a spinner centred in the nearest positioned box (the main pane, by default), for a
   screen or form that is still reading the vault. It shows only if loading takes a while
   (`appear-late`), so a quick load doesn't flash it. No text: screen readers hear "Loading".
+  `label`: what is being made, said under the spinner and to screen readers ("Generating PDF").
   {#if loading}<Loading />{:else}...{/if}
 -->
 <script lang="ts">
 	import { LoaderCircle } from "@lucide/svelte";
+
+	let { label = "" }: { label?: string } = $props();
 </script>
 
 <div
 	role="status"
-	aria-label="Loading"
+	aria-label={label || "Loading"}
 	class="appear-late pointer-events-none absolute inset-0 grid place-items-center"
 >
-	<LoaderCircle class="size-6 animate-spin text-muted-foreground" aria-hidden="true" />
+	<div class="flex flex-col items-center gap-3">
+		<LoaderCircle class="size-6 animate-spin text-muted-foreground" aria-hidden="true" />
+		{#if label}<p class="text-sm text-muted-foreground">{label}</p>{/if}
+	</div>
 </div>

@@ -14,4 +14,10 @@ describe("Loading", () => {
 		expect(status.className).toContain("appear-late");
 		expect(status.querySelector("svg")?.getAttribute("class")).toContain("animate-spin");
 	});
+
+	it("can say what is being made, under the spinner", () => {
+		render(Loading, { label: "Generating PDF" });
+		const status = screen.getByRole("status", { name: "Generating PDF" });
+		expect(status.textContent?.trim()).toBe("Generating PDF");
+	});
 });

@@ -320,10 +320,30 @@ def invoice_pdf(ui):
         return {width: img.getBoundingClientRect().width, dialog: !!document.querySelector("[role=dialog]"),
                 form: !!document.querySelector("[aria-label='Description of line 1']")?.checkVisibility()}""")
     ui.check(big["width"] >= 700 and not big["dialog"] and not big["form"], f"the PDF fills the pane: {big}")
+    # PDF-13: as wide as the pane inside its padding, by default; zoom in, out and back to fit.
+    fit = ui.js("""const img = document.querySelector("section[aria-label^=PDF] img");
+        const pane = document.querySelector("section[aria-label^=PDF]").getBoundingClientRect();
+        return {img: img.getBoundingClientRect().width, pane: pane.width,
+                zoom: document.querySelector("[aria-label='Zoom level']").textContent.trim()}""")
+    ui.check(fit["zoom"] == "100%" and abs(fit["img"] - fit["pane"]) < 2, f"fits the pane: {fit}")
+    # PDF-15: opened from the invoice, Back is its details; no Details button.
+    ui.check(not ui.js('return [...document.querySelectorAll("button")].some((b) => nameOf(b) === "Details")'), "no Details button when Back is the invoice")
     ui.shot("draft pdf")
+    zoomed = ui.js("""await click("Zoom in"); await click("Zoom in"); await wait(200);
+        const img = document.querySelector("section[aria-label^=PDF] img");
+        return {img: img.getBoundingClientRect().width, zoom: document.querySelector("[aria-label='Zoom level']").textContent.trim()}""")
+    ui.check(zoomed["zoom"] == "125%" and zoomed["img"] > fit["img"] * 1.2, f"zoomed in: {zoomed}")
+    ui.shot("zoomed in")
+    ui.js('await click("Fit to width"); await wait(200); return true')
+    ui.check(ui.js("return document.querySelector(\"[aria-label='Zoom level']\").textContent.trim()") == "100%", "back to fit")
     ui.js('await click("Back"); await until(() => !document.querySelector("section[aria-label^=PDF]")); await wait(300); return true')
     ui.see("Draft invoice")
     ui.shot("back from pdf")
+    # PDF-14: the same invoice again a moment later: its pages at once, not made again.
+    quick = ui.js('const t = performance.now(); await click("PDF");'
+                  ' await until(() => document.querySelector("section[aria-label^=PDF] img")); return performance.now() - t')
+    ui.check(quick < 300, f"the PDF came back at once: {quick:.0f} ms")
+    ui.js('await click("Back"); await until(() => !document.querySelector("section[aria-label^=PDF]")); await wait(300); return true')
 
 
 @flow

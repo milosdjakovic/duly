@@ -63,6 +63,27 @@ up, with the invoice number as the reference to quote; one rule, not two, sits a
 ### PDF-12 The PDF opens on its own, in the whole pane · auto
 Given an invoice
 When I open its PDF (its PDF button, or a sent invoice's row)
-Then its pages fill the pane, big, with no dialog or form around them; the top bar has Details
-and Export PDF; Back closes it, to the invoice with my unsaved edits still there, or to the list
-it came from; Forward opens it again
+Then its pages fill the pane, big, with no dialog or form around them; the top bar has Export
+PDF; Back closes it, to the invoice with my unsaved edits still there, or to the list it came
+from; Forward opens it again
+
+### PDF-13 The PDF fits the pane, and zooms · auto
+Given an invoice's PDF, on its own in the pane
+When it opens
+Then its pages are as wide as the pane inside its padding (100%); the top bar shows the zoom level
+and a group of Zoom out, Fit to width and Zoom in; a pinch on the trackpad zooms too, around the
+pointer; the zoom stays between 50% and 300%
+
+### PDF-14 The PDF is made once, and says so while it is made · auto
+Given an invoice
+When I open its PDF
+Then "Generating PDF" and a spinner show in the middle of the pane while it is made (only if it
+takes a moment); opening the same invoice's PDF again soon after (its details and back) shows the
+same pages at once; a change to the invoice, or to anything in the vault, makes it again
+
+### PDF-15 No button repeats Back · auto
+Given an invoice's PDF opened from the invoice
+Then its top bar has no Details button: Back is the invoice
+Given a sent invoice's PDF opened from its row
+When I press Details
+Then the invoice has no PDF button: Back is its PDF

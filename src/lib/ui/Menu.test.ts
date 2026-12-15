@@ -56,4 +56,19 @@ describe("Menu", () => {
 		expect(content.getAttribute("data-align")).toBe("start");
 		expect(content.className).toContain("min-w-(--bits-dropdown-menu-anchor-width)");
 	});
+
+	// scenario: NAV-17
+	it("is at most 24rem wide and cuts a long label in its middle, whole on hover", async () => {
+		render(Menu, {
+			props: {
+				label: "More for Example",
+				items: [{ label: "EX-36/2026 EXAMPLE TECHNOLOGIES LTD", onselect: () => {} }],
+			},
+		});
+		await open();
+		const item = await screen.findByRole("menuitem");
+		expect(item.closest("[role=menu]")?.className).toContain("max-w-[24rem]");
+		expect(item.querySelector("[title='EX-36/2026 EXAMPLE TECHNOLOGIES LTD']")).toBeTruthy();
+		expect(item.textContent?.trim()).toBe("EX-36/2026 EXAMPLE TECHNOLOGIES LTD");
+	});
 });

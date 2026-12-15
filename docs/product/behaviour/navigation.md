@@ -95,3 +95,15 @@ Given any dropdown: a Select, a ⋮ menu, a Placeholder list, a filter
 When it opens
 Then it starts at its trigger's left edge and is at least as wide as the trigger (wider when its
 items need it), unless the window's edge pushes it in
+
+### NAV-16 Back goes up the way I came down · auto
+Given I went from Invoices to an invoice, to its PDF, to the invoice and to its PDF again
+When I click Back twice
+Then I am on the invoice, then on Invoices: coming back up to a place closes the loop under it,
+so Back doesn't go round it again. Another section, or another Settings tab, is added as usual
+
+### NAV-17 Long names in a menu are cut in the middle · auto
+Given a place or a menu item with a long name ("EX-36/2026 EXAMPLE TECHNOLOGIES LTD")
+When the menu shows it
+Then the menu is no wider than 24rem, and the name keeps its start and its end, with the middle
+faded out, never a "…"; the whole name shows on hover and is read out in full

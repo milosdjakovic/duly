@@ -23,6 +23,7 @@
 		ButtonGroup,
 		Checkbox,
 		Chip,
+		ClipMiddle,
 		Combobox,
 		CommandPalette,
 		Dialog,
@@ -111,6 +112,7 @@
 				"Checkbox",
 				"Switch",
 				"Chip",
+				"ClipMiddle",
 				"SidebarItem",
 				"MorphText",
 				"HelpButton",
@@ -220,6 +222,11 @@
 	{@render entry("Switch", "A setting that acts at once, the switch at the row's end.", switches)}
 	{@render entry("Chip", "A small value with a button to remove it.", chipList)}
 	{@render entry(
+		"ClipMiddle",
+		"A long name cut in its middle, start and end kept, no ellipsis.",
+		clipMiddle,
+	)}
+	{@render entry(
 		"SidebarItem",
 		"A section in the sidebar; in the rail only its icon, growing to its name on hover.",
 		sidebarItems,
@@ -229,6 +236,12 @@
 	{@render entry("Loading", "A spinner, shown only after a moment.", loading)}
 {/snippet}
 
+{#snippet clipMiddle()}
+	<div class="flex flex-col gap-2 text-sm">
+		<ClipMiddle class="w-48" text="EX-36/2026 EXAMPLE TECHNOLOGIES LTD" />
+		<ClipMiddle class="w-48" text="Invoices" />
+	</div>
+{/snippet}
 {#snippet chipList()}
 	<div class="flex flex-wrap items-center gap-1.5">
 		{#each chips as c (c)}

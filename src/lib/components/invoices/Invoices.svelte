@@ -2,19 +2,23 @@
   Invoices: the register, and one invoice's editor. "New invoice" makes a draft and opens it.
   The top bar: Save, PDF, then Send (a draft, or a numbered invoice not sent yet; decision 0023).
   The PDF shows on its own in the whole pane, a place of its own in back and forward: Back closes
-  it (to the editor, edits kept, or to the list it came from); its top bar has Details and Export
-  PDF. A sent invoice's row opens its PDF.
+  it (to the editor, edits kept, or to the list it came from); its top bar has the zoom and Export
+  PDF. A sent invoice's row opens its PDF. No button repeats Back: the PDF's Details shows only
+  when Back isn't the invoice, and the invoice's PDF only when Back isn't its PDF.
   Leaving with unsaved edits asks.
   Same shape as Services (services/).
 -->
 <script lang="ts">
 	import { onMount } from "svelte";
 	import { commands, errorText, onVaultChanged, type InvoiceCard } from "$lib/api";
-	import { Button, Dialog, Loading } from "$lib/ui";
+	import { Minus, MoveHorizontal, Plus } from "@lucide/svelte";
+	import { Button, ButtonGroup, Dialog, Loading } from "$lib/ui";
 	import { IMPORT, NEW, PDF, type Place } from "../history.svelte";
 	import { useShell } from "../shell.svelte";
 	import { lastList } from "../lists";
 	import InvoiceEditor from "./InvoiceEditor.svelte";
+	import { stepZoom, ZOOM_MAX, ZOOM_MIN } from "./PdfPages.svelte";
+	import { forgetPdfs } from "./pdfCache";
 	import InvoiceList from "./InvoiceList.svelte";
 	import ImportDialog from "./ImportDialog.svelte";
 	import SendManyDialog from "./SendManyDialog.svelte";
@@ -34,6 +38,14 @@
 	let sendingMany = $state(false);
 	const drafts = $derived((cards ?? []).filter((c) => c.status === "draft" && !c.problem));
 	let notice = $state("");
+	/** The PDF's zoom: 1 fits the pane's width. Each invoice opens fitted. */
+	let zoom = $state(1);
+	/** Back leads to this invoice's other face (its PDF, or its details): no button for it then. */
+	const backIsTwin = $derived.by(() => {
+		const back = shell?.history.behind[0];
+		if (view.kind !== "edit" || back?.section !== "invoices") return false;
+		return back.record === (view.pdf ? view.path : view.path + PDF);
+	});
 
 	async function refresh() {
 		try {
@@ -57,6 +69,9 @@
 	});
 	onMount(() =>
 		onVaultChanged((paths) => {
+			// A company, client or template may print differently now (an invoice's own file is
+			// in its PDF's key already).
+			if (paths.some((p) => !/(^|\/)(drafts|invoices)\//.test(p))) forgetPdfs();
 			if (view.kind === "list" && paths.some((p) => /(^|\/)(drafts|invoices)\//.test(p))) refresh();
 		}),
 	);
@@ -91,6 +106,7 @@
 
 	function edit(path: string, start: "pdf" | "export" | "pay" | null = null) {
 		dirty = false;
+		zoom = 1;
 		view =
 			start === "pdf"
 				? { kind: "edit", path, key: ++opened, start: null, pdf: true }
@@ -186,7 +202,9 @@
 				: view.kind === "edit"
 					? open
 						? { label: "Send", onclick: () => editor?.askSend() }
-						: { label: "PDF", onclick: () => editor?.showPdf(), variant: "secondary" }
+						: backIsTwin
+							? null
+							: { label: "PDF", onclick: () => editor?.showPdf(), variant: "secondary" }
 					: cards?.length
 						? { label: "New invoice", onclick: create }
 						: null;
@@ -204,7 +222,35 @@
 {/snippet}
 
 {#snippet pdfBar()}
-	<Button variant="secondary" onclick={() => showPdf(false)}>Details</Button>
+	{#if !backIsTwin}
+		<Button variant="secondary" onclick={() => showPdf(false)}>Details</Button>
+	{/if}
+	<span aria-label="Zoom level" class="min-w-12 text-right text-sm text-muted-foreground tabular-nums">
+		{Math.round(zoom * 100)}%
+	</span>
+	<ButtonGroup label="Zoom">
+		<Button
+			icon
+			variant="tertiary"
+			aria-label="Zoom out"
+			disabled={zoom <= ZOOM_MIN}
+			onclick={() => (zoom = stepZoom(zoom, -1))}><Minus /></Button
+		>
+		<Button
+			icon
+			variant="tertiary"
+			aria-label="Fit to width"
+			title="Fit to width"
+			onclick={() => (zoom = 1)}><MoveHorizontal /></Button
+		>
+		<Button
+			icon
+			variant="tertiary"
+			aria-label="Zoom in"
+			disabled={zoom >= ZOOM_MAX}
+			onclick={() => (zoom = stepZoom(zoom, 1))}><Plus /></Button
+		>
+	</ButtonGroup>
 {/snippet}
 
 {#snippet formBar()}
@@ -217,7 +263,7 @@
 			Save
 		</Button>
 	{/if}
-	{#if status === "draft" || status === "issued"}
+	{#if (status === "draft" || status === "issued") && !backIsTwin}
 		<Button variant="secondary" onclick={() => editor?.showPdf()}>PDF</Button>
 	{/if}
 {/snippet}
@@ -236,6 +282,7 @@
 				start={view.start}
 				pdf={view.pdf}
 				onpdf={showPdf}
+				bind:zoom
 				onback={backToList}
 				onmoved={(p) => view.kind === "edit" && (view.path = p)}
 				ondirty={(d) => (dirty = d)}

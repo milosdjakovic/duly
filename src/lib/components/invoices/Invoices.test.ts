@@ -51,6 +51,7 @@ vi.mock("$lib/api", async (importOriginal) => ({ ...(await importOriginal<object
 import { helpText } from "../record/help";
 import Harness from "./test/Harness.svelte";
 import { lastList } from "../lists";
+import { forgetPdfs } from "./pdfCache";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const party = (name: string) => ({ name, address: [], ids: [], payment: [] });
@@ -105,6 +106,7 @@ const card = (over: object) => ({
 
 afterEach(cleanup);
 beforeEach(() => {
+	forgetPdfs();
 	vi.clearAllMocks();
 	// The list remembered from the test before mustn't show first.
 	lastList.invoices = null;
@@ -673,6 +675,96 @@ describe("Invoices", () => {
 			await screen.findByRole("button", { name: "PDF EX-01/26 for Example Ltd" }),
 		).toBeTruthy();
 		expect(screen.queryByRole("region", { name: /PDF of/ })).toBeNull();
+	});
+
+	// scenario: PDF-13
+	it("fits the PDF to the pane, and zooms in steps, back to fit, and by pinching, within limits", async () => {
+		await openDraft();
+		await fireEvent.click(screen.getByRole("button", { name: "PDF" }));
+		const pdf = await screen.findByRole("region", { name: /PDF of/ });
+		await within(pdf).findByRole("img", { name: "Page 1 of 1" });
+		const zoom = () => screen.getByLabelText("Zoom level").textContent?.trim();
+		const pages = () => within(pdf).getByRole("group", { name: "PDF" }).firstElementChild as HTMLElement;
+		// As wide as the pane, by default.
+		expect(zoom()).toBe("100%");
+		expect(pages().style.width).toBe("100%");
+		await fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+		expect(zoom()).toBe("110%");
+		expect(pages().style.width).toBe("110%");
+		await fireEvent.click(screen.getByRole("button", { name: "Fit to width" }));
+		expect(zoom()).toBe("100%");
+		// No further than the limits.
+		for (let i = 0; i < 20; i++) await fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+		expect(zoom()).toBe("50%");
+		expect(screen.getByRole("button", { name: "Zoom out" }).hasAttribute("disabled")).toBe(true);
+		for (let i = 0; i < 30; i++) await fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+		expect(zoom()).toBe("300%");
+		expect(screen.getByRole("button", { name: "Zoom in" }).hasAttribute("disabled")).toBe(true);
+		// A pinch on the trackpad (a wheel with ctrl) zooms smoothly, within the same limits.
+		await fireEvent.click(screen.getByRole("button", { name: "Fit to width" }));
+		await fireEvent.wheel(pages(), { ctrlKey: true, deltaY: -20 });
+		expect(Number(zoom()?.replace("%", ""))).toBeGreaterThan(100);
+		await fireEvent.wheel(pages(), { ctrlKey: true, deltaY: 5000 });
+		expect(zoom()).toBe("50%");
+	});
+
+	// scenario: PDF-14
+	it("says it's generating the PDF, in front, and doesn't make the same PDF twice in a row", async () => {
+		await openDraft();
+		let done: (p: string[]) => void = () => {};
+		api.commands.invoicePdfPages.mockReturnValueOnce(new Promise((r) => (done = r)));
+		await fireEvent.click(screen.getByRole("button", { name: "PDF" }));
+		const busy = await screen.findByRole("status", { name: "Generating PDF" });
+		expect(busy.textContent).toContain("Generating PDF");
+		expect(busy.className).toContain("absolute inset-0");
+		done(["data:image/png;base64,AAAA"]);
+		await screen.findByRole("img", { name: "Page 1 of 1" });
+		expect(screen.queryByRole("status", { name: "Generating PDF" })).toBeNull();
+		// Back to the invoice and to its PDF again, unchanged: the same pages, at once.
+		await fireEvent.click(screen.getByRole("button", { name: "Back" }));
+		await screen.findByRole("heading", { name: "Draft invoice", level: 2 });
+		await fireEvent.click(screen.getByRole("button", { name: "PDF" }));
+		expect(await screen.findByRole("img", { name: "Page 1 of 1" })).toBeTruthy();
+		expect(api.commands.invoicePdfPages).toHaveBeenCalledTimes(1);
+		// Changed: made again.
+		await fireEvent.click(screen.getByRole("button", { name: "Back" }));
+		await screen.findByRole("heading", { name: "Draft invoice", level: 2 });
+		await fireEvent.input(screen.getByLabelText("Description of line 1"), {
+			target: { value: "Design work" },
+		});
+		await fireEvent.click(screen.getByRole("button", { name: "PDF" }));
+		await screen.findByRole("img", { name: "Page 1 of 1" });
+		expect(api.commands.invoicePdfPages).toHaveBeenCalledTimes(2);
+	});
+
+	// scenario: PDF-15
+	it("shows no button that only does what Back does", async () => {
+		// From the invoice: Back is its details, so the PDF has no Details button.
+		await openDraft();
+		await fireEvent.click(screen.getByRole("button", { name: "PDF" }));
+		await screen.findByRole("region", { name: /PDF of/ });
+		expect(screen.queryByRole("button", { name: "Details" })).toBeNull();
+		cleanup();
+		// From a sent invoice's row: Details opens the invoice, and there Back is the PDF, so no PDF
+		// button.
+		api.commands.listInvoices.mockResolvedValue([
+			card({ path: "invoices/a/2026/x.toml", number: "EX-01/26", status: "sent" }),
+		]);
+		api.commands.loadInvoice.mockResolvedValue({
+			...DRAFT,
+			path: "invoices/a/2026/x.toml",
+			invoice: { ...DRAFT.invoice, status: "sent", number: "EX-01/26" },
+		});
+		render(Harness);
+		await fireEvent.click(
+			await screen.findByRole("button", { name: "PDF EX-01/26 for Example Ltd" }),
+		);
+		await screen.findByRole("region", { name: "PDF of EX-01/26" });
+		await fireEvent.click(screen.getByRole("button", { name: "Details" }));
+		await screen.findByRole("heading", { name: "EX-01/26", level: 2 });
+		expect(screen.queryByRole("button", { name: "PDF" })).toBeNull();
+		await fireEvent.click(screen.getByRole("button", { name: "Back" }));
+		expect(await screen.findByRole("region", { name: "PDF of EX-01/26" })).toBeTruthy();
 	});
 
 	// scenario: PDF-06

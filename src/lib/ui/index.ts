@@ -25,4 +25,5 @@ export { default as Switch } from "./Switch.svelte";
 export { default as Disclosure } from "./Disclosure.svelte";
 export { default as Tabs, type TabItem } from "./Tabs.svelte";
 export { default as Chip } from "./Chip.svelte";
+export { default as ClipMiddle } from "./ClipMiddle.svelte";
 export { default as SidebarItem } from "./SidebarItem.svelte";
