@@ -141,7 +141,7 @@ fn detailed_shows_quantity_rate_and_tax_and_a_long_invoice_repeats_the_header() 
     keep("detailed", &data);
     let text = &page_texts(&input(&data)).unwrap()[0];
     assert!(
-        text.contains("Description Qty Unit Rate Tax Amount (EUR)"),
+        text.contains("DESCRIPTION QTY UNIT RATE TAX AMOUNT (EUR)"),
         "{text}"
     );
     assert!(text.contains("5 day 500.00 0% 2,500.00"), "{text}");
@@ -153,7 +153,7 @@ fn detailed_shows_quantity_rate_and_tax_and_a_long_invoice_repeats_the_header() 
     let pages = page_texts(&input(&data)).unwrap();
     assert!(pages.len() > 1, "one page");
     assert!(
-        pages[1].contains("Description Qty Unit Rate Tax Amount (EUR)"),
+        pages[1].contains("DESCRIPTION QTY UNIT RATE TAX AMOUNT (EUR)"),
         "{}",
         pages[1]
     );
@@ -556,4 +556,45 @@ fn a_paid_invoices_export_is_still_the_file_that_was_sent() {
         fs::read(folder.path().join("as-38-2026.pdf")).unwrap(),
         saved
     );
+}
+
+// scenario: PDF-11
+#[test]
+fn headings_line_up_and_read_alike_and_one_rule_sits_above_the_total() {
+    let (_dir, vault) = sample();
+    let file = draft(&vault);
+    let data = data_of(&vault, &file, "simple");
+    keep("simple", &data);
+    let pages = page_layout(&input(&data)).unwrap();
+    let (runs, rules) = &pages[0];
+    let texts = || runs.iter().map(|r| r.text.as_str()).collect::<Vec<_>>();
+    let find = |t: &str| {
+        runs.iter()
+            .find(|r| r.text == t)
+            .unwrap_or_else(|| panic!("no {t:?} in {:?}", texts()))
+    };
+    // Every section's heading starts at the page's left edge, in the same style.
+    let from = find("FROM");
+    for h in [find("DESCRIPTION"), find("PAYMENT DETAILS")] {
+        assert!((h.x - from.x).abs() < 0.5, "{h:?} starts where {from:?} does");
+        assert!((h.size - from.size).abs() < 0.01, "{h:?} is as big as {from:?}");
+    }
+    // The payment details are as big as the lines, and say what to quote with the payment.
+    let line = runs.iter().find(|r| r.text.starts_with("Website")).unwrap();
+    let iban = find("XX00 0000 0000 0000 0000 00");
+    assert!((iban.size - line.size).abs() < 0.01, "{iban:?} reads like {line:?}");
+    let reference = find("Reference");
+    assert!(
+        runs.iter()
+            .any(|r| r.text == "AS-38/2026" && (r.y - reference.y).abs() < 1.0),
+        "the reference is the invoice number: {:?}",
+        texts()
+    );
+    // One rule between the last line and the total, not two.
+    let total = find("TOTAL");
+    let between: Vec<_> = rules
+        .iter()
+        .filter(|(y, _, _)| *y > line.y && *y < total.y)
+        .collect();
+    assert_eq!(between.len(), 1, "{between:?}");
 }

@@ -235,6 +235,59 @@ pub fn page_texts(input: &Input) -> Result<Vec<String>, PdfError> {
         .collect())
 }
 
+/// A run of text where it sits on the page: left edge and baseline in points, and its size.
+#[cfg(test)]
+#[derive(Debug, Clone)]
+pub struct Run {
+    pub x: f64,
+    pub y: f64,
+    pub size: f64,
+    pub text: String,
+}
+
+/// Each page's text runs and its horizontal rules (`y`, from `x`, to `x`), in points (for tests
+/// of the layout: what lines up with what, and where lines are drawn).
+#[cfg(test)]
+pub fn page_layout(input: &Input) -> Result<Vec<(Vec<Run>, Vec<(f64, f64, f64)>)>, PdfError> {
+    use typst::layout::{Frame, FrameItem, Point};
+    use typst::visualize::Geometry;
+    type Rules = Vec<(f64, f64, f64)>;
+    fn walk(frame: &Frame, at: Point, runs: &mut Vec<Run>, rules: &mut Rules) {
+        for (pos, item) in frame.items() {
+            let p = at + *pos;
+            match item {
+                FrameItem::Group(g) => walk(&g.frame, p, runs, rules),
+                FrameItem::Text(t) => runs.push(Run {
+                    x: p.x.to_pt(),
+                    y: p.y.to_pt(),
+                    size: t.size.to_pt(),
+                    text: t.text.to_string(),
+                }),
+                FrameItem::Shape(shape, _) => {
+                    if let Geometry::Line(end) = shape.geometry
+                        && end.y.to_pt().abs() < 0.01
+                        && end.x.to_pt().abs() > 0.01
+                    {
+                        let (a, b) = (p.x.to_pt(), (p.x + end.x).to_pt());
+                        rules.push((p.y.to_pt(), a.min(b), a.max(b)));
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let document = compile(input)?;
+    Ok(document
+        .pages()
+        .iter()
+        .map(|page| {
+            let (mut runs, mut rules) = (Vec::new(), Vec::new());
+            walk(&page.frame, Point::zero(), &mut runs, &mut rules);
+            (runs, rules)
+        })
+        .collect())
+}
+
 #[cfg(test)]
 mod engine_tests {
     use super::*;

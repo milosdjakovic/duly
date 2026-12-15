@@ -75,6 +75,8 @@ pub struct Labels {
     pub subtotal: String,
     pub total: String,
     pub payment: String,
+    /// "Reference", before what the payer quotes with the payment (the invoice number).
+    pub reference: String,
     pub tax_summary: String,
     /// "VAT", before a rate in the tax summary.
     pub vat: String,
@@ -107,7 +109,8 @@ impl Labels {
             amount: s("Amount"),
             subtotal: s("Subtotal"),
             total: s("TOTAL"),
-            payment: s("PAYMENT"),
+            payment: s("Payment details"),
+            reference: s("Reference"),
             tax_summary: s("Tax"),
             vat: s("VAT"),
             no_vat: s("No VAT"),

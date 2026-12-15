@@ -52,3 +52,10 @@ Then the file is marked "Draft" across each page and named after the client, not
 Given my company's logo file is missing, or isn't an image
 When I open an invoice's PDF or send it
 Then the PDF is made without the logo; a logo that reads prints top left
+
+### PDF-11 The invoice reads as one clean page · auto
+Given an invoice with lines, a total and a bank account
+When I open its PDF
+Then every section's heading (From, To, the table's head, Payment details) is in one style and
+starts at the page's left edge; the payment details are as big as the lines, their values lined
+up, with the invoice number as the reference to quote; one rule, not two, sits above the total

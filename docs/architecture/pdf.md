@@ -17,8 +17,8 @@ fails when it changes). Templates compile with Typst 0.15.1 (pinned in `Cargo.to
 upgrade is a template-compatibility change.
 - `version`, `mode` (`simple` | `detailed`), `draft` (bool), `labels` (every printed word:
   invoice, draft, number, issue_date, supply_date, period, due_date, from, to, description,
-  quantity, unit, rate, tax, amount, subtotal, total, payment, tax_summary, vat, no_vat, on,
-  corrects); a credit note's `invoice` and `number` labels read "CREDIT NOTE", "Credit note no."
+  quantity, unit, rate, tax, amount, subtotal, total, payment, reference, tax_summary, vat,
+  no_vat, on, corrects); a credit note's `invoice` and `number` labels read "CREDIT NOTE", "Credit note no."
 - `number`, `issue_date`, `supply_date` (only when it differs or there's a period), `period`
   ("01/12/2026 – 04/12/2026"), `due_date` (none on a credit note), `corrects` (a credit note:
   the number of the invoice it corrects), `currency`; dates in the client's or vault's format
@@ -38,7 +38,13 @@ upgrade is a template-compatibility change.
   - logo top left, "INVOICE" title
   - number, issue date, date of supply (or service period; only when it differs) and due date top right
   - FROM / TO columns: name, labeled ID fields, address lines
-  - summary table, TOTAL, PAYMENT block (labeled fields of the chosen payment account)
+  - summary table, TOTAL, payment details (the chosen account's fields in two columns, and the
+    invoice number as the reference to quote; none on a credit note)
+- The default template's look is one `theme` table at its top (font, sizes, colours, rules,
+  spacing) and four text styles made from it: `title`, `caption` (every section heading and the
+  table's head, in capitals), `muted` (a label before its value) and body text. Nothing else
+  sets a size or a colour, so a later theme setting changes only the table. Every section starts
+  at the page's left edge (the table has no outer padding); one rule closes the lines, the total's.
 - **Simple mode**: description + price only (like the current invoices).
   **Detailed mode**: qty, unit, rate, tax, amount. Chosen per client or invoice.
 - The invoice's blocks (`vault-format/blocks.md`) are rendered at their placement: `from`, `to`,

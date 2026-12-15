@@ -532,6 +532,17 @@
       "verify": ["duly-core has no git2, lettre, keyring, notify or tauri dependency", "all tests and e2e pass", "duly output unchanged"],
       "spec": "work/features/F049-ports-and-adapters/spec.md",
       "note": "User asked 2026-12-13; decision 0032. Done 2026-12-14: boundary test, cargo test --workspace, e2e 38/38, reviewed (address rules aligned with the mail library after review)."
+    },
+    {
+      "id": "F050",
+      "area": "pdf",
+      "title": "Invoice themes: change the PDF's look without editing the template (text sizes up or down, colours of headings, text and secondary text, font)",
+      "status": "maybe",
+      "verify": [
+        "a theme set for the vault or a client changes the PDF's sizes and colours",
+        "an invoice already sent keeps the look it was sent with"
+      ],
+      "note": "User idea 2026-12-15, for later. The default template already keeps its whole look in one theme table (2026-12-15), so a theme would be passed in the data and merged over it."
     }
   ]
 }
