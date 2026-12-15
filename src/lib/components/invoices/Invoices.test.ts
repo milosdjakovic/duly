@@ -708,6 +708,38 @@ describe("Invoices", () => {
 		expect(zoom()).toBe("50%");
 	});
 
+	// scenario: PDF-16
+	it("keeps the PDF's title and zoom at the top, and shows no stand-in text while it opens", async () => {
+		const sent = {
+			...DRAFT,
+			path: "invoices/a/2026/x.toml",
+			invoice: { ...DRAFT.invoice, status: "sent", number: "EX-01/26" },
+		};
+		api.commands.listInvoices.mockResolvedValue([
+			card({ path: sent.path, number: "EX-01/26", status: "sent" }),
+		]);
+		let read: (f: object) => void = () => {};
+		api.commands.loadInvoice.mockReturnValueOnce(new Promise((r) => (read = r)));
+		render(Harness);
+		await fireEvent.click(
+			await screen.findByRole("button", { name: "PDF EX-01/26 for Example Ltd" }),
+		);
+		await tick();
+		// Not read yet: no draft's title or words in its place, only that it's being made.
+		expect(screen.queryByText(/PDF of this draft|As it will print/)).toBeNull();
+		expect(screen.getByRole("status", { name: "Generating PDF" })).toBeTruthy();
+		read(sent);
+		const pdf = await screen.findByRole("region", { name: "PDF of EX-01/26" });
+		// The title and the zoom, in one bar that stays at the top as the pages scroll.
+		const bar = within(pdf).getByRole("heading", { name: "PDF of EX-01/26" }).parentElement!;
+		expect(bar.className).toContain("sticky");
+		expect(within(bar).getByRole("button", { name: "Zoom in" })).toBeTruthy();
+		expect(within(bar).getByLabelText("Zoom level").textContent?.trim()).toBe("100%");
+		// Details and Export stay in the top bar.
+		expect(within(pdf).queryByRole("button", { name: "Export PDF" })).toBeNull();
+		expect(screen.getByRole("button", { name: "Details" })).toBeTruthy();
+	});
+
 	// scenario: PDF-14
 	it("says it's generating the PDF, in front, and doesn't make the same PDF twice in a row", async () => {
 		await openDraft();

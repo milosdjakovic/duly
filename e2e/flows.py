@@ -334,6 +334,15 @@ def invoice_pdf(ui):
         return {img: img.getBoundingClientRect().width, zoom: document.querySelector("[aria-label='Zoom level']").textContent.trim()}""")
     ui.check(zoomed["zoom"] == "125%" and zoomed["img"] > fit["img"] * 1.2, f"zoomed in: {zoomed}")
     ui.shot("zoomed in")
+    # PDF-16: the title and zoom stay at the top of the pane as the pages scroll under them.
+    stuck = ui.js("""const main = document.querySelector("main"); main.scrollTop = 900; await wait(200);
+        const h = document.querySelector("section[aria-label^=PDF] h2").getBoundingClientRect();
+        const z = document.querySelector("[aria-label='Zoom level']").getBoundingClientRect();
+        const m = main.getBoundingClientRect();
+        return {scrolled: main.scrollTop, h: h.top - m.top, z: z.top - m.top}""")
+    ui.check(stuck["scrolled"] > 500 and 20 <= stuck["h"] <= 48 and 0 <= stuck["z"] <= 60, f"the title bar stays on top: {stuck}")
+    ui.shot("scrolled, title on top")
+    ui.js('document.querySelector("main").scrollTop = 0; await wait(100); return true')
     ui.js('await click("Fit to width"); await wait(200); return true')
     ui.check(ui.js("return document.querySelector(\"[aria-label='Zoom level']\").textContent.trim()") == "100%", "back to fit")
     ui.js('await click("Back"); await until(() => !document.querySelector("section[aria-label^=PDF]")); await wait(300); return true')

@@ -9,7 +9,7 @@
 <script lang="ts">
 	const LINE_GRID = "sm:grid-cols-[5rem_7rem_8rem_9rem_minmax(0,1fr)]";
 	import { onMount, tick, untrack } from "svelte";
-	import { ChevronDown, Plus, SlidersHorizontal, X } from "@lucide/svelte";
+	import { ChevronDown, Minus, MoveHorizontal, Plus, SlidersHorizontal, X } from "@lucide/svelte";
 	import {
 		commands,
 		errorText,
@@ -23,12 +23,21 @@
 		type Need,
 		type NewPayment,
 	} from "$lib/api";
-	import { Button, Combobox, Dialog, Input, Loading, Select, Textarea } from "$lib/ui";
+	import {
+		Button,
+		ButtonGroup,
+		Combobox,
+		Dialog,
+		Input,
+		Loading,
+		Select,
+		Textarea,
+	} from "$lib/ui";
 	import { usePlaceholders } from "../placeholders.svelte";
 	import { currencyItems } from "$lib/data/countries";
 	import { formatMoney, moneyInput, parseMoney } from "$lib/money";
 	import { formatDate, parseQuantity, percent, rangeText, statusLabel } from "./format";
-	import PdfPages from "./PdfPages.svelte";
+	import PdfPages, { stepZoom, ZOOM_MAX, ZOOM_MIN } from "./PdfPages.svelte";
 	import { cachedPdf, keepPdf } from "./pdfCache";
 	import SendDialog, { type Message } from "./SendDialog.svelte";
 	import { useShell } from "../shell.svelte";
@@ -856,24 +865,60 @@
 	</div>
 {/snippet}
 
-{#if pdf}
-	<!-- The PDF on its own: the pages as big as the pane allows, no frame around them. -->
-	<section class="flex flex-col gap-6" aria-label={pdfTitle}>
-		<div class="flex flex-col gap-1">
-			<h2 class="text-xl font-semibold">{pdfTitle}</h2>
-			{#if draft}
-				<p class="text-sm text-muted-foreground">
-					As it will print. {computed?.number
-						? `It gets ${computed.number} when you send it.`
-						: "It gets its number when you send it."}
-				</p>
-			{:else if savedPdf}
-				<p class="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-					Saved in {savedPdf} when it was sent.
-					<Button variant="tertiary" class="-my-2" onclick={revealPdf}>Show the saved PDF</Button>
-				</p>
-			{/if}
+{#if pdf && !inv}
+	<!-- Still reading the invoice: no stand-in title (it would flash "this draft" first). -->
+	<Loading label="Generating PDF" />
+{:else if pdf}
+	<!-- The PDF on its own: the pages as big as the pane allows, no frame around them. Its title
+	     and zoom stay at the top of the pane as the pages scroll under them; the bar reaches over
+	     the pane's padding, so nothing shows above it. -->
+	<section class="flex flex-col gap-4" aria-label={pdfTitle}>
+		<div
+			class="sticky -top-8 z-10 -mx-8 -mt-8 flex flex-wrap items-center gap-3 bg-(--pane) px-8 pt-8 pb-3"
+		>
+			<h2 class="min-w-0 flex-1 text-xl font-semibold">{pdfTitle}</h2>
+			<span
+				aria-label="Zoom level"
+				class="min-w-12 text-right text-sm text-muted-foreground tabular-nums"
+			>
+				{Math.round(zoom * 100)}%
+			</span>
+			<ButtonGroup label="Zoom">
+				<Button
+					icon
+					variant="tertiary"
+					aria-label="Zoom out"
+					disabled={zoom <= ZOOM_MIN}
+					onclick={() => (zoom = stepZoom(zoom, -1))}><Minus /></Button
+				>
+				<Button
+					icon
+					variant="tertiary"
+					aria-label="Fit to width"
+					title="Fit to width"
+					onclick={() => (zoom = 1)}><MoveHorizontal /></Button
+				>
+				<Button
+					icon
+					variant="tertiary"
+					aria-label="Zoom in"
+					disabled={zoom >= ZOOM_MAX}
+					onclick={() => (zoom = stepZoom(zoom, 1))}><Plus /></Button
+				>
+			</ButtonGroup>
 		</div>
+		{#if draft}
+			<p class="text-sm text-muted-foreground">
+				As it will print. {computed?.number
+					? `It gets ${computed.number} when you send it.`
+					: "It gets its number when you send it."}
+			</p>
+		{:else if savedPdf}
+			<p class="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+				Saved in {savedPdf} when it was sent.
+				<Button variant="tertiary" class="-my-2" onclick={revealPdf}>Show the saved PDF</Button>
+			</p>
+		{/if}
 		{@render said()}
 		<PdfPages {pages} error={pagesError} fill bind:zoom />
 	</section>

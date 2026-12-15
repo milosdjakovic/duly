@@ -2,8 +2,8 @@
   Invoices: the register, and one invoice's editor. "New invoice" makes a draft and opens it.
   The top bar: Save, PDF, then Send (a draft, or a numbered invoice not sent yet; decision 0023).
   The PDF shows on its own in the whole pane, a place of its own in back and forward: Back closes
-  it (to the editor, edits kept, or to the list it came from); its top bar has the zoom and Export
-  PDF. A sent invoice's row opens its PDF. No button repeats Back: the PDF's Details shows only
+  it (to the editor, edits kept, or to the list it came from); its top bar has Details and Export
+  PDF (the zoom is on the PDF's own title bar). A sent invoice's row opens its PDF. No button repeats Back: the PDF's Details shows only
   when Back isn't the invoice, and the invoice's PDF only when Back isn't its PDF.
   Leaving with unsaved edits asks.
   Same shape as Services (services/).
@@ -11,13 +11,11 @@
 <script lang="ts">
 	import { onMount } from "svelte";
 	import { commands, errorText, onVaultChanged, type InvoiceCard } from "$lib/api";
-	import { Minus, MoveHorizontal, Plus } from "@lucide/svelte";
-	import { Button, ButtonGroup, Dialog, Loading } from "$lib/ui";
+	import { Button, Dialog, Loading } from "$lib/ui";
 	import { IMPORT, NEW, PDF, type Place } from "../history.svelte";
 	import { useShell } from "../shell.svelte";
 	import { lastList } from "../lists";
 	import InvoiceEditor from "./InvoiceEditor.svelte";
-	import { stepZoom, ZOOM_MAX, ZOOM_MIN } from "./PdfPages.svelte";
 	import { forgetPdfs } from "./pdfCache";
 	import InvoiceList from "./InvoiceList.svelte";
 	import ImportDialog from "./ImportDialog.svelte";
@@ -225,32 +223,6 @@
 	{#if !backIsTwin}
 		<Button variant="secondary" onclick={() => showPdf(false)}>Details</Button>
 	{/if}
-	<span aria-label="Zoom level" class="min-w-12 text-right text-sm text-muted-foreground tabular-nums">
-		{Math.round(zoom * 100)}%
-	</span>
-	<ButtonGroup label="Zoom">
-		<Button
-			icon
-			variant="tertiary"
-			aria-label="Zoom out"
-			disabled={zoom <= ZOOM_MIN}
-			onclick={() => (zoom = stepZoom(zoom, -1))}><Minus /></Button
-		>
-		<Button
-			icon
-			variant="tertiary"
-			aria-label="Fit to width"
-			title="Fit to width"
-			onclick={() => (zoom = 1)}><MoveHorizontal /></Button
-		>
-		<Button
-			icon
-			variant="tertiary"
-			aria-label="Zoom in"
-			disabled={zoom >= ZOOM_MAX}
-			onclick={() => (zoom = stepZoom(zoom, 1))}><Plus /></Button
-		>
-	</ButtonGroup>
 {/snippet}
 
 {#snippet formBar()}

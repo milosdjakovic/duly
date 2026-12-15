@@ -70,8 +70,8 @@ from; Forward opens it again
 ### PDF-13 The PDF fits the pane, and zooms · auto
 Given an invoice's PDF, on its own in the pane
 When it opens
-Then its pages are as wide as the pane inside its padding (100%); the top bar shows the zoom level
-and a group of Zoom out, Fit to width and Zoom in; a pinch on the trackpad zooms too, around the
+Then its pages are as wide as the pane inside its padding (100%); the PDF's title bar shows the zoom
+level and a group of Zoom out, Fit to width and Zoom in (PDF-16); a pinch on the trackpad zooms too, around the
 pointer; the zoom stays between 50% and 300%
 
 ### PDF-14 The PDF is made once, and says so while it is made · auto
@@ -87,3 +87,10 @@ Then its top bar has no Details button: Back is the invoice
 Given a sent invoice's PDF opened from its row
 When I press Details
 Then the invoice has no PDF button: Back is its PDF
+
+### PDF-16 The PDF's title and zoom stay at the top · auto
+Given an invoice's PDF, on its own in the pane
+When it opens
+Then nothing stands in for it while the invoice is read (no "PDF of this draft" first), only
+"Generating PDF"; then its title, with the zoom level and the zoom buttons on its right, stays at
+the top of the pane as the pages scroll under it; Details and Export PDF stay in the top bar
