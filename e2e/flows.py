@@ -312,10 +312,18 @@ def invoice_draft(ui):
 @flow
 def invoice_pdf(ui):
     # PDF-02: the draft as it will print, before it has a number.
-    ui.js('await click("PDF"); await until(() => document.querySelector("[role=dialog] img"), 15000); return true')
+    ui.js('await click("PDF"); await until(() => document.querySelector("section[aria-label^=PDF] img"), 15000); return true')
     ui.see("PDF of this draft", "It gets its number when you send it.", "Export PDF")
+    # PDF-12: the PDF on its own in the whole pane, big; no dialog, no form around it.
+    big = ui.js("""const img = document.querySelector("section[aria-label^=PDF] img");
+        await until(() => img.complete && img.naturalWidth > 0);
+        return {width: img.getBoundingClientRect().width, dialog: !!document.querySelector("[role=dialog]"),
+                form: !!document.querySelector("[aria-label='Description of line 1']")?.checkVisibility()}""")
+    ui.check(big["width"] >= 700 and not big["dialog"] and not big["form"], f"the PDF fills the pane: {big}")
     ui.shot("draft pdf")
-    ui.js('await press("Escape"); await wait(300); return true')
+    ui.js('await click("Back"); await until(() => !document.querySelector("section[aria-label^=PDF]")); await wait(300); return true')
+    ui.see("Draft invoice")
+    ui.shot("back from pdf")
 
 
 @flow
@@ -371,10 +379,11 @@ def invoice_sent_pdf(ui):
     go(ui, "Invoices")
     ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await wait(200); return true')
     ui.js('await click("PDF AS-38/2026 for EXAMPLE TECHNOLOGIES LTD");'
-          ' await until(() => document.querySelector("[role=dialog] img"), 15000); return true')
-    ui.see("PDF of AS-38/2026", "Saved in output/acme-studio/2026/as-38-2026.pdf", "Show the saved PDF")
+          ' await until(() => document.querySelector("section[aria-label^=PDF] img"), 15000); return true')
+    ui.see("PDF of AS-38/2026", "Saved in output/acme-studio/2026/as-38-2026.pdf", "Show the saved PDF", "Details", "Export PDF")
     ui.shot("sent pdf")
-    ui.js('await press("Escape"); await wait(300); return true')
+    # Back from a row's PDF goes back to the list.
+    ui.js('await click("Back"); await until(() => !document.querySelector("section[aria-label^=PDF]")); await wait(300); return true')
     folder = ui.vault.parent / "exported"
     r = ui.js('return await window.__TAURI_INTERNALS__.invoke("export_invoice_pdf",'
               f' {{ path: "invoices/acme-studio/2026/as-38-2026.toml", folder: {str(folder)!r}, replace: false }})')
@@ -637,8 +646,8 @@ def invoice_correct(ui):
     path = "invoices/acme-studio/2026/ex-04-26.toml"
     ui.check('status = "sent"' in ui.file(path), "EX-04/26 is sent")
     ui.js('await click("PDF EX-04/26 for EXAMPLE TECHNOLOGIES LTD");'
-          ' await until(() => document.querySelector("[role=dialog]")); await click("Close");'
-          ' await until(() => document.querySelector("h2")?.textContent.includes("EX-04/26")); await wait(300); return true')
+          ' await until(() => document.querySelector("section[aria-label^=PDF] img"), 15000); await click("Details");'
+          ' await until(() => !document.querySelector("section[aria-label^=PDF]") && document.querySelector("h2")?.textContent.includes("EX-04/26")); await wait(300); return true')
     ui.js('await click("Unlock to fix it"); await until(() => text().includes("Unlock EX-04/26?")); return true')
     ui.js('await fill("Why", "Wrong hours"); return true')
     ui.shot("unlock")
@@ -649,8 +658,8 @@ def invoice_correct(ui):
     ui.shot("unlocked")
     ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await wait(300);'
           ' await click("PDF EX-05/26 for EXAMPLE TECHNOLOGIES LTD");'
-          ' await until(() => document.querySelector("[role=dialog]")); await click("Close");'
-          ' await until(() => document.querySelector("h2")?.textContent.includes("EX-05/26")); await wait(300); return true')
+          ' await until(() => document.querySelector("section[aria-label^=PDF] img"), 15000); await click("Details");'
+          ' await until(() => !document.querySelector("section[aria-label^=PDF]") && document.querySelector("h2")?.textContent.includes("EX-05/26")); await wait(300); return true')
     ui.js('await click("Cancel invoice"); await until(() => text().includes("Cancel EX-05/26?"));'
           ' await fill("Why", "Sent twice"); return true')
     ui.shot("cancel")
@@ -670,8 +679,8 @@ def credit_note(ui):
     go(ui, "Invoices")
     ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await wait(300); return true')
     ui.js('await click("PDF EX-03/26 for EXAMPLE TECHNOLOGIES LTD");'
-          ' await until(() => document.querySelector("[role=dialog]")); await click("Close");'
-          ' await until(() => document.querySelector("h2")?.textContent.includes("EX-03/26")); await wait(300); return true')
+          ' await until(() => document.querySelector("section[aria-label^=PDF] img"), 15000); await click("Details");'
+          ' await until(() => !document.querySelector("section[aria-label^=PDF]") && document.querySelector("h2")?.textContent.includes("EX-03/26")); await wait(300); return true')
     ui.js('await click("Make a credit note"); await until(() => text().includes("Draft credit note")); await wait(300); return true')
     ui.see("Corrects EX-03/26")
     ui.js('await fill("Amount of line 1", "100"); await wait(400);'
@@ -849,8 +858,8 @@ def reminder(ui):
     go(ui, "Invoices")
     ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await wait(200); return true')
     ui.js('await click("PDF AS-37/2026 for EXAMPLE TECHNOLOGIES LTD");'
-          ' await until(() => document.querySelector("[role=dialog] img"), 15000);'
-          ' await press("Escape"); await wait(300); return true')
+          ' await until(() => document.querySelector("section[aria-label^=PDF] img"), 15000);'
+          ' await click("Details"); await until(() => !document.querySelector("section[aria-label^=PDF]")); await wait(300); return true')
     ui.js('await click("Send a reminder"); await until(() => field("Subject")?.value.startsWith("Reminder:"), 15000); return true')
     ui.see("Remind about AS-37/2026", "Send reminder")
     ui.shot("dialog")

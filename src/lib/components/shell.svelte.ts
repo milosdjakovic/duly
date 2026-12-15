@@ -44,7 +44,7 @@ export class ShellSlot {
 	}
 
 	/** Asked before switching sections; resolve `false` to stay. */
-	guard: (() => Promise<boolean>) | null = null;
+	guard: ((to?: Place) => Promise<boolean>) | null = null;
 	/** Switches section (asking the guard first), e.g. from a company to Settings → Tax. */
 	go: (
 		section:

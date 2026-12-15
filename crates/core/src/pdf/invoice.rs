@@ -168,10 +168,14 @@ pub fn pdf(vault: &Vault, inv: &Invoice, today: NaiveDate) -> Result<Vec<u8>> {
     render(&mut prepare(vault, inv, today)?, super::render_pdf)
 }
 
+/// How sharp the page images are, in pixels per point: the PDF fills the pane on a retina screen
+/// (about 900 points wide, so some 1,800 pixels), and an A4 page at 3 is 1,786 pixels wide.
+pub const PAGE_SCALE: f32 = 3.0;
+
 /// The pages of `inv` as PNG images.
 pub fn pages(vault: &Vault, inv: &Invoice, today: NaiveDate) -> Result<Vec<Vec<u8>>> {
     render(&mut prepare(vault, inv, today)?, |input| {
-        super::render_pages(input, 2.0)
+        super::render_pages(input, PAGE_SCALE)
     })
 }
 

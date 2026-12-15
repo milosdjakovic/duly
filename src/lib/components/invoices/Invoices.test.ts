@@ -166,8 +166,8 @@ async function openSent(over: object = {}, file: object = {}) {
 	await fireEvent.click(
 		await screen.findByRole("button", { name: "PDF EX-01/26 for Example Ltd" }),
 	);
-	const pdf = await screen.findByRole("dialog", { name: "PDF of EX-01/26" });
-	await fireEvent.click(within(pdf).getByRole("button", { name: "Close" }));
+	await screen.findByRole("region", { name: "PDF of EX-01/26" });
+	await fireEvent.click(screen.getByRole("button", { name: "Details" }));
 	await screen.findByRole("heading", { name: "EX-01/26", level: 2 });
 	await tick();
 	return sent;
@@ -613,13 +613,66 @@ describe("Invoices", () => {
 	it("shows a draft's PDF with the number it will get", async () => {
 		await openDraft({ ...DRAFT, computed: computed({ number: "EX-02/26" }) });
 		await fireEvent.click(screen.getByRole("button", { name: "PDF" }));
-		const dialog = await screen.findByRole("dialog", { name: "PDF of EX-02/26" });
-		expect(within(dialog).getByText(/It gets EX-02\/26 when you send it/)).toBeTruthy();
-		expect(await within(dialog).findByRole("img", { name: "Page 1 of 1" })).toBeTruthy();
+		const pdf = await screen.findByRole("region", { name: "PDF of EX-02/26" });
+		expect(within(pdf).getByText(/It gets EX-02\/26 when you send it/)).toBeTruthy();
+		expect(await within(pdf).findByRole("img", { name: "Page 1 of 1" })).toBeTruthy();
 		// What is in the editor now, saved or not.
 		expect(api.commands.invoicePdfPages).toHaveBeenCalledWith(
 			expect.objectContaining({ client: "example" }),
 		);
+	});
+
+	// scenario: PDF-12
+	it("shows the PDF alone in the whole pane, Export on top, and Back closes it", async () => {
+		await openDraft({ ...DRAFT, computed: computed({ number: "EX-02/26" }) });
+		// An edit not saved yet: the PDF shows it, and it's still there after.
+		await fireEvent.input(screen.getByLabelText("Description of line 1"), {
+			target: { value: "Design work" },
+		});
+		await fireEvent.click(screen.getByRole("button", { name: "PDF" }));
+		const pdf = await screen.findByRole("region", { name: "PDF of EX-02/26" });
+		expect(await within(pdf).findByRole("img", { name: "Page 1 of 1" })).toBeTruthy();
+		// No box in a box: not a dialog, and the form isn't around it.
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(screen.queryByRole("heading", { name: "Draft invoice", level: 2 })).toBeNull();
+		expect(screen.getByRole("button", { name: "Export PDF" })).toBeTruthy();
+		expect(api.commands.invoicePdfPages).toHaveBeenCalledWith(
+			expect.objectContaining({
+				lines: [expect.objectContaining({ description: "Design work" })],
+			}),
+		);
+		await fireEvent.click(screen.getByRole("button", { name: "Back" }));
+		await screen.findByRole("heading", { name: "Draft invoice", level: 2 });
+		expect(screen.queryByRole("region", { name: /PDF of/ })).toBeNull();
+		expect((screen.getByLabelText("Description of line 1") as HTMLInputElement).value).toBe(
+			"Design work",
+		);
+		// Forward opens it again.
+		await fireEvent.click(screen.getByRole("button", { name: "Forward" }));
+		expect(await screen.findByRole("region", { name: "PDF of EX-02/26" })).toBeTruthy();
+	});
+
+	// scenario: PDF-12
+	it("a row's PDF opens just the PDF, and Back goes back to the list", async () => {
+		api.commands.listInvoices.mockResolvedValue([
+			card({ path: "invoices/a/2026/x.toml", number: "EX-01/26", status: "sent" }),
+		]);
+		api.commands.loadInvoice.mockResolvedValue({
+			...DRAFT,
+			path: "invoices/a/2026/x.toml",
+			invoice: { ...DRAFT.invoice, status: "sent", number: "EX-01/26" },
+		});
+		render(Harness);
+		await fireEvent.click(
+			await screen.findByRole("button", { name: "PDF EX-01/26 for Example Ltd" }),
+		);
+		await screen.findByRole("region", { name: "PDF of EX-01/26" });
+		expect(screen.queryByRole("heading", { name: "EX-01/26", level: 2 })).toBeNull();
+		await fireEvent.click(screen.getByRole("button", { name: "Back" }));
+		expect(
+			await screen.findByRole("button", { name: "PDF EX-01/26 for Example Ltd" }),
+		).toBeTruthy();
+		expect(screen.queryByRole("region", { name: /PDF of/ })).toBeNull();
 	});
 
 	// scenario: PDF-06
@@ -631,8 +684,8 @@ describe("Invoices", () => {
 			.mockResolvedValueOnce({ kind: "exists", file: "/Users/me/Invoices/draft-example.pdf" })
 			.mockResolvedValueOnce({ kind: "saved", file: "/Users/me/Invoices/draft-example.pdf" });
 		await fireEvent.click(screen.getByRole("button", { name: "PDF" }));
-		const dialog = await screen.findByRole("dialog", { name: /PDF of/ });
-		await fireEvent.click(within(dialog).getByRole("button", { name: "Export PDF" }));
+		await screen.findByRole("region", { name: /PDF of/ });
+		await fireEvent.click(screen.getByRole("button", { name: "Export PDF" }));
 		// The last folder is offered first.
 		await tick();
 		expect(api.pickFolder).toHaveBeenCalledWith("Export the PDF to", "/Users/me/Invoices");
@@ -884,10 +937,10 @@ describe("Invoices", () => {
 		await fireEvent.click(
 			await screen.findByRole("button", { name: "PDF EX-01/26 for Example Ltd" }),
 		);
-		// Its row opens the PDF; closed, the invoice is behind it, locked.
-		const pdf = await screen.findByRole("dialog", { name: "PDF of EX-01/26" });
+		// Its row opens the PDF; Details shows the invoice, locked.
+		const pdf = await screen.findByRole("region", { name: "PDF of EX-01/26" });
 		await within(pdf).findByRole("img", { name: "Page 1 of 1" });
-		await fireEvent.click(within(pdf).getByRole("button", { name: "Close" }));
+		await fireEvent.click(screen.getByRole("button", { name: "Details" }));
 		await screen.findByRole("heading", { name: "EX-01/26", level: 2 });
 		await tick();
 		expect(screen.getByText(/Sent, so it can't be changed/)).toBeTruthy();
@@ -1075,8 +1128,8 @@ describe("Invoices", () => {
 		await fireEvent.click(
 			await screen.findByRole("button", { name: "PDF EX-01/26 for Example Ltd" }),
 		);
-		const pdf = await screen.findByRole("dialog", { name: "PDF of EX-01/26" });
-		await fireEvent.click(within(pdf).getByRole("button", { name: "Close" }));
+		await screen.findByRole("region", { name: "PDF of EX-01/26" });
+		await fireEvent.click(screen.getByRole("button", { name: "Details" }));
 		await fireEvent.click(await screen.findByRole("button", { name: "Mark as paid" }));
 		const dialog = await screen.findByRole("dialog", { name: "Mark as paid" });
 		await fireEvent.input(within(dialog).getByLabelText("Arrived in RSD"), {
@@ -1135,8 +1188,8 @@ describe("Invoices", () => {
 		await fireEvent.click(
 			await screen.findByRole("button", { name: "PDF EX-01/26 for Example Ltd" }),
 		);
-		const pdf = await screen.findByRole("dialog", { name: "PDF of EX-01/26" });
-		await fireEvent.click(within(pdf).getByRole("button", { name: "Close" }));
+		await screen.findByRole("region", { name: "PDF of EX-01/26" });
+		await fireEvent.click(screen.getByRole("button", { name: "Details" }));
 		await fireEvent.click(await screen.findByRole("button", { name: "Mark as paid" }));
 		const dialog = await screen.findByRole("dialog", { name: "Mark as paid" });
 		await fireEvent.input(within(dialog).getByLabelText("Amount"), { target: { value: "5000" } });
@@ -1170,8 +1223,8 @@ describe("Invoices", () => {
 		await fireEvent.click(
 			await screen.findByRole("button", { name: "PDF EX-01/26 for Example Ltd" }),
 		);
-		const pdf = await screen.findByRole("dialog", { name: "PDF of EX-01/26" });
-		await fireEvent.click(within(pdf).getByRole("button", { name: "Close" }));
+		await screen.findByRole("region", { name: "PDF of EX-01/26" });
+		await fireEvent.click(screen.getByRole("button", { name: "Details" }));
 		expect(await screen.findByText("Paid in full")).toBeTruthy();
 		await fireEvent.click(screen.getByRole("button", { name: "Remove the payment of 9 Dec 2026" }));
 		const ask = await screen.findByRole("dialog", { name: "Remove this payment?" });

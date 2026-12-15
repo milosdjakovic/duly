@@ -14,6 +14,8 @@ export type Place = {
 
 /** The record of a form for something not saved yet ("New client"). */
 export const NEW = "+new";
+/** After an invoice's path, its record when its PDF is shown on its own ("…/x.toml#pdf"). */
+export const PDF = "#pdf";
 /** Asked of Invoices from the command palette: open the import. Never a place in the history. */
 export const IMPORT = "+import";
 

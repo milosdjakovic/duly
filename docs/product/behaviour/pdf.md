@@ -59,3 +59,10 @@ When I open its PDF
 Then every section's heading (From, To, the table's head, Payment details) is in one style and
 starts at the page's left edge; the payment details are as big as the lines, their values lined
 up, with the invoice number as the reference to quote; one rule, not two, sits above the total
+
+### PDF-12 The PDF opens on its own, in the whole pane · auto
+Given an invoice
+When I open its PDF (its PDF button, or a sent invoice's row)
+Then its pages fill the pane, big, with no dialog or form around them; the top bar has Details
+and Export PDF; Back closes it, to the invoice with my unsaved edits still there, or to the list
+it came from; Forward opens it again

@@ -598,3 +598,14 @@ fn headings_line_up_and_read_alike_and_one_rule_sits_above_the_total() {
         .collect();
     assert_eq!(between.len(), 1, "{between:?}");
 }
+
+// scenario: PDF-12
+#[test]
+fn the_pages_are_sharp_enough_to_fill_the_pane() {
+    let (_dir, vault) = sample();
+    let file = draft(&vault);
+    let pages = super::invoice::pages(&vault, &file.invoice, day("2026-12-08")).unwrap();
+    // A PNG's width is the big-endian number at bytes 16..20.
+    let width = u32::from_be_bytes(pages[0][16..20].try_into().unwrap());
+    assert!(width >= 1_700, "an A4 page {width} pixels wide is soft at the pane's width");
+}

@@ -162,7 +162,8 @@
 	async function move(steps: number) {
 		const to = shell.history.at + steps;
 		if (!steps || to < 0 || to >= shell.history.places.length) return;
-		if (shell.guard && !(await shell.guard())) return;
+		// The guard hears where this goes: a screen may stay as it is for its own places.
+		if (shell.guard && !(await shell.guard(shell.history.places[to]))) return;
 		const place = shell.history.go(steps);
 		if (!place) return;
 		shell.moving = true;

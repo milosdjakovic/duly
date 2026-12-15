@@ -1,17 +1,23 @@
 <!--
   PdfPages: an invoice's PDF as Rust rendered it, one image per page (decision 0024), scrolling
-  inside its box. `pages` null: still being made.
+  inside its box. `pages` null: still being made. `fill`: no box, the pages as wide as the space
+  allows (up to a comfortable reading size), for the PDF shown on its own in the pane.
 -->
 <script lang="ts">
 	let {
 		pages,
 		error = "",
+		fill = false,
 		class: className = "",
-	}: { pages: string[] | null; error?: string; class?: string } = $props();
+	}: { pages: string[] | null; error?: string; fill?: boolean; class?: string } = $props();
 </script>
 
 <div
-	class="flex max-h-[62vh] flex-col items-center gap-4 overflow-y-auto rounded-md bg-muted p-4 {className}"
+	class={[
+		"flex flex-col items-center gap-6",
+		fill ? "pb-6" : "max-h-[62vh] gap-4 overflow-y-auto rounded-md bg-muted p-4",
+		className,
+	]}
 	role="group"
 	aria-label="PDF"
 >
@@ -24,7 +30,10 @@
 			<img
 				{src}
 				alt="Page {i + 1} of {pages.length}"
-				class="w-full max-w-[42rem] rounded-sm shadow-sm ring-1 ring-border"
+				class={[
+					"w-full rounded-sm ring-1 ring-border",
+					fill ? "max-w-[56rem] shadow-md" : "max-w-[42rem] shadow-sm",
+				]}
 			/>
 		{/each}
 	{/if}

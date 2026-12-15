@@ -1,7 +1,9 @@
 <!--
   Invoices: the register, and one invoice's editor. "New invoice" makes a draft and opens it.
   The top bar: Save, PDF, then Send (a draft, or a numbered invoice not sent yet; decision 0023).
-  A sent invoice's row opens its PDF.
+  The PDF shows on its own in the whole pane, a place of its own in back and forward: Back closes
+  it (to the editor, edits kept, or to the list it came from); its top bar has Details and Export
+  PDF. A sent invoice's row opens its PDF.
   Leaving with unsaved edits asks.
   Same shape as Services (services/).
 -->
@@ -9,7 +11,7 @@
 	import { onMount } from "svelte";
 	import { commands, errorText, onVaultChanged, type InvoiceCard } from "$lib/api";
 	import { Button, Dialog, Loading } from "$lib/ui";
-	import { IMPORT, NEW } from "../history.svelte";
+	import { IMPORT, NEW, PDF, type Place } from "../history.svelte";
 	import { useShell } from "../shell.svelte";
 	import { lastList } from "../lists";
 	import InvoiceEditor from "./InvoiceEditor.svelte";
@@ -19,7 +21,7 @@
 
 	type View =
 		| { kind: "list" }
-		| { kind: "edit"; path: string; key: number; start: "pdf" | "export" | "pay" | null };
+		| { kind: "edit"; path: string; key: number; start: "export" | "pay" | null; pdf: boolean };
 	let view = $state<View>({ kind: "list" });
 	let cards = $state<InvoiceCard[] | null>(lastList.invoices);
 	let error = $state("");
@@ -66,8 +68,11 @@
 		commands.setUnsaved(false).catch(() => {});
 	});
 
-	function mayLeave(): Promise<boolean> {
+	/** Asked before leaving; going between the open invoice and its own PDF isn't leaving. */
+	function mayLeave(to?: Place): Promise<boolean> {
 		if (view.kind !== "edit" || !dirty) return Promise.resolve(true);
+		if (to?.section === "invoices" && (to.record === view.path || to.record === view.path + PDF))
+			return Promise.resolve(true);
 		answer?.(false);
 		return new Promise((resolve) => (answer = resolve));
 	}
@@ -86,7 +91,14 @@
 
 	function edit(path: string, start: "pdf" | "export" | "pay" | null = null) {
 		dirty = false;
-		view = { kind: "edit", path, key: ++opened, start };
+		view =
+			start === "pdf"
+				? { kind: "edit", path, key: ++opened, start: null, pdf: true }
+				: { kind: "edit", path, key: ++opened, start, pdf: false };
+	}
+	/** Shows or closes the PDF of the invoice open now (the editor stays, with its edits). */
+	function showPdf(pdf: boolean) {
+		if (view.kind === "edit") view.pdf = pdf;
 	}
 	async function create() {
 		try {
@@ -121,8 +133,13 @@
 				view = { kind: "list" };
 				refresh();
 				importing = true;
-			} else if (record) edit(record);
-			else {
+			} else if (record) {
+				// The same invoice, with or without its PDF: no reload, unsaved edits stay.
+				const pdf = record.endsWith(PDF);
+				const path = pdf ? record.slice(0, -PDF.length) : record;
+				if (view.kind === "edit" && view.path === path) showPdf(pdf);
+				else edit(path, pdf ? "pdf" : null);
+			} else {
 				view = { kind: "list" };
 				refresh();
 			}
@@ -133,11 +150,9 @@
 		if (view.kind !== "edit") return shell.here("invoices", null, "Invoices");
 		const path = view.path;
 		const card = cards?.find((c) => c.path === path);
-		shell.here(
-			"invoices",
-			path,
-			card ? `${card.number ?? "Draft"} ${card.client_name}` : "Invoice",
-		);
+		const name = card ? `${card.number ?? "Draft"} ${card.client_name}` : "Invoice";
+		if (view.pdf) shell.here("invoices", path + PDF, `PDF of ${name}`);
+		else shell.here("invoices", path, name);
 	});
 	// A draft made elsewhere (a client's "New invoice") opens straight away.
 	$effect(() => {
@@ -155,7 +170,8 @@
 	});
 	$effect(() => {
 		if (!shell) return;
-		shell.actions = view.kind === "edit" ? formBar : cards?.length ? listBar : null;
+		shell.actions =
+			view.kind === "edit" ? (view.pdf ? pdfBar : formBar) : cards?.length ? listBar : null;
 		return () => {
 			shell.actions = null;
 		};
@@ -165,13 +181,15 @@
 		if (!shell) return;
 		const open = status === "draft" || status === "issued";
 		shell.primary =
-			view.kind === "edit"
-				? open
-					? { label: "Send", onclick: () => editor?.askSend() }
-					: { label: "PDF", onclick: () => editor?.showPdf(), variant: "secondary" }
-				: cards?.length
-					? { label: "New invoice", onclick: create }
-					: null;
+			view.kind === "edit" && view.pdf
+				? { label: "Export PDF", onclick: () => editor?.exportPdf() }
+				: view.kind === "edit"
+					? open
+						? { label: "Send", onclick: () => editor?.askSend() }
+						: { label: "PDF", onclick: () => editor?.showPdf(), variant: "secondary" }
+					: cards?.length
+						? { label: "New invoice", onclick: create }
+						: null;
 		return () => {
 			if (shell) shell.primary = null;
 		};
@@ -183,6 +201,10 @@
 		<Button variant="secondary" onclick={() => (sendingMany = true)}>Send drafts</Button>
 	{/if}
 	<Button variant="secondary" onclick={() => (importing = true)}>Import</Button>
+{/snippet}
+
+{#snippet pdfBar()}
+	<Button variant="secondary" onclick={() => showPdf(false)}>Details</Button>
 {/snippet}
 
 {#snippet formBar()}
@@ -212,6 +234,8 @@
 				bind:this={editor}
 				path={view.path}
 				start={view.start}
+				pdf={view.pdf}
+				onpdf={showPdf}
 				onback={backToList}
 				onmoved={(p) => view.kind === "edit" && (view.path = p)}
 				ondirty={(d) => (dirty = d)}

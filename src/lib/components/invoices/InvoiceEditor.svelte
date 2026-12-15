@@ -42,10 +42,17 @@
 		ondirty,
 		onstatus,
 		start = null,
+		pdf = false,
+		onpdf,
 	}: {
 		path: string;
-		/** Opened from the list to show its PDF, export it, or mark it paid. */
-		start?: "pdf" | "export" | "pay" | null;
+		/** Opened from the list to export its PDF or mark it paid. */
+		start?: "export" | "pay" | null;
+		/** Shows the invoice as its PDF, on its own in the pane, instead of the form (which stays,
+		 *  hidden, with its edits). */
+		pdf?: boolean;
+		/** Asks for the PDF to be shown (true) or closed; whoever shows this editor decides. */
+		onpdf: (pdf: boolean) => void;
 		onback: () => void;
 		/** Issuing moves the file; the new path. */
 		onmoved: (path: string) => void;
@@ -76,7 +83,6 @@
 	let need = $state<Need | null>(null);
 	let confirmSend = $state(false);
 	// The PDF: its pages (null while being made), shown on its own or in the Send dialog.
-	let pdfOpen = $state(false);
 	let pages = $state<string[] | null>(null);
 	let pagesError = $state("");
 	let notice = $state("");
@@ -195,8 +201,7 @@
 			show(await commands.loadInvoice(path));
 			if (!started && start) {
 				started = true;
-				if (start === "pdf") showPdf();
-				else if (start === "pay") {
+				if (start === "pay") {
 					// Its Payments section appears with the loaded invoice.
 					await tick();
 					payments?.ask();
@@ -499,9 +504,18 @@
 
 	/** The invoice as its PDF, as it is in the editor now. */
 	export function showPdf() {
-		pdfOpen = true;
-		loadPages();
+		onpdf(true);
 	}
+	// Made afresh each time it shows, from what the editor holds then (saved or not).
+	let loaded = $derived(inv !== null);
+	$effect(() => {
+		if (pdf && loaded) untrack(loadPages);
+	});
+	const pdfTitle = $derived(
+		(inv?.number ?? computed?.number)
+			? `PDF of ${inv?.number ?? computed?.number}`
+			: "PDF of this draft",
+	);
 
 	/** Saves the invoice's PDF into a folder the user picks; a file there is replaced only if asked. */
 	export async function exportPdf() {
@@ -788,6 +802,25 @@
 	</div>
 {/snippet}
 
+<!-- What just happened (a file saved, a failure): shown with the PDF too, as Export is there. -->
+{#snippet said()}
+	{#if error}
+		<p role="alert" class="rounded-md border border-destructive/40 p-3 text-sm text-destructive">
+			{error}
+		</p>
+	{/if}
+	{#if notice}
+		<div
+			role="status"
+			aria-label="Done"
+			class="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted p-3 text-sm"
+		>
+			<p class="min-w-0 flex-1 break-words">{notice}</p>
+			<Button variant="secondary" onclick={() => (notice = "")}>OK</Button>
+		</div>
+	{/if}
+{/snippet}
+
 {#snippet party(label: string, p: Computed["from"] | undefined, payment: boolean)}
 	<div
 		class="flex flex-col gap-1 rounded-field border border-border p-4 text-sm"
@@ -812,127 +845,223 @@
 	</div>
 {/snippet}
 
-<div class="flex flex-col gap-8">
-	<div class="flex items-center gap-3">
-		<h2 class="min-w-0 flex-1 clip-end text-xl font-semibold">{title}</h2>
-		<span
-			class="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground"
-			role="status"
-			aria-label="Status"
-		>
-			{statusLabel(status, overdue)}
-		</span>
-	</div>
-
-	{#if creditNote && inv?.credits}
-		<p class="-mt-4 text-sm text-muted-foreground">Corrects {inv.credits}</p>
-	{/if}
-
-	{#if changed}
-		<div
-			role="alert"
-			class="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted p-3 text-sm"
-		>
-			<p class="min-w-0 flex-1">This invoice changed outside the app. Your edits aren't saved.</p>
-			<Button variant="secondary" onclick={() => (changed = false)}>Keep editing</Button>
-			<Button variant="secondary" onclick={open}>Load the new version</Button>
-		</div>
-	{/if}
-	{#if error}
-		<p role="alert" class="rounded-md border border-destructive/40 p-3 text-sm text-destructive">
-			{error}
-		</p>
-	{/if}
-	{#if notice}
-		<div
-			role="status"
-			aria-label="Done"
-			class="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted p-3 text-sm"
-		>
-			<p class="min-w-0 flex-1 break-words">{notice}</p>
-			<Button variant="secondary" onclick={() => (notice = "")}>OK</Button>
-		</div>
-	{/if}
-	{#if locked}
-		<p role="status" class="text-sm text-muted-foreground">
-			{status === "cancelled"
-				? "Cancelled, so it can't be changed. It keeps its number."
-				: correctable
-					? "Sent, so it can't be changed. To fix it, unlock it at the bottom of the page."
-					: "Sent, so it can't be changed. Corrections come with credit notes."}
-		</p>
-	{/if}
-	{#if inv && !creditNote && ["sent", "partially_paid", "paid"].includes(status)}
-		<Payments
-			bind:this={payments}
-			payments={inv.payments ?? []}
-			{owed}
-			{currency}
-			{receivedIn}
-			{busy}
-			error={payError}
-			onpay={pay}
-			onremove={removePayment}
-			onreceived={setReceived}
-		/>
-	{/if}
-	{#if inv && !creditNote && ["sent", "partially_paid"].includes(status) && owed > 0}
-		<div class="flex flex-wrap items-center gap-3">
-			<Button variant="secondary" disabled={busy} onclick={askRemind}>Send a reminder</Button>
-			{#if reminders > 0}
-				<span class="text-sm text-muted-foreground">
-					{reminders === 1 ? "1 reminder sent" : `${reminders} reminders sent`}
-				</span>
+{#if pdf}
+	<!-- The PDF on its own: the pages as big as the pane allows, no frame around them. -->
+	<section class="flex flex-col gap-6" aria-label={pdfTitle}>
+		<div class="flex flex-col gap-1">
+			<h2 class="text-xl font-semibold">{pdfTitle}</h2>
+			{#if draft}
+				<p class="text-sm text-muted-foreground">
+					As it will print. {computed?.number
+						? `It gets ${computed.number} when you send it.`
+						: "It gets its number when you send it."}
+				</p>
+			{:else if savedPdf}
+				<p class="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+					Saved in {savedPdf} when it was sent.
+					<Button variant="tertiary" class="-my-2" onclick={revealPdf}>Show the saved PDF</Button>
+				</p>
 			{/if}
 		</div>
-	{/if}
-	{#if computed?.warnings?.length}
-		<ul
-			role="status"
-			aria-label="Check before sending"
-			class="flex flex-col gap-1 rounded-md border border-border bg-muted p-3 text-sm"
-		>
-			{#each computed.warnings as w, i (i)}<li>{w}</li>{/each}
-		</ul>
-	{/if}
+		{@render said()}
+		<PdfPages {pages} error={pagesError} fill />
+	</section>
+{/if}
 
-	{#if !inv}
-		<Loading />
-	{:else}
-		<div class="grid gap-4 sm:max-w-md">
-			<Select
-				label="Client"
-				items={clients}
-				bind:value={() => inv?.client ?? "", (v) => inv && (inv.client = v || undefined)}
-				placeholder="Choose a client"
-				disabled={!draft}
-			/>
+<!-- Hidden, not gone, while the PDF shows: its edits are kept for when it comes back. -->
+<div hidden={pdf}>
+	<div class="flex flex-col gap-8">
+		<div class="flex items-center gap-3">
+			<h2 class="min-w-0 flex-1 clip-end text-xl font-semibold">{title}</h2>
+			<span
+				class="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground"
+				role="status"
+				aria-label="Status"
+			>
+				{statusLabel(status, overdue)}
+			</span>
 		</div>
 
-		<section aria-labelledby="inv-lines" class="flex flex-col gap-4">
-			{@render sectionHead(
-				"inv-lines",
-				"Lines",
-				"An amount, or a quantity times a rate. Each line has its tax.",
-			)}
-			<ul class="flex flex-col gap-3" aria-label="Lines">
-				{#each inv.lines ?? [] as line, i (i)}
-					<li
-						class="flex flex-col gap-3 rounded-field border border-border p-4"
-						aria-label="Line {i + 1}"
-					>
-						<div class="flex items-start gap-3">
-							<div class="min-w-0 flex-1">
-								<Textarea
-									aria-label="Description of line {i + 1}"
-									rows={1}
-									bind:value={line.description}
-									disabled={locked}
-								/>
+		{#if creditNote && inv?.credits}
+			<p class="-mt-4 text-sm text-muted-foreground">Corrects {inv.credits}</p>
+		{/if}
+
+		{#if changed}
+			<div
+				role="alert"
+				class="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted p-3 text-sm"
+			>
+				<p class="min-w-0 flex-1">This invoice changed outside the app. Your edits aren't saved.</p>
+				<Button variant="secondary" onclick={() => (changed = false)}>Keep editing</Button>
+				<Button variant="secondary" onclick={open}>Load the new version</Button>
+			</div>
+		{/if}
+		{@render said()}
+		{#if locked}
+			<p role="status" class="text-sm text-muted-foreground">
+				{status === "cancelled"
+					? "Cancelled, so it can't be changed. It keeps its number."
+					: correctable
+						? "Sent, so it can't be changed. To fix it, unlock it at the bottom of the page."
+						: "Sent, so it can't be changed. Corrections come with credit notes."}
+			</p>
+		{/if}
+		{#if inv && !creditNote && ["sent", "partially_paid", "paid"].includes(status)}
+			<Payments
+				bind:this={payments}
+				payments={inv.payments ?? []}
+				{owed}
+				{currency}
+				{receivedIn}
+				{busy}
+				error={payError}
+				onpay={pay}
+				onremove={removePayment}
+				onreceived={setReceived}
+			/>
+		{/if}
+		{#if inv && !creditNote && ["sent", "partially_paid"].includes(status) && owed > 0}
+			<div class="flex flex-wrap items-center gap-3">
+				<Button variant="secondary" disabled={busy} onclick={askRemind}>Send a reminder</Button>
+				{#if reminders > 0}
+					<span class="text-sm text-muted-foreground">
+						{reminders === 1 ? "1 reminder sent" : `${reminders} reminders sent`}
+					</span>
+				{/if}
+			</div>
+		{/if}
+		{#if computed?.warnings?.length}
+			<ul
+				role="status"
+				aria-label="Check before sending"
+				class="flex flex-col gap-1 rounded-md border border-border bg-muted p-3 text-sm"
+			>
+				{#each computed.warnings as w, i (i)}<li>{w}</li>{/each}
+			</ul>
+		{/if}
+
+		{#if !inv}
+			<Loading />
+		{:else}
+			<div class="grid gap-4 sm:max-w-md">
+				<Select
+					label="Client"
+					items={clients}
+					bind:value={() => inv?.client ?? "", (v) => inv && (inv.client = v || undefined)}
+					placeholder="Choose a client"
+					disabled={!draft}
+				/>
+			</div>
+
+			<section aria-labelledby="inv-lines" class="flex flex-col gap-4">
+				{@render sectionHead(
+					"inv-lines",
+					"Lines",
+					"An amount, or a quantity times a rate. Each line has its tax.",
+				)}
+				<ul class="flex flex-col gap-3" aria-label="Lines">
+					{#each inv.lines ?? [] as line, i (i)}
+						<li
+							class="flex flex-col gap-3 rounded-field border border-border p-4"
+							aria-label="Line {i + 1}"
+						>
+							<div class="flex items-start gap-3">
+								<div class="min-w-0 flex-1">
+									<Textarea
+										aria-label="Description of line {i + 1}"
+										rows={1}
+										bind:value={line.description}
+										disabled={locked}
+									/>
+								</div>
+								{#if !whole(i)}
+									<div class="w-36 shrink-0">
+										{#if !multiplied(line)}
+											<Input
+												aria-label="Amount of line {i + 1}"
+												placeholder="Amount"
+												value={rows[i]?.amount}
+												oninput={(e) => setAmount(i, e.currentTarget.value)}
+												disabled={locked}
+											/>
+										{:else if rateIsAmount(line)}
+											<Input
+												aria-label="Amount of line {i + 1}"
+												placeholder="Amount"
+												value={rows[i]?.rate}
+												oninput={(e) => setShortRate(i, e.currentTarget.value)}
+												disabled={locked}
+											/>
+										{:else}
+											<Input
+												aria-label="Amount of line {i + 1}"
+												value={formatMoney(shownAmount(i), null)}
+												disabled
+											/>
+										{/if}
+									</div>
+								{/if}
+								<Button
+									icon
+									variant="tertiary"
+									aria-label="Quantity, rate and tax of line {i + 1}"
+									aria-expanded={whole(i)}
+									title={whole(i) ? "Show only the amount" : "Quantity, rate and tax"}
+									onclick={() => (opened[i] = !whole(i))}
+								>
+									<SlidersHorizontal />
+								</Button>
+								{#if !locked}
+									<Button
+										icon
+										variant="danger"
+										aria-label="Remove line {i + 1}"
+										onclick={() => removeLine(i)}
+									>
+										<X />
+									</Button>
+								{/if}
 							</div>
-							{#if !whole(i)}
-								<div class="w-36 shrink-0">
-									{#if !multiplied(line)}
+							{#if whole(i)}
+								<!-- Placeholders go once a field is filled: these name the columns. -->
+								<div
+									aria-hidden="true"
+									class="-mb-2 hidden gap-3 px-1 text-xs text-muted-foreground sm:grid {LINE_GRID}"
+								>
+									<span>Qty</span><span>Unit</span><span>Rate</span><span>Amount</span><span>
+										Tax
+									</span>
+								</div>
+								<div class="grid gap-3 {LINE_GRID}">
+									<Input
+										aria-label="Quantity of line {i + 1}"
+										placeholder="Qty"
+										value={rows[i]?.qty}
+										oninput={(e) => setQty(i, e.currentTarget.value)}
+										disabled={locked}
+									/>
+									<Input
+										aria-label="Unit of line {i + 1}"
+										placeholder="Unit"
+										bind:value={
+											() => line.unit ?? "", (v) => (line.unit = v.trim() ? v : undefined)
+										}
+										disabled={locked}
+									/>
+									<Input
+										aria-label="Rate of line {i + 1}"
+										placeholder="Rate"
+										value={rows[i]?.rate}
+										oninput={(e) => setRate(i, e.currentTarget.value)}
+										disabled={locked}
+									/>
+									{#if multiplied(line)}
+										<Input
+											aria-label="Amount of line {i + 1}"
+											value={formatMoney(shownAmount(i), null)}
+											disabled
+										/>
+									{:else}
 										<Input
 											aria-label="Amount of line {i + 1}"
 											placeholder="Amount"
@@ -940,359 +1069,279 @@
 											oninput={(e) => setAmount(i, e.currentTarget.value)}
 											disabled={locked}
 										/>
-									{:else if rateIsAmount(line)}
-										<Input
-											aria-label="Amount of line {i + 1}"
-											placeholder="Amount"
-											value={rows[i]?.rate}
-											oninput={(e) => setShortRate(i, e.currentTarget.value)}
-											disabled={locked}
-										/>
-									{:else}
-										<Input
-											aria-label="Amount of line {i + 1}"
-											value={formatMoney(shownAmount(i), null)}
-											disabled
+									{/if}
+									<Select
+										aria-label="Tax of line {i + 1}"
+										items={taxItems(i)}
+										value={line.tax?.code ?? ""}
+										onchange={(v) => setTax(i, v)}
+										disabled={locked}
+									/>
+								</div>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+				{#if !locked}
+					<div class="flex flex-wrap items-end gap-3">
+						<Button variant="secondary" onclick={addLine}><Plus /> Add line</Button>
+						{#if services.length}
+							<Select
+								class="w-72"
+								aria-label="Add from a service"
+								items={services}
+								bind:value={addService}
+								placeholder="Add from a service"
+								onchange={lineFromService}
+							/>
+						{/if}
+					</div>
+				{/if}
+			</section>
+
+			<section aria-labelledby="inv-totals" class="flex flex-col gap-3">
+				{@render sectionHead("inv-totals", "Totals")}
+				<dl class="grid max-w-md grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm">
+					<dt class="text-muted-foreground">Subtotal</dt>
+					<dd class="text-right tabular-nums">
+						{formatMoney(computed?.totals?.subtotal ?? 0, currency)}
+					</dd>
+					{#each computed?.tax_summary ?? [] as t, i (i)}
+						<dt class="text-muted-foreground">
+							{t.rate_bp ? `VAT ${percent(t.rate_bp)}` : `No VAT (${t.category})`} on {formatMoney(
+								t.base ?? 0,
+								currency,
+							)}
+						</dt>
+						<dd class="text-right tabular-nums">{formatMoney(t.tax ?? 0, currency)}</dd>
+					{/each}
+					<dt class="font-semibold">Total</dt>
+					<dd class="text-right font-semibold tabular-nums" aria-label="Total">
+						{formatMoney(computed?.totals?.total ?? 0, currency)}
+					</dd>
+				</dl>
+				{#each (computed?.tax_summary ?? []).filter((t) => t.note) as t, i (i)}
+					<p class="max-w-2xl text-sm whitespace-pre-line text-muted-foreground">{t.note}</p>
+				{/each}
+			</section>
+
+			{#if !locked}
+				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+					<Button
+						variant="secondary"
+						aria-expanded={moreOpen}
+						aria-controls="inv-more"
+						aria-describedby={moreSummary && !moreOpen ? "inv-more-summary" : undefined}
+						onclick={toggleMore}
+					>
+						<ChevronDown class="transition-transform {moreOpen ? 'rotate-180' : ''}" />
+						{moreOpen ? "Less" : "More: dates, currency, layout, blocks, notes"}
+					</Button>
+					{#if moreSummary && !moreOpen}
+						<p id="inv-more-summary" class="text-sm text-muted-foreground">{moreSummary}</p>
+					{/if}
+				</div>
+			{/if}
+			<div id="inv-more" class="contents">
+				{#if showMore}
+					<div class="flex flex-col gap-8">
+						<section aria-labelledby="inv-details" class="flex flex-col gap-4">
+							{@render sectionHead("inv-details", "Dates and layout")}
+							<div class="grid gap-4 sm:grid-cols-2">
+								<Combobox
+									label="Currency"
+									items={currencyItems()}
+									bind:value={currencyF.get, currencyF.set}
+									placeholder={currency ? `${currency} (the client's)` : "Choose"}
+									disabled={!draft}
+								/>
+								<Select
+									label="Tax for this invoice"
+									items={[{ value: "", label: "Automatic, line by line" }, ...taxCodes]}
+									value={inv.tax ?? ""}
+									onchange={(v) => (inv!.tax = v || undefined)}
+									disabled={!draft}
+									description={draft
+										? "Every line gets it, except a line with its own."
+										: "Numbered: each line keeps its tax, and can be changed line by line."}
+								/>
+								<Input
+									label="Issue date"
+									type="date"
+									bind:value={issueF.get, issueF.set}
+									disabled={!draft}
+									placeholder="The day you send it"
+								/>
+								<Input
+									label="Due date"
+									type="date"
+									bind:value={dueF.get, dueF.set}
+									disabled={locked}
+									placeholder={computed?.due_date
+										? `${formatDate(computed.due_date)}, from the terms`
+										: "From the terms"}
+									description={draft && !inv.due_date
+										? "Empty: the payment terms, counted from the issue day."
+										: undefined}
+								/>
+								<Input
+									label="Period from"
+									type="date"
+									bind:value={startF.get, startF.set}
+									disabled={locked}
+								/>
+								<Input
+									label="Period to"
+									type="date"
+									bind:value={endF.get, endF.set}
+									disabled={locked}
+								/>
+								<Input
+									label="Date of supply"
+									type="date"
+									bind:value={supplyF.get, supplyF.set}
+									disabled={locked}
+									placeholder={computed?.supply_date ? formatDate(computed.supply_date) : undefined}
+									description={!inv.supply_date
+										? "Empty: the period's end, else the issue date."
+										: undefined}
+								/>
+								<Select
+									label="PDF layout"
+									items={[
+										{ value: "simple", label: "Simple: description and amount" },
+										{ value: "detailed", label: "Detailed: quantity, rate and tax" },
+									]}
+									bind:value={() => inv?.mode ?? "", (v) => inv && (inv.mode = v || undefined)}
+									placeholder="As set for the client"
+									disabled={locked}
+								/>
+							</div>
+							<div class="grid gap-4 sm:grid-cols-2">
+								{@render party("From", computed?.from, true)}
+								{@render party("To", computed?.to, false)}
+							</div>
+						</section>
+
+						<section aria-labelledby="inv-blocks" class="flex flex-col gap-4">
+							{@render sectionHead(
+								"inv-blocks",
+								"Blocks",
+								draft
+									? "Chosen for this client; leave one out, add another, or write text for this invoice only."
+									: locked
+										? "As they print."
+										: "As they will print; you can still fix the text.",
+							)}
+							{#if chosen.length}
+								<ul class="flex flex-col gap-2" aria-label="Blocks on this invoice">
+									{#each chosen as b (b.slug)}
+										<li
+											class="flex items-start gap-3 rounded-field border border-border p-4 text-sm"
+										>
+											<div class="min-w-0 flex-1">
+												{#if b.heading}<p class="font-medium">{b.heading}</p>{/if}
+												{#if b.text}<p class="whitespace-pre-line">{b.text}</p>{/if}
+												{#each b.fields ?? [] as f, i (i)}<p class="text-muted-foreground">
+														{f.label}: {f.value}
+													</p>{/each}
+											</div>
+											<Button variant="tertiary" onclick={() => leaveOut(b.slug ?? "")}>
+												Leave out
+											</Button>
+										</li>
+									{/each}
+								</ul>
+							{/if}
+							{#if draft && inv.exclude_blocks?.length}
+								<ul class="flex flex-col gap-1 text-sm" aria-label="Left out">
+									{#each inv.exclude_blocks as slug (slug)}
+										<li class="flex items-center gap-3">
+											<span class="text-muted-foreground">Left out: {blockTitle(slug)}</span>
+											<Button variant="tertiary" onclick={() => takeBack(slug)}>Put back</Button>
+										</li>
+									{/each}
+								</ul>
+							{/if}
+							{#each own as { b, i } (i)}
+								<div class="flex items-start gap-3">
+									<Textarea
+										class="flex-1"
+										aria-label={b.slug
+											? `Text of ${blockTitle(b.slug)}`
+											: `Text for this invoice ${i + 1}`}
+										bind:value={() => b.text ?? "", (v) => (b.text = v)}
+										disabled={locked}
+									/>
+									{#if !locked}
+										<Button
+											icon
+											variant="danger"
+											aria-label="Remove block {i + 1}"
+											onclick={() => removeBlock(i)}
+										>
+											<X />
+										</Button>
+									{/if}
+								</div>
+							{/each}
+							{#if !locked}
+								<div class="flex flex-wrap items-end gap-3">
+									<Button variant="secondary" onclick={addText}><Plus /> Add text</Button>
+									{#if draft && blockItems.length}
+										<Select
+											class="w-72"
+											aria-label="Add a block"
+											items={blockItems}
+											bind:value={addBlock}
+											placeholder="Add a block"
+											onchange={blockAdded}
 										/>
 									{/if}
 								</div>
 							{/if}
-							<Button
-								icon
-								variant="tertiary"
-								aria-label="Quantity, rate and tax of line {i + 1}"
-								aria-expanded={whole(i)}
-								title={whole(i) ? "Show only the amount" : "Quantity, rate and tax"}
-								onclick={() => (opened[i] = !whole(i))}
-							>
-								<SlidersHorizontal />
-							</Button>
-							{#if !locked}
-								<Button
-									icon
-									variant="danger"
-									aria-label="Remove line {i + 1}"
-									onclick={() => removeLine(i)}
-								>
-									<X />
-								</Button>
-							{/if}
-						</div>
-						{#if whole(i)}
-							<!-- Placeholders go once a field is filled: these name the columns. -->
-							<div
-								aria-hidden="true"
-								class="-mb-2 hidden gap-3 px-1 text-xs text-muted-foreground sm:grid {LINE_GRID}"
-							>
-								<span>Qty</span><span>Unit</span><span>Rate</span><span>Amount</span><span>
-									Tax
-								</span>
-							</div>
-							<div class="grid gap-3 {LINE_GRID}">
-								<Input
-									aria-label="Quantity of line {i + 1}"
-									placeholder="Qty"
-									value={rows[i]?.qty}
-									oninput={(e) => setQty(i, e.currentTarget.value)}
-									disabled={locked}
-								/>
-								<Input
-									aria-label="Unit of line {i + 1}"
-									placeholder="Unit"
-									bind:value={() => line.unit ?? "", (v) => (line.unit = v.trim() ? v : undefined)}
-									disabled={locked}
-								/>
-								<Input
-									aria-label="Rate of line {i + 1}"
-									placeholder="Rate"
-									value={rows[i]?.rate}
-									oninput={(e) => setRate(i, e.currentTarget.value)}
-									disabled={locked}
-								/>
-								{#if multiplied(line)}
-									<Input
-										aria-label="Amount of line {i + 1}"
-										value={formatMoney(shownAmount(i), null)}
-										disabled
-									/>
-								{:else}
-									<Input
-										aria-label="Amount of line {i + 1}"
-										placeholder="Amount"
-										value={rows[i]?.amount}
-										oninput={(e) => setAmount(i, e.currentTarget.value)}
-										disabled={locked}
-									/>
-								{/if}
-								<Select
-									aria-label="Tax of line {i + 1}"
-									items={taxItems(i)}
-									value={line.tax?.code ?? ""}
-									onchange={(v) => setTax(i, v)}
-									disabled={locked}
-								/>
-							</div>
-						{/if}
-					</li>
-				{/each}
-			</ul>
-			{#if !locked}
-				<div class="flex flex-wrap items-end gap-3">
-					<Button variant="secondary" onclick={addLine}><Plus /> Add line</Button>
-					{#if services.length}
-						<Select
-							class="w-72"
-							aria-label="Add from a service"
-							items={services}
-							bind:value={addService}
-							placeholder="Add from a service"
-							onchange={lineFromService}
-						/>
+						</section>
+
+						<section aria-labelledby="inv-notes" class="flex flex-col gap-4">
+							{@render sectionHead("inv-notes", "Notes", "Printed after the lines and blocks.")}
+							<Textarea aria-label="Notes" bind:value={notesF.get, notesF.set} disabled={locked} />
+						</section>
+					</div>
+				{/if}
+			</div>
+
+			{#if draft}
+				<div>
+					<Button variant="danger" onclick={() => (confirmDelete = true)}>Delete draft</Button>
+				</div>
+			{:else if correctable || creditable}
+				<div class="flex flex-wrap gap-3">
+					{#if status === "sent" && correctable}
+						<Button variant="secondary" onclick={() => (correcting = "unlock")}>
+							Unlock to fix it
+						</Button>
+					{/if}
+					{#if creditable}
+						<Button variant="secondary" disabled={busy} onclick={makeCreditNote}>
+							Make a credit note
+						</Button>
+					{/if}
+					{#if correctable}
+						<Button variant="danger" onclick={() => (correcting = "cancel")}>
+							{creditNote ? "Cancel credit note" : "Cancel invoice"}
+						</Button>
 					{/if}
 				</div>
-			{/if}
-		</section>
-
-		<section aria-labelledby="inv-totals" class="flex flex-col gap-3">
-			{@render sectionHead("inv-totals", "Totals")}
-			<dl class="grid max-w-md grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm">
-				<dt class="text-muted-foreground">Subtotal</dt>
-				<dd class="text-right tabular-nums">
-					{formatMoney(computed?.totals?.subtotal ?? 0, currency)}
-				</dd>
-				{#each computed?.tax_summary ?? [] as t, i (i)}
-					<dt class="text-muted-foreground">
-						{t.rate_bp ? `VAT ${percent(t.rate_bp)}` : `No VAT (${t.category})`} on {formatMoney(
-							t.base ?? 0,
-							currency,
-						)}
-					</dt>
-					<dd class="text-right tabular-nums">{formatMoney(t.tax ?? 0, currency)}</dd>
-				{/each}
-				<dt class="font-semibold">Total</dt>
-				<dd class="text-right font-semibold tabular-nums" aria-label="Total">
-					{formatMoney(computed?.totals?.total ?? 0, currency)}
-				</dd>
-			</dl>
-			{#each (computed?.tax_summary ?? []).filter((t) => t.note) as t, i (i)}
-				<p class="max-w-2xl text-sm whitespace-pre-line text-muted-foreground">{t.note}</p>
-			{/each}
-		</section>
-
-		{#if !locked}
-			<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-				<Button
-					variant="secondary"
-					aria-expanded={moreOpen}
-					aria-controls="inv-more"
-					aria-describedby={moreSummary && !moreOpen ? "inv-more-summary" : undefined}
-					onclick={toggleMore}
-				>
-					<ChevronDown class="transition-transform {moreOpen ? 'rotate-180' : ''}" />
-					{moreOpen ? "Less" : "More: dates, currency, layout, blocks, notes"}
-				</Button>
-				{#if moreSummary && !moreOpen}
-					<p id="inv-more-summary" class="text-sm text-muted-foreground">{moreSummary}</p>
+				{#if !correctable}
+					<p class="text-sm text-muted-foreground">
+						{credited > 0
+							? "A credit note corrects it: to cancel or change it, cancel the credit note first."
+							: "To cancel or change it, remove the payment first, or correct it with a credit note."}
+					</p>
 				{/if}
-			</div>
-		{/if}
-		<div id="inv-more" class="contents">
-			{#if showMore}
-				<div class="flex flex-col gap-8">
-					<section aria-labelledby="inv-details" class="flex flex-col gap-4">
-						{@render sectionHead("inv-details", "Dates and layout")}
-						<div class="grid gap-4 sm:grid-cols-2">
-							<Combobox
-								label="Currency"
-								items={currencyItems()}
-								bind:value={currencyF.get, currencyF.set}
-								placeholder={currency ? `${currency} (the client's)` : "Choose"}
-								disabled={!draft}
-							/>
-							<Select
-								label="Tax for this invoice"
-								items={[{ value: "", label: "Automatic, line by line" }, ...taxCodes]}
-								value={inv.tax ?? ""}
-								onchange={(v) => (inv!.tax = v || undefined)}
-								disabled={!draft}
-								description={draft
-									? "Every line gets it, except a line with its own."
-									: "Numbered: each line keeps its tax, and can be changed line by line."}
-							/>
-							<Input
-								label="Issue date"
-								type="date"
-								bind:value={issueF.get, issueF.set}
-								disabled={!draft}
-								placeholder="The day you send it"
-							/>
-							<Input
-								label="Due date"
-								type="date"
-								bind:value={dueF.get, dueF.set}
-								disabled={locked}
-								placeholder={computed?.due_date
-									? `${formatDate(computed.due_date)}, from the terms`
-									: "From the terms"}
-								description={draft && !inv.due_date
-									? "Empty: the payment terms, counted from the issue day."
-									: undefined}
-							/>
-							<Input
-								label="Period from"
-								type="date"
-								bind:value={startF.get, startF.set}
-								disabled={locked}
-							/>
-							<Input
-								label="Period to"
-								type="date"
-								bind:value={endF.get, endF.set}
-								disabled={locked}
-							/>
-							<Input
-								label="Date of supply"
-								type="date"
-								bind:value={supplyF.get, supplyF.set}
-								disabled={locked}
-								placeholder={computed?.supply_date ? formatDate(computed.supply_date) : undefined}
-								description={!inv.supply_date
-									? "Empty: the period's end, else the issue date."
-									: undefined}
-							/>
-							<Select
-								label="PDF layout"
-								items={[
-									{ value: "simple", label: "Simple: description and amount" },
-									{ value: "detailed", label: "Detailed: quantity, rate and tax" },
-								]}
-								bind:value={() => inv?.mode ?? "", (v) => inv && (inv.mode = v || undefined)}
-								placeholder="As set for the client"
-								disabled={locked}
-							/>
-						</div>
-						<div class="grid gap-4 sm:grid-cols-2">
-							{@render party("From", computed?.from, true)}
-							{@render party("To", computed?.to, false)}
-						</div>
-					</section>
-
-					<section aria-labelledby="inv-blocks" class="flex flex-col gap-4">
-						{@render sectionHead(
-							"inv-blocks",
-							"Blocks",
-							draft
-								? "Chosen for this client; leave one out, add another, or write text for this invoice only."
-								: locked
-									? "As they print."
-									: "As they will print; you can still fix the text.",
-						)}
-						{#if chosen.length}
-							<ul class="flex flex-col gap-2" aria-label="Blocks on this invoice">
-								{#each chosen as b (b.slug)}
-									<li class="flex items-start gap-3 rounded-field border border-border p-4 text-sm">
-										<div class="min-w-0 flex-1">
-											{#if b.heading}<p class="font-medium">{b.heading}</p>{/if}
-											{#if b.text}<p class="whitespace-pre-line">{b.text}</p>{/if}
-											{#each b.fields ?? [] as f, i (i)}<p class="text-muted-foreground">
-													{f.label}: {f.value}
-												</p>{/each}
-										</div>
-										<Button variant="tertiary" onclick={() => leaveOut(b.slug ?? "")}>
-											Leave out
-										</Button>
-									</li>
-								{/each}
-							</ul>
-						{/if}
-						{#if draft && inv.exclude_blocks?.length}
-							<ul class="flex flex-col gap-1 text-sm" aria-label="Left out">
-								{#each inv.exclude_blocks as slug (slug)}
-									<li class="flex items-center gap-3">
-										<span class="text-muted-foreground">Left out: {blockTitle(slug)}</span>
-										<Button variant="tertiary" onclick={() => takeBack(slug)}>Put back</Button>
-									</li>
-								{/each}
-							</ul>
-						{/if}
-						{#each own as { b, i } (i)}
-							<div class="flex items-start gap-3">
-								<Textarea
-									class="flex-1"
-									aria-label={b.slug
-										? `Text of ${blockTitle(b.slug)}`
-										: `Text for this invoice ${i + 1}`}
-									bind:value={() => b.text ?? "", (v) => (b.text = v)}
-									disabled={locked}
-								/>
-								{#if !locked}
-									<Button
-										icon
-										variant="danger"
-										aria-label="Remove block {i + 1}"
-										onclick={() => removeBlock(i)}
-									>
-										<X />
-									</Button>
-								{/if}
-							</div>
-						{/each}
-						{#if !locked}
-							<div class="flex flex-wrap items-end gap-3">
-								<Button variant="secondary" onclick={addText}><Plus /> Add text</Button>
-								{#if draft && blockItems.length}
-									<Select
-										class="w-72"
-										aria-label="Add a block"
-										items={blockItems}
-										bind:value={addBlock}
-										placeholder="Add a block"
-										onchange={blockAdded}
-									/>
-								{/if}
-							</div>
-						{/if}
-					</section>
-
-					<section aria-labelledby="inv-notes" class="flex flex-col gap-4">
-						{@render sectionHead("inv-notes", "Notes", "Printed after the lines and blocks.")}
-						<Textarea aria-label="Notes" bind:value={notesF.get, notesF.set} disabled={locked} />
-					</section>
-				</div>
-			{/if}
-		</div>
-
-		{#if draft}
-			<div>
-				<Button variant="danger" onclick={() => (confirmDelete = true)}>Delete draft</Button>
-			</div>
-		{:else if correctable || creditable}
-			<div class="flex flex-wrap gap-3">
-				{#if status === "sent" && correctable}
-					<Button variant="secondary" onclick={() => (correcting = "unlock")}>
-						Unlock to fix it
-					</Button>
-				{/if}
-				{#if creditable}
-					<Button variant="secondary" disabled={busy} onclick={makeCreditNote}>
-						Make a credit note
-					</Button>
-				{/if}
-				{#if correctable}
-					<Button variant="danger" onclick={() => (correcting = "cancel")}>
-						{creditNote ? "Cancel credit note" : "Cancel invoice"}
-					</Button>
-				{/if}
-			</div>
-			{#if !correctable}
-				<p class="text-sm text-muted-foreground">
-					{credited > 0
-						? "A credit note corrects it: to cancel or change it, cancel the credit note first."
-						: "To cancel or change it, remove the payment first, or correct it with a credit note."}
-				</p>
 			{/if}
 		{/if}
-	{/if}
+	</div>
 </div>
 
 <Dialog
@@ -1385,35 +1434,6 @@
 	onprepare={(m) => remind("prepare", m)}
 	onmyself={() => remind("myself")}
 />
-
-<Dialog
-	bind:open={pdfOpen}
-	class="sm:max-w-3xl"
-	title={(inv?.number ?? computed?.number)
-		? `PDF of ${inv?.number ?? computed?.number}`
-		: "PDF of this draft"}
-	description={draft
-		? `As it will print. ${computed?.number ? `It gets ${computed.number} when you send it.` : "It gets its number when you send it."}`
-		: savedPdf
-			? `Saved in ${savedPdf} when it was sent.`
-			: undefined}
-	dismiss="Close"
->
-	<PdfPages {pages} error={pagesError} />
-	{#snippet footer()}
-		{#if savedPdf}
-			<Button variant="secondary" onclick={revealPdf}>Show the saved PDF</Button>
-		{/if}
-		<Button
-			onclick={() => {
-				pdfOpen = false;
-				exportPdf();
-			}}
-		>
-			Export PDF
-		</Button>
-	{/snippet}
-</Dialog>
 
 <Dialog
 	open={replaceFile !== null}
