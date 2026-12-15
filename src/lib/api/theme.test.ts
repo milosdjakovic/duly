@@ -10,7 +10,10 @@ vi.mock("./bindings", () => ({ commands: { showWindow } }));
 
 import { followSystemTheme } from "./theme";
 
-afterEach(() => document.documentElement.classList.remove("dark"));
+afterEach(() => {
+	document.documentElement.classList.remove("dark");
+	vi.unstubAllGlobals();
+});
 
 describe("followSystemTheme", () => {
 	// scenario: APP-02
@@ -19,6 +22,8 @@ describe("followSystemTheme", () => {
 		showWindow.mockImplementation(async () => {
 			order.push(document.documentElement.classList.contains("dark") ? "shown dark" : "shown light");
 		});
+		// A hidden window runs no animation frames: showing it mustn't wait for one.
+		vi.stubGlobal("requestAnimationFrame", () => 0);
 		await followSystemTheme();
 		await vi.waitFor(() => expect(showWindow).toHaveBeenCalledTimes(1));
 		expect(order).toEqual(["shown dark"]);
