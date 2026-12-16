@@ -342,6 +342,9 @@ def invoice_pdf(ui):
         main.scrollTop = 0; await wait(100);
         return {above, under}""")
     ui.check(room["above"] >= 8 and abs(room["under"] - 32) < 1.5, f"room around the pages: {room}")
+    # PDF-18: the pages are paper, with square corners.
+    corner = ui.js('return getComputedStyle(document.querySelector("section[aria-label^=PDF] img")).borderTopLeftRadius')
+    ui.check(corner == "0px", f"square corners on the page: {corner}")
     # PDF-15: opened from the invoice, Back is its details; no Details button.
     ui.check(not ui.js('return [...document.querySelectorAll("button")].some((b) => nameOf(b) === "Details")'), "no Details button when Back is the invoice")
     ui.shot("draft pdf")

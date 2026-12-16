@@ -802,6 +802,14 @@ describe("Invoices", () => {
 		expect(screen.getByRole("group", { name: "PDF" }).className).toContain("pt-3");
 	});
 
+	// scenario: PDF-18
+	it("shows its pages as paper, with square corners", async () => {
+		await openDraft();
+		await fireEvent.click(screen.getByRole("button", { name: "PDF" }));
+		const page = await screen.findByRole("img", { name: "Page 1 of 1" });
+		expect(page.className).not.toMatch(/\brounded/);
+	});
+
 	// scenario: PDF-15
 	it("shows no button that only does what Back does", async () => {
 		// From the invoice: Back is its details, so the PDF has no Details button.

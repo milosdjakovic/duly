@@ -116,7 +116,7 @@
 				<img
 					{src}
 					alt="Page {i + 1} of {pages?.length}"
-					class="w-full rounded-sm shadow-md ring-1 ring-border"
+					class="w-full shadow-md ring-1 ring-border"
 				/>
 			{/each}
 		</div>
@@ -139,7 +139,7 @@
 				<img
 					{src}
 					alt="Page {i + 1} of {pages.length}"
-					class="w-full max-w-[42rem] rounded-sm shadow-sm ring-1 ring-border"
+					class="w-full max-w-[42rem] shadow-sm ring-1 ring-border"
 				/>
 			{/each}
 		{/if}

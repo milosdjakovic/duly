@@ -101,3 +101,8 @@ When I open its PDF
 Then "Generating PDF" shows at once, fading in, and the same spinner stays while the invoice is read
 and its pages are made, never starting over; the pages have room above them for their edge and
 shadow, and the last one ends the pane's padding above the pane's bottom
+
+### PDF-18 The pages are paper · auto
+Given an invoice's PDF
+When its pages show, on their own or in the send dialog
+Then each page has square corners, as paper has, with its edge and shadow
