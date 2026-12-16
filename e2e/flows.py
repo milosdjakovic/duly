@@ -1267,17 +1267,23 @@ def command_palette(ui):
     ui.check(ui.js('return document.activeElement?.getAttribute("role") === "combobox"'), "the search field has the focus")
     ui.check(ui.js('return [...document.querySelectorAll("[data-palette] [data-command-group-heading]")].map((h) => h.textContent)')
              == ["Recent", "Go to", "Actions"], "recent places, then places, then actions")
-    box = ui.js("""await wait(400);
+    box = ui.js("""await wait(700);
         const f = document.querySelector("[data-palette] [role=combobox]").closest(".tab").getBoundingClientRect();
         const l = document.querySelector("[data-palette] [role=listbox]").closest(".top-full").getBoundingClientRect();
         const lead = document.querySelector("[role=group][aria-label=History]").parentElement;
         return {width: f.width, centre: Math.abs(f.left + f.width / 2 - innerWidth / 2), gap: l.top - f.bottom,
             sameWidth: Math.abs(l.width - f.width), bottom: innerHeight - l.bottom,
-            barFaded: getComputedStyle(lead).opacity === "0" && getComputedStyle(lead).pointerEvents === "none"}""")
+            barStays: getComputedStyle(lead).opacity === "1" && getComputedStyle(lead).pointerEvents !== "none",
+            landed: f.top - (document.querySelector("main").getBoundingClientRect().top + 32),
+            lifted: getComputedStyle(document.querySelector("[data-palette] [role=combobox]").closest(".tab")).boxShadow.includes("48px")
+                || getComputedStyle(document.querySelector("[data-palette] [role=combobox]").closest(".tab")).boxShadow.includes("56px")}""")
     ui.check(abs(box["width"] - 576) < 1 and box["centre"] < 1, f"the field grew, centred on the window: {box}")
     ui.check(abs(box["gap"] - 4) < 1 and box["sameWidth"] < 1 and box["bottom"] >= 8,
              f"the results drop down 4 px below the field, as wide as it, clear of the window's edge: {box}")
-    ui.check(box["barFaded"], f"the rest of the bar fades out: {box}")
+    # NAV-21: dropped over the content, the content space below the pane's top edge, lifted by the
+    # wider shadow; the bar stays as it is.
+    ui.check(box["barStays"], f"the rest of the bar stays: {box}")
+    ui.check(abs(box["landed"]) < 1.5 and box["lifted"], f"the field lands 32 px into the pane, lifted: {box}")
     ui.shot("nothing typed")
     # A Settings tab says where it is, at the row's right end.
     typed("tax")
@@ -1353,9 +1359,9 @@ def command_palette(ui):
     ui.check(motion["opening"][:3] == ["enter", "0.24s", ".95"] and "-1" in motion["opening"][3]
              and motion["closing"][:3] == ["exit", "0.24s", ".95"] and motion["gone"],
              f"the results zoom and slide in, zoom out, then go, at the field's pace (240 ms): {motion}")
-    # Closing moves as one, frame by frame: the results fade while the field shrinks, the list
-    # always as wide as the field, and the bar fades back in on the same clock (not after); then
-    # the field is the button again. Never the field and the button at once.
+    # Closing moves as one, frame by frame: the results fade while the field shrinks and goes back
+    # up, the list always as wide as the field, the bar shown throughout (NAV-21); then the field
+    # is the button again. Never the field and the button at once.
     frames = ui.js('const frame = () => new Promise((r) => requestAnimationFrame(r)); '
                    'await press("k", {metaKey: true}); await until(() => document.querySelector("[data-palette] .top-full")); await wait(300); '
                    'const lead = document.querySelector("[role=group][aria-label=History]").parentElement; '
@@ -1365,24 +1371,27 @@ def command_palette(ui):
                    'out.push({list: list ? list.offsetWidth : 0, '
                    'box: Math.round(document.querySelector("[data-palette]").getBoundingClientRect().width), '
                    'field: !!field, button: !!document.querySelector("[data-palette] > button, [data-palette] button[title]"), '
-                   'bar: +getComputedStyle(lead).opacity}); } return out')
+                   'bar: +getComputedStyle(lead).opacity, '
+                   'top: document.querySelector("[data-palette]").getBoundingClientRect().top}); } return out')
     with_list = [f for f in frames if f["list"]]
     ui.check(len(with_list) > 1 and all(abs(f["box"] - f["list"]) <= 1 for f in with_list)
              and with_list[-1]["box"] < with_list[0]["box"]
-             and with_list[0]["bar"] < 0.2 and with_list[-1]["bar"] > 0.3
-             and all(x["bar"] <= y["bar"] for x, y in zip(with_list, with_list[1:])),
-             f"the results fade as the field shrinks, as wide as it, while the bar fades back in: {with_list[:3]} ({len(with_list)} frames)")
+             and all(f["bar"] == 1 for f in frames)
+             and with_list[-1]["top"] < with_list[0]["top"],
+             f"the results fade as the field shrinks and rises, as wide as it, the bar shown throughout: {with_list[:3]} ({len(with_list)} frames)")
     ui.check(not any(f["field"] and f["button"] for f in frames), "never the field and the button at once")
     ui.check(frames[-1]["box"] == 256 and frames[-1]["button"] and frames[-1]["bar"] == 1,
              f"then it is the Search button again, with the bar back: {frames[-1]}")
-    # Opening keeps the height and the vertical place: only the width changes.
+    # Opening keeps the height; the field moves down into the pane (NAV-21), the button's place
+    # being where it comes back to.
     sizes = ui.js('const r = (e) => { const b = e.getBoundingClientRect(); return [b.top, b.height]; }; '
                   'const closed = r(document.querySelector("[data-palette] button")); await press("k", {metaKey: true}); '
                   'await until(() => document.querySelector("[data-palette] [role=combobox]")); await wait(400); '
                   'const open = r(document.querySelector("[data-palette] [role=combobox]").closest(".tab")); '
                   'await press("Escape", {}, document.querySelector("[data-palette] [role=combobox]")); '
                   'await until(() => !document.querySelector("[data-palette] [role=combobox]")); return {closed, open}')
-    ui.check(sizes["closed"] == sizes["open"], f"the field is as tall as the button, at the same place: {sizes}")
+    ui.check(sizes["closed"][1] == sizes["open"][1] and sizes["open"][0] > sizes["closed"][0] + 40,
+             f"the field is as tall as the button, moved down into the pane: {sizes}")
     # The button morphs into the field: "Search" stays where it was, the hint fades in and the
     # shortcut out while the field grows, and the reverse while it closes; reopened, it's empty.
     morph = ui.js('const frame = () => new Promise((r) => setTimeout(r, 16)); '

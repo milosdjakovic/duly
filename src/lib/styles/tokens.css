@@ -65,6 +65,9 @@
 	--glass: oklch(1 0 0 / var(--glass-opacity));
 	--glass-border: oklch(0.922 0 0 / 0.8);
 	--glass-blur: 20px;
+	/* The command palette, dropped over the content: a wider, softer shadow than --float-shadow,
+	   on its field and its results alike. */
+	--palette-shadow: 0 16px 48px oklch(0 0 0 / 0.16), 0 4px 14px oklch(0 0 0 / 0.08);
 	/* Sidebar background: flat in light mode. */
 	--sidebar-gradient: none;
 	/* Selected sidebar item, and the primary button (the `tab` utility): in light mode the same
@@ -158,6 +161,7 @@
 	--item-rim-bottom: oklch(1 0 0 / 0.25);
 	--glass: oklch(0.27 0.006 290 / var(--glass-opacity));
 	--glass-border: oklch(1 0 0 / 0.08);
+	--palette-shadow: 0 18px 56px oklch(0 0 0 / 0.6), 0 4px 16px oklch(0 0 0 / 0.45);
 	--item-hover: oklch(0.38 0.006 290);
 	--control: oklch(0.33 0.006 290);
 	--control-hover: oklch(0.37 0.006 290);

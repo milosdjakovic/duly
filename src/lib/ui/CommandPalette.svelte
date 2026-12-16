@@ -1,8 +1,9 @@
 <!--
   CommandPalette: a search field that opens into a list of things to open or do (⌘K). Closed, it
-  is a Search button with the bar's glass. Open, the button becomes the field and grows (240 ms,
-  like the sidebar), and the results drop down below it, as wide as it and 4 px away, like every
-  dropdown. The caller ranks the items (`groups`, already filtered for `query`); the palette shows
+  is a Search button with the bar's glass. Open, the button becomes the field and grows on a
+  spring (`ease-spring`), casting the wider `--palette-shadow` as its results do, and the results
+  drop down below it, as wide as it and 4 px away, like every dropdown. Where it sits is the
+  caller's: the app's moves it down over the content while it's open (`active`). The caller ranks the items (`groups`, already filtered for `query`); the palette shows
   them under their headings, starts on the first, moves with the arrows, picks with Enter or a
   click. Esc, a click outside or Tab away close it; Esc gives the focus back, a pick leaves it to
   what the pick opens. Each item: a label, an icon, a hint (its section) and a shortcut.
@@ -200,7 +201,7 @@
 	data-palette
 	class={[
 		// As tall as the field wherever it sits (a stretching flex row would move the results down).
-		"relative h-fit transition-[width] duration-240 ease-slide",
+		"relative h-fit transition-[width] duration-480 ease-spring",
 		// Shrinks as soon as it closes, with the results, not after them.
 		open ? "w-[min(36rem,calc(100vw-10rem))]" : "w-64",
 	]}
@@ -225,7 +226,14 @@
 			inert={!open}
 		>
 			<!-- The button's own shape and glass, now a field: the icon stays where it was. -->
-			<div class="tab flex h-9 items-center gap-2 rounded-full border-transparent pr-3 pl-2.25">
+			<!-- Open, it casts the palette's wider shadow (as its results do), easing in and out. -->
+			<div
+				class={[
+					"tab flex h-9 items-center gap-2 rounded-full border-transparent pr-3 pl-2.25",
+					"transition-shadow duration-480 ease-slide",
+					open && "[--lift:var(--palette-shadow)]",
+				]}
+			>
 				<Search class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
 				<div class="relative flex h-full min-w-0 flex-1 items-center">
 					<!-- A search, not a login: the browser's password and form filling stays away. The
@@ -271,7 +279,7 @@
 				onanimationend={(e) => {
 					if (!open && e.target === e.currentTarget) closed();
 				}}
-				class="absolute inset-x-0 top-full origin-top duration-240 ease-slide data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:slide-in-from-top-2 z-50 mt-1 rounded-field glass p-menu text-popover-foreground"
+				class="absolute inset-x-0 top-full origin-top duration-240 ease-slide data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:slide-in-from-top-2 z-50 mt-1 rounded-field glass p-menu text-popover-foreground [--glass-lift:var(--palette-shadow)]"
 			>
 				{#if groups.some((g) => g.items.length)}
 					<Command.List class="max-h-[min(60vh,26rem)]">

@@ -103,18 +103,26 @@ describe("Command palette", () => {
 		expect(await screen.findByText("Showing the services list")).toBeTruthy();
 	});
 
-	// scenario: NAV-14
-	it("brings the bar back as it starts closing, on the same clock, not after", async () => {
+	// scenario: NAV-21
+	it("drops over the content on a spring, lifted, and leaves the bar as it is", async () => {
 		render(NavShell);
-		const bar = () =>
-			document.querySelector('[aria-label="Collapse sidebar"]')!.parentElement!.className.split(" ");
+		const lead = () => document.querySelector('[aria-label="Collapse sidebar"]')!.parentElement!;
+		const mover = () => document.querySelector("[data-palette]")!.parentElement!;
+		expect(mover().className).not.toContain("translate-y-(--drop)");
 		await key("k");
-		expect(bar()).toContain("opacity-0");
+		// The bar stays: seen and usable.
+		expect(lead().className.split(" ")).not.toContain("opacity-0");
+		expect(lead().hasAttribute("inert")).toBe(false);
+		// The palette moves down, on the springy curve, and casts the wider shadow.
+		expect(mover().className).toContain("translate-y-(--drop)");
+		expect(mover().className).toContain("ease-spring");
+		const field = screen.getByRole("combobox").closest(".tab")!;
+		expect(field.className).toContain("[--lift:var(--palette-shadow)]");
+		const results = screen.getByRole("listbox").closest(".glass")!;
+		expect(results.className).toContain("[--glass-lift:var(--palette-shadow)]");
 		await fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
-		// Still closing (the field is there until its fade ends), yet the bar is already fading back.
-		expect(screen.queryByRole("combobox")).toBeTruthy();
-		expect(bar()).not.toContain("opacity-0");
-		expect(bar()).toContain("duration-240");
+		// Going back up as soon as it starts closing.
+		expect(mover().className).not.toContain("translate-y-(--drop)");
 	});
 
 	// scenario: NAV-14

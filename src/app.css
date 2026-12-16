@@ -10,6 +10,9 @@
 	--font-sans: "Inter Variable", sans-serif;
 	/* The sidebar's collapse: every part that moves with it uses this curve over 240 ms. */
 	--ease-slide: cubic-bezier(0.32, 0.72, 0, 1);
+	/* A little past the end and back, like a spring: the command palette dropping over the
+	   content and growing (NAV-21). */
+	--ease-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
 	--color-sidebar-ring: var(--sidebar-ring);
 	--color-sidebar-border: var(--sidebar-border);
 	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -121,7 +124,7 @@
 	box-shadow:
 		inset 0 1px 0 var(--item-rim-top),
 		inset 0 -1px 0 var(--item-rim-bottom),
-		var(--float-shadow);
+		var(--glass-lift, var(--float-shadow));
 }
 
 @utility glass-rim {

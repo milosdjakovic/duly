@@ -32,7 +32,7 @@
 </script>
 
 <script lang="ts">
-	import { onMount, tick, type Snippet } from "svelte";
+	import { onMount, tick, untrack, type Snippet } from "svelte";
 	import { commands, onMenuPicked, onQuitRequested } from "$lib/api";
 	import {
 		ArrowLeft,
@@ -206,11 +206,24 @@
 
 	// The command palette (⌘K; ⌘O for records only).
 	let palette = $state({ open: false, query: "", records: false, active: false });
-	/** The rest of the top bar steps back while the palette is open, on the field's own clock: it
-	 *  fades out as the field grows and back as it shrinks, together, not after. Clicks wait until
-	 *  the palette has closed. The lead group adds opacity to its slide instead (one transition). */
-	const hidden = $derived([palette.open && "opacity-0", palette.active && "pointer-events-none"]);
-	const fadeBar = $derived([`transition-opacity ${SLIDE}`, hidden]);
+	/** Open, the palette drops over the content: its field lands the content space below the
+	 *  pane's top edge, still centred on the window, on a spring; the bar stays as it is (NAV-21).
+	 *  Measured as it opens, from where the field rests in the bar: layout offsets, which a
+	 *  palette still on its way back up (moved by a transform) doesn't change. */
+	let mover = $state<HTMLElement | null>(null);
+	let drop = $state(0);
+	$effect.pre(() => {
+		if (!palette.open) return;
+		untrack(() => {
+			const main = document.querySelector("main");
+			const field = mover?.querySelector<HTMLElement>("[data-palette]");
+			const bar = mover?.parentElement;
+			if (!mover || !main || !field || !bar) return;
+			const rest = bar.getBoundingClientRect().top + mover.offsetTop + field.offsetTop;
+			const space = parseFloat(getComputedStyle(main).paddingTop) || 0;
+			drop = main.getBoundingClientRect().top + space - rest;
+		});
+	});
 	function showPalette(records: boolean) {
 		if (palette.open && palette.records === records) {
 			palette.open = false;
@@ -378,8 +391,7 @@
 	<!-- Top bar. Only the strip itself is a drag region; its buttons stay clickable. -->
 	<div data-tauri-drag-region class="relative h-13 shrink-0 select-none">
 		<div
-			class={["absolute top-1/2 -translate-y-1/2", fadeBar]}
-			inert={palette.active}
+			class="absolute top-1/2 -translate-y-1/2"
 			style:left="{buttonLeft}px"
 		>
 			<Button
@@ -396,10 +408,8 @@
 		<!-- Starts at the pane's left edge and moves with it. -->
 		<div
 			data-tauri-drag-region
-			inert={palette.active}
 			class={[
 				"absolute inset-y-0 flex items-center gap-2",
-				hidden,
 				dragging ? `transition-opacity ${SLIDE}` : `transition-[left,opacity] ${SLIDE}`,
 			]}
 			style:left="{barLeft}px"
@@ -417,11 +427,15 @@
 			</h1>
 		</div>
 		<!-- The command palette, centred on the window: a Search button that grows into the field,
-		     its results below. The rest of the bar fades while it's open. Narrow windows show it
-		     only while open (⌘K). -->
+		     its results below. Open, it drops over the content on a spring and the bar stays as it
+		     is (NAV-21). Narrow windows show it only while open (⌘K). -->
 		<div
+			bind:this={mover}
+			style:--drop="{drop}px"
 			class={[
 				"absolute inset-y-0 left-1/2 z-30 -translate-x-1/2 items-center",
+				"transition-transform duration-480 ease-spring",
+				palette.open && "translate-y-(--drop)",
 				palette.active ? "flex" : "hidden lg:flex",
 			]}
 		>
@@ -440,8 +454,7 @@
 		     the main button stays and only its label morphs (New client into Save). -->
 		<div
 			data-tauri-drag-region
-			inert={palette.active}
-			class={["absolute inset-y-0 right-pane flex items-center gap-2", fadeBar]}
+			class="absolute inset-y-0 right-pane flex items-center gap-2"
 		>
 			<div class="grid grid-cols-[100%] items-center justify-items-end">
 				{#key shell.actions}

@@ -83,8 +83,7 @@ Given the palette, or any dropdown (a Select, a menu, a popover)
 When I close it (Esc, a click outside, a pick), quickly and again, or open it while it's closing
 Then its list fades out once and is gone: no frame shows it again before it goes, and opened again
 mid-close it shows fully; the palette's field and its list grow and shrink together, at
-the same pace, and the rest of the top bar fades out and back in on that same clock (back as the
-field starts shrinking, not after); the Search button turns into the field without a jump:
+the same pace; the Search button turns into the field without a jump:
 "Search" stays where it was while "(type > for commands)" fades in and the shortcut fades out,
 the reverse when it closes; closed, the field is empty again, however it's opened next
 The top bar's main button ("New invoice", "New client") morphs to the next section's label and
@@ -127,3 +126,11 @@ command palette's list
 When it opens over the content
 Then it's frosted glass: a little see-through, what's under it blurred, with the primary button's
 edge and highlight, in light and dark; all of them alike (decision 0033)
+
+### NAV-21 The palette drops over the content · auto
+Given the top bar
+When I open the palette (⌘K, or its Search button)
+Then the rest of the bar stays as it is, and the palette moves down over the content, still centred
+on the window, until its field is the content space (32 px) below the pane's top edge; it moves and
+grows on a slight spring, and its field and results cast a wider, softer shadow; closing, it goes
+back up into the bar
