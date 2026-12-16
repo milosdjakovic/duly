@@ -1,0 +1,48 @@
+// Every dropdown (a Select, a ⋮ menu, a popover such as a Combobox or a filter, the command
+// palette's list) is the same frosted glass: one `glass` utility, so changing it changes them all
+// (decision 0033). None paints its own solid fill over it.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const UI = join(__dirname);
+const read = (f: string) => readFileSync(join(UI, f), "utf8");
+
+const SURFACES = [
+	"vendor/select/select-content.svelte",
+	"vendor/dropdown-menu/dropdown-menu-content.svelte",
+	"vendor/dropdown-menu/dropdown-menu-sub-content.svelte",
+	"vendor/popover/popover-content.svelte",
+	"CommandPalette.svelte",
+];
+// Inside a dropdown: they'd cover the glass with a solid fill.
+const INSIDE = [
+	"vendor/command/command.svelte",
+	"vendor/select/select-scroll-up-button.svelte",
+	"vendor/select/select-scroll-down-button.svelte",
+];
+
+describe("dropdowns are glass", () => {
+	// scenario: NAV-20
+	it("uses the one glass utility on every dropdown surface, and no solid fill", () => {
+		for (const f of SURFACES) {
+			expect(read(f), f).toMatch(/["\s]glass[\s"]/);
+			expect(read(f), f).not.toMatch(/\bbg-popover\b/);
+		}
+		for (const f of INSIDE) expect(read(f), f).not.toMatch(/\bbg-popover\b/);
+	});
+
+	it("is see-through and blurred, with the primary button's edge, from tokens in both themes", () => {
+		const css = read("../../app.css");
+		const glass = css.match(/@utility glass \{([^}]*)\}/)?.[1] ?? "";
+		expect(glass).toContain("background-color: var(--glass)");
+		expect(glass).toMatch(/backdrop-filter: blur\(var\(--glass-blur\)\)/);
+		expect(glass).toContain("var(--item-rim-top)");
+		const tokens = read("../styles/tokens.css");
+		const [light, dark] = tokens.split(/^\.dark \{/m);
+		for (const t of [light, dark]) {
+			expect(t).toMatch(/--glass: oklch\([^)]*\/ 0\.\d+\)/);
+			expect(t).toMatch(/--glass-border:/);
+		}
+	});
+});

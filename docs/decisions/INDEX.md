@@ -33,6 +33,7 @@
 | 0030 | Agents import past invoices: a checked CSV, the highest access, each step in the history | accepted |
 | 0031 | A vault server later (sending, git history, passkeys), then web and mobile; Tauri kept out of the core now | accepted |
 | 0032 | Ports and adapters: the core talks to the outside only through its own interfaces | accepted |
+| 0033 | Dropdowns are frosted glass: one `glass` utility, the window stays opaque | accepted |
 | 0014 | Tool-neutral agent files: AGENTS.md and `.agents/`; `.claude/` only points there | accepted |
 
 New decision: `.agents/workflows/decide.md`. Superseding one: set the old one's status to `superseded by NNNN`.

@@ -58,6 +58,9 @@ Svelte 5 (runes) + TypeScript, SvelteKit in SPA mode (`ssr = false`), Tailwind 4
   `text-muted-foreground`, `border-border`…). Never hard-code colors (`bg-white`, `#fff`, `text-black`).
 - Theme comes from the native window (`$lib/api/theme.ts`), not `prefers-color-scheme` (unreliable in the web view).
 - Check every new screen in both themes (System Settings → Appearance) before marking it done.
+- **Every dropdown is glass** (decision 0033): a Select, a menu, a popover, the palette's list use
+  the one `glass` utility, and nothing inside paints a solid fill over it. A new dropdown surface
+  uses `glass` too, so a change to it reaches them all (`src/lib/ui/glass.test.ts`).
 
 ## Logic
 

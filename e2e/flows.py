@@ -1217,11 +1217,16 @@ def dropdowns(ui):
         else await click(t);
         await until(() => document.querySelector(CONTENT)); await wait(300);
         const a = t.getBoundingClientRect(), c = document.querySelector(CONTENT).getBoundingClientRect();
-        const out = {left: Math.round(c.left - a.left), wider: Math.round(c.width - a.width), pushed: c.right > innerWidth - 12};
+        const s = getComputedStyle(document.querySelector(CONTENT));
+        const out = {left: Math.round(c.left - a.left), wider: Math.round(c.width - a.width), pushed: c.right > innerWidth - 12,
+                     blur: s.backdropFilter || s.webkitBackdropFilter, fill: s.backgroundColor};
         await press("Escape", {}, document.activeElement); await wait(250); return out"""
     def check(name, trigger, content):
         m = ui.js(measure.replace("TRIGGER", trigger).replace("CONTENT", json.dumps(content)))
         ui.check((abs(m["left"]) <= 1 or m["pushed"]) and m["wider"] >= -1, f"{name} lines up with its trigger: {m}")
+        # NAV-20: frosted glass, see-through over a blur.
+        see_through = "/ 0." in m["fill"] or m["fill"].startswith("rgba") or m["fill"].startswith("color(")
+        ui.check("blur" in (m["blur"] or "") and see_through, f"{name} is glass: {m['blur']}, {m['fill']}")
     # The history pill (a ButtonGroup): each half fills its part to the pill's edge, so its hover
     # highlight does too. A part with its own border or padding-clipped fill leaves a gap.
     pill = ui.js("""const g = document.querySelector("[role=group][aria-label=History]"), gb = g.getBoundingClientRect();
@@ -1234,6 +1239,15 @@ def dropdowns(ui):
     check("a ⋮ menu", '[...document.querySelectorAll("button")].find((b) => b.getAttribute("aria-label")?.startsWith("More for"))',
           "[data-slot=dropdown-menu-content]")
     ui.shot("menu")
+    # Open over the list, to see the glass in both themes.
+    ui.js('const t = [...document.querySelectorAll("button")].find((b) => b.getAttribute("aria-label")?.startsWith("More for"));'
+          ' for (const e of ["pointerdown", "pointerup"]) t.dispatchEvent(new PointerEvent(e, {bubbles: true, pointerType: "mouse", button: 0}));'
+          ' await until(() => document.querySelector("[data-slot=dropdown-menu-content]")); await wait(300); return true')
+    ui.shot("menu open, glass")
+    ui.js('await press("Escape", {}, document.activeElement); await wait(250); return true')
+    ui.js('await click("Search"); await wait(400); return true')
+    ui.shot("palette open, glass")
+    ui.js('await press("Escape", {}, document.activeElement); await wait(400); return true')
     go(ui, "Settings")
     ui.js('await click("Email templates"); await until(() => button("Edit Invoice email")); await click("Edit Invoice email");'
           ' await until(() => field("Subject")); return true')

@@ -109,6 +109,21 @@
 	--lift: var(--float-shadow);
 }
 
+/* Every dropdown: a Select, a ⋮ menu, a popover (Combobox, filters, placeholders), the command
+   palette's list. See-through and blurred, with the primary button's edge and highlight, lifted.
+   One utility, so changing it changes them all (decision 0033). Sets no position, so it sits on
+   any positioned box. */
+@utility glass {
+	background-color: var(--glass);
+	-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.8);
+	backdrop-filter: blur(var(--glass-blur)) saturate(1.8);
+	border: 1px solid var(--glass-border);
+	box-shadow:
+		inset 0 1px 0 var(--item-rim-top),
+		inset 0 -1px 0 var(--item-rim-bottom),
+		var(--float-shadow);
+}
+
 @utility glass-rim {
 	position: relative;
 	&::after {

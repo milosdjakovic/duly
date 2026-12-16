@@ -24,3 +24,9 @@ Record every manual edit here so updating a vendor component doesn't silently dr
   `min-w-(--bits-popover-anchor-width)`: at least as wide as what opened it, from its left edge.
 - Dropdown-menu content: `min-w-(--bits-dropdown-menu-anchor-width)` (a minimum, not the width:
   a ⋮ trigger is narrower than its items).
+
+## Dropdowns are glass (2026-12-16, decision 0033)
+- Select, dropdown-menu (and sub) and popover content: `glass` instead of `bg-popover`, `ring-1
+  ring-foreground/10` and `shadow-md` / `shadow-lg`.
+- Command root and the select's scroll buttons: `bg-transparent` (was `bg-popover`), so they don't
+  cover the glass.

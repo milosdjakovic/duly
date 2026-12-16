@@ -120,3 +120,10 @@ Given a section I've seen before, or one whose list was fetched ahead once the v
 When I switch to it
 Then it draws what it showed last on the next frame, at its full size: no blank pane, no spinner
 and no jump; what changed since comes in underneath
+
+### NAV-20 Dropdowns are glass · auto
+Given any dropdown: a Select, a ⋮ menu, a popover (a Combobox, a filter, the placeholders), the
+command palette's list
+When it opens over the content
+Then it's frosted glass: a little see-through, what's under it blurred, with the primary button's
+edge and highlight, in light and dark; all of them alike (decision 0033)

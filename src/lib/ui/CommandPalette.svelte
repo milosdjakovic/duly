@@ -271,7 +271,7 @@
 				onanimationend={(e) => {
 					if (!open && e.target === e.currentTarget) closed();
 				}}
-				class="absolute inset-x-0 top-full origin-top duration-240 ease-slide data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:slide-in-from-top-2 z-50 mt-1 rounded-field bg-popover p-menu text-popover-foreground shadow-md ring-1 ring-foreground/10"
+				class="absolute inset-x-0 top-full origin-top duration-240 ease-slide data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:slide-in-from-top-2 z-50 mt-1 rounded-field glass p-menu text-popover-foreground"
 			>
 				{#if groups.some((g) => g.items.length)}
 					<Command.List class="max-h-[min(60vh,26rem)]">

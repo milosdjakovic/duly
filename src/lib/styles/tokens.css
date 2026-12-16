@@ -51,11 +51,17 @@
 	/* Floating controls (`floating`): lifted, so the shadow falls below them. */
 	--float-shadow: 0 4px 14px oklch(0 0 0 / 0.12), 0 1px 3px oklch(0 0 0 / 0.08);
 	/* Glass rim: a 1 px inner highlight, brightest on the top and bottom edges, fading to
-	   --rim-side on the sides. Only the highlight; no blur or transparency (decision 0012). */
+	   --rim-side on the sides. Only the highlight; no blur or transparency, except dropdowns'
+	   glass below (decisions 0012, 0033). */
 	--rim-top: oklch(1 0 0 / 0.95);
 	--rim-side: transparent;
 	--rim-bottom: oklch(1 0 0 / 0.7);
 	--pane-border: oklch(0.922 0 0);
+	/* Dropdowns (the `glass` utility, decision 0033): a see-through fill over a blur of what's
+	   under it, the primary button's edge and highlight, and the floating lift. */
+	--glass: oklch(1 0 0 / 0.72);
+	--glass-border: oklch(0.922 0 0 / 0.8);
+	--glass-blur: 20px;
 	/* Sidebar background: flat in light mode. */
 	--sidebar-gradient: none;
 	/* Selected sidebar item, and the primary button (the `tab` utility): in light mode the same
@@ -147,6 +153,8 @@
 	--item-rim-top: oklch(1 0 0 / 0.3);
 	--item-rim-side: oklch(1 0 0 / 0.08);
 	--item-rim-bottom: oklch(1 0 0 / 0.25);
+	--glass: oklch(0.27 0.006 290 / 0.72);
+	--glass-border: oklch(1 0 0 / 0.08);
 	--item-hover: oklch(0.38 0.006 290);
 	--control: oklch(0.33 0.006 290);
 	--control-hover: oklch(0.37 0.006 290);
