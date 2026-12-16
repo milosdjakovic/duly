@@ -105,7 +105,7 @@
 	@apply surface-item glass-rim border text-foreground;
 }
 
-/* Something floating over the pane's content (the ? in its corner): the tab look, lifted by a
+/* Something floating over the pane's content: the tab look, lifted by a
    soft shadow below it. Every floating control uses this, so they all float alike. */
 @utility floating {
 	@apply tab;

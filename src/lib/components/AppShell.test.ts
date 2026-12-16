@@ -115,18 +115,23 @@ describe("AppShell", () => {
 	});
 
 	// scenario: NAV-04
-	it("shows a screen's help as a ? in the pane's corner, opening upward, and the same padding all round", async () => {
+	it("shows a screen's help as a ? at the bar's right end, opening downward, off the pane", async () => {
 		const { rerender } = render(HelpShell);
 		const main = screen.getByRole("main");
 		const button = screen.getByRole("button", { name: "About clients" });
-		// Outside the scrolling content, in the pane's frame, so it stays put while the list scrolls.
-		expect(main.contains(button)).toBe(false);
-		expect(button.closest(".absolute")?.className).toContain("bottom-6");
+		// In the top bar, after the section's actions, never over the pane's content.
+		expect(main.closest(".surface-pane")?.contains(button)).toBe(false);
+		const bar = button.closest("[data-tauri-drag-region].right-pane");
+		expect(bar).toBeTruthy();
+		expect(bar?.lastElementChild?.contains(button)).toBe(true);
+		// The bar's own button look, not lifted the way something over the content is.
+		expect(button.className).not.toMatch(/\bfloating\b/);
+		expect(button.className).toContain("tab");
 		expect(main.className.split(" ").filter((c) => /^p[xytrbl]?-/.test(c))).toEqual(["p-content"]);
 		await fireEvent.focus(button);
 		await screen.findByText("A client is someone you invoice.");
 		const tip = document.getElementById(button.getAttribute("aria-describedby") ?? "");
-		expect([tip?.dataset.side, tip?.dataset.align]).toEqual(["top", "end"]);
+		expect([tip?.dataset.side, tip?.dataset.align]).toEqual(["bottom", "end"]);
 		// Leaving for a screen without help takes the ? away.
 		await rerender({ help: false });
 		expect(screen.queryByRole("button", { name: "About clients" })).toBeNull();

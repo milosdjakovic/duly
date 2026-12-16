@@ -54,23 +54,26 @@ def clients_add_and_edit(ui):
     go(ui, "Clients")
     ui.see("EXAMPLE TECHNOLOGIES LTD")
     ui.shot("list")
-    # The ? in the pane's bottom-right corner explains the section, opening above it.
+    # NAV-04: the ? at the top bar's right end explains the section, opening below it, off the pane.
     ui.js('document.querySelector("[aria-label=\'About clients\']").focus(); return true')
     ui.see("A client is someone you invoice")
-    ui.check(ui.js("""const b = document.querySelector("[aria-label='About clients']").getBoundingClientRect();
+    spot = ui.js("""const b = document.querySelector("[aria-label='About clients']").getBoundingClientRect();
         const t = document.querySelector("[data-slot=tooltip-content]").getBoundingClientRect();
         const main = document.querySelector("main"), m = main.getBoundingClientRect();
+        const pane = main.parentElement.getBoundingClientRect();
+        const others = [...document.querySelectorAll("[data-tauri-drag-region] button")].filter((x) => x.checkVisibility())
+            .map((x) => x.getBoundingClientRect().right);
         const pad = getComputedStyle(main);
-        return t.bottom <= b.top && Math.abs(t.right - b.right) < 24
-            && m.right - b.right < 40 && m.bottom - b.bottom < 40
-            && pad.paddingBottom === pad.paddingLeft && pad.paddingTop === pad.paddingRight
-            && pad.paddingTop === pad.paddingLeft"""),
-        "the ? sits in the pane's bottom-right corner, its help opens above, and the pane's padding is the same all round")
+        return {below: t.top >= b.bottom, aligned: Math.abs(t.right - b.right) < 24, offPane: b.bottom <= pane.top,
+                last: Math.max(...others) <= b.right + 0.5, equal: new Set([pad.paddingTop, pad.paddingRight, pad.paddingBottom, pad.paddingLeft]).size === 1}""")
+    ui.check(all(spot.values()), f"the ? ends the top bar, its help opens below, off the pane, equal padding: {spot}")
     ui.shot("help")
     ui.js('document.querySelector("[aria-label=\'About clients\']").blur(); return true')
-    # It floats: the glass button, with a shadow that falls below it (a y offset).
-    lift = ui.js('return getComputedStyle(document.querySelector("[aria-label=\'About clients\']")).boxShadow')
-    ui.check(re.search(r"\) 0px [4-9]px", lift) is not None, f"the ? floats, its shadow falling below it: {lift}")
+    # The bar's own look: no lifted shadow below it, as the bar's other buttons.
+    look = ui.js("""const h = getComputedStyle(document.querySelector("[aria-label='About clients']"));
+        const n = getComputedStyle(document.querySelector("[aria-label='New client']") || [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "New client"));
+        return {h: h.boxShadow, n: n.boxShadow, hb: h.backgroundColor, nb: n.backgroundColor}""")
+    ui.check(look["h"] == look["n"] and look["hb"] == look["nb"], f"the ? looks like the bar's other buttons: {look}")
     ui.js('await click("New client"); await until(() => field("Name")); return true')
     ui.js('await fill("Name", "Nordwind Čelik GmbH"); await pick("Country", "Germany"); return true')
     ui.shot("new client")

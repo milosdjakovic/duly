@@ -80,9 +80,9 @@ Goal: the component library can be replaced by rewriting files in `src/lib/ui/` 
 - **The main pane has no title** and **the same padding on all four sides** (32 px, `p-8`). The
   sidebar says which section is open, a tab bar which tab; with the sidebar collapsed to icons the
   section's name shows in the top bar. Headings naming a record ("New schedule") stay.
-- **A section's explanation is a ? in the pane's bottom-right corner** (`PaneHelp`, drawn by
-  `AppShell` outside the scrolling content). Its tooltip opens above, right-aligned. The pane's end
-  then grows by the button plus a gap, so scrolled to the bottom the last row ends above it.
+- **A section's explanation is a ? at the top bar's right end** (`PaneHelp`, drawn by `AppShell`
+  after the section's actions, in the bar's button look). Its tooltip opens below, right-aligned.
+  It never covers the pane's content.
   Lists have no search of their own. Invoices has a row of filters at the top (`InvoiceFilters`,
   rules in `invoices/find.ts`, shared with the palette's month, status and amount words). Empty
   lists show "No X yet." and the New button.
@@ -99,7 +99,7 @@ Goal: the component library can be replaced by rewriting files in `src/lib/ui/` 
 - **Record forms have no back arrow.** The top bar's Back goes back a step; a click on the open
   section's sidebar item goes to its list (`pick` in AppShell; `go` from screens never does).
   Settings editors not in the history yet keep theirs (`no-form-back.test.ts`).
-- **Floating controls** (over the pane's content, like the ? in its corner) use `floating`: the
+- **Floating controls** (over the pane's content) use `floating`: the
   tab's glass plus `--float-shadow`, which falls below them. One style for all of them.
 - **Settings that act at once** use `Switch` (label and note left, switch right, glass knob);
   `Checkbox` is for choices inside a form. Things most people never need go under a closed

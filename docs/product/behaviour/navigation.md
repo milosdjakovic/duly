@@ -21,9 +21,9 @@ Then the app asks first, as it does when I pick another section
 
 ### NAV-04 What a section is for · auto
 Given a section with records, like Clients
-When I hover or focus the round ? in the pane's bottom-right corner
-Then a short text above it says what the section is for; the button floats over the pane's corner,
-and the pane keeps the same padding on all four sides
+When I hover or focus the round ? at the right end of the top bar
+Then a short text below it says what the section is for; the button looks like the bar's other
+buttons and never covers the pane's content, and the pane keeps the same padding on all four sides
 
 ### NAV-05 Finding anything with ⌘K · auto
 Given clients, invoices and other records

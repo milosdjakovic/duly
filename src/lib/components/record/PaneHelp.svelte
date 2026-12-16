@@ -1,7 +1,6 @@
 <!--
   PaneHelp: says what the current screen is for. In the app the shell shows it behind a round ?
-  fixed in the pane's bottom-right corner, and pads the pane's end so the last row scrolls clear
-  of it (AppShell). Outside the shell (a component test) the ? renders here instead.
+  at the top bar's right end (AppShell). Outside the shell (a component test) the ? renders here instead.
   <PaneHelp about="About clients" text="A client is someone you invoice." />
 -->
 <script lang="ts">

@@ -25,6 +25,13 @@ describe("HelpButton", () => {
 		expect(screen.queryByText("A client is someone you invoice.")).toBeNull();
 	});
 
+	it("in the bar: the bar's button look, not lifted", () => {
+		render(HelpButton, { props: { label: "About clients", text: "Text.", bar: true } });
+		const button = screen.getByRole("button", { name: "About clients" });
+		expect(button.className).toContain("tab");
+		expect(button.className).not.toMatch(/\bfloating\b/);
+	});
+
 	it("floating (over a pane's content): the glass button with a lifted shadow", () => {
 		render(HelpButton, { props: { label: "About clients", text: "Text.", side: "top", floating: true } });
 		const button = screen.getByRole("button", { name: "About clients" });

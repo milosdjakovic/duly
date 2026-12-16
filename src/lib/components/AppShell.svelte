@@ -10,7 +10,7 @@
   - The main pane: an inset panel (gap, border, centred shadow, glass rim; tokens.css). No dividers.
     No title inside it (the sidebar, or the bar in the rail, names the section) and the same
     padding on all four sides (src/AGENTS.md, Layout), always. A screen's help (`PaneHelp`) shows
-    as a ? floating in its bottom-right corner.
+    as a ? at the top bar's right end, after the section's actions.
   - Back and forward (NavButtons) start the bar's own area: they move through the places visited,
     sections, Settings tabs and the records screens report (shell.here), and a held button lists them.
   Keys: ⌃⌘S sidebar, ⌘1…⌘9 sections in order, ⌘, Settings, ⌘[ back, ⌘] forward (also the mouse's
@@ -482,6 +482,12 @@
 					</Button>
 				</div>
 			{/if}
+			<!-- The screen's help last, at the bar's right end, so it never covers the pane's content. -->
+			{#if shell.help}
+				<div transition:fade={{ duration: still() ? 0 : 150 }}>
+					<HelpButton label={shell.help.about} text={shell.help.text} bar />
+				</div>
+			{/if}
 		</div>
 	</div>
 
@@ -534,15 +540,10 @@
 			<div
 				class="surface-pane glass-rim relative flex min-w-0 flex-1 overflow-hidden rounded-pane border"
 			>
-				<!-- The same padding on all four sides, with or without the ? in the corner. -->
+				<!-- The same padding on all four sides. -->
 				<main class="min-w-0 flex-1 overflow-y-auto p-content">
 					{@render children()}
 				</main>
-				{#if shell.help}
-					<div class="absolute right-6 bottom-6">
-						<HelpButton label={shell.help.about} text={shell.help.text} side="top" floating />
-					</div>
-				{/if}
 			</div>
 		</div>
 	</div>
