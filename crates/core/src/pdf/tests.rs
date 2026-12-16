@@ -609,3 +609,112 @@ fn the_pages_are_sharp_enough_to_fill_the_pane() {
     let width = u32::from_be_bytes(pages[0][16..20].try_into().unwrap());
     assert!(width >= 1_700, "an A4 page {width} pixels wide is soft at the pane's width");
 }
+
+/// Sets the sample company's paper, as the company form saves it.
+fn set_paper(dir: &Path, paper: &str) {
+    let company = dir.join("identities/acme-studio/identity.toml");
+    let text = fs::read_to_string(&company).unwrap().replace(
+        "name = \"ACME STUDIO DOO\"\n",
+        &format!("name = \"ACME STUDIO DOO\"\npaper = \"{paper}\"\n"),
+    );
+    fs::write(&company, text).unwrap(); // allow-direct-write
+}
+
+const A4: (f64, f64) = (595.28, 841.89);
+const LETTER: (f64, f64) = (612.0, 792.0);
+
+/// Each page of `inv`'s PDF is `size`, in points, give or take a hundredth.
+fn assert_paper(vault: &Vault, inv: &crate::model::Invoice, size: (f64, f64)) {
+    let p = super::invoice::prepare(vault, inv, day("2026-12-08")).unwrap();
+    for (w, h) in page_sizes(&p.input()).unwrap() {
+        assert!(
+            (w - size.0).abs() < 0.01 && (h - size.1).abs() < 0.01,
+            "{w} × {h} pt, not {size:?}"
+        );
+    }
+}
+
+/// The width and height of a PNG, the big-endian numbers at bytes 16..24.
+fn png_size(png: &[u8]) -> (u32, u32) {
+    let n = |at: usize| u32::from_be_bytes(png[at..at + 4].try_into().unwrap());
+    (n(16), n(20))
+}
+
+// scenario: PDF-19
+#[test]
+fn the_pdf_is_on_the_companys_paper() {
+    let (dir, vault) = sample();
+    let file = draft(&vault);
+    // The text in reading order, without the draft's mark, which sits across the page's middle.
+    let text = || {
+        text_of(&vault, &file.invoice)
+            .lines()
+            .filter(|l| *l != "DRAFT")
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    assert_paper(&vault, &file.invoice, A4);
+    let on_a4 = text();
+
+    set_paper(dir.path(), "us-letter");
+    assert_paper(&vault, &file.invoice, LETTER);
+    assert_eq!(text(), on_a4, "the layout moved");
+
+    // The preview's pages and the exported file are Letter too.
+    let today = day("2026-12-08");
+    let (w, h) = png_size(&super::invoice::pages(&vault, &file.invoice, today).unwrap()[0]);
+    let ratio = f64::from(w) / f64::from(h);
+    assert!((ratio - LETTER.0 / LETTER.1).abs() < 0.005, "{w} × {h} px");
+    let bytes = super::invoice::pdf(&vault, &file.invoice, today).unwrap();
+    let pdf = String::from_utf8_lossy(&bytes);
+    assert!(pdf.contains("/MediaBox[0 0 612 792]"), "no Letter MediaBox");
+
+    // A long invoice runs onto a second page, with its total and payment details whole.
+    let p = super::invoice::prepare(&vault, &file.invoice, today).unwrap();
+    let mut data = p.data.clone();
+    let line = data["lines"][1].clone();
+    data["lines"] = serde_json::Value::Array(vec![line; 60]);
+    keep("long-letter", &data);
+    let pages = page_texts(&input(&data)).unwrap();
+    assert!(pages.len() > 1, "one page");
+    let last = pages.last().unwrap();
+    for t in ["TOTAL", "IBAN", "SWIFT"] {
+        assert!(last.contains(t), "{t} isn't on the last page: {last}");
+    }
+    for (w, h) in page_sizes(&input(&data)).unwrap() {
+        assert!((w - LETTER.0).abs() < 0.01 && (h - LETTER.1).abs() < 0.01);
+    }
+}
+
+// scenario: PDF-20
+#[test]
+fn a_sent_invoice_keeps_its_paper() {
+    let (dir, vault) = sample();
+    let done = sent(&vault, dir.path(), &draft(&vault));
+    let snapshot = done.invoice.snapshot.as_ref().unwrap();
+    assert_eq!(snapshot.paper.as_deref(), Some("a4"));
+
+    set_paper(dir.path(), "us-letter");
+    assert_paper(&vault, &done.invoice, A4);
+    assert_paper(&vault, &draft(&vault).invoice, LETTER);
+
+    // An invoice sent before v5 has no paper in its snapshot: it was A4.
+    let mut old = done.invoice.clone();
+    if let Some(s) = old.snapshot.as_mut() {
+        s.paper = None;
+    }
+    assert_paper(&vault, &old, A4);
+}
+
+#[test]
+fn a_paper_duly_doesnt_know_is_named_in_the_message() {
+    let (dir, vault) = sample();
+    let file = draft(&vault);
+    set_paper(dir.path(), "napkin");
+    let e = super::invoice::prepare(&vault, &file.invoice, day("2026-12-08"))
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(e.contains("\"napkin\" isn't a paper size"), "{e}");
+    assert!(e.contains("identities/acme-studio/identity.toml"), "{e}");
+}

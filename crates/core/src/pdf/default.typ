@@ -40,7 +40,7 @@
 #set text(font: theme.font, size: theme.size.body, fill: theme.color.text, lang: "en")
 #set par(leading: 0.55em, spacing: 0.9em)
 #set page(
-  paper: "a4",
+  paper: d.paper,
   margin: (x: 18mm, top: 16mm, bottom: 18mm),
   background: if d.draft {
     rotate(-35deg, text(110pt, weight: "bold", fill: theme.color.draft, L.draft))

@@ -21,6 +21,7 @@
   "corrects": null,
   "currency": "EUR",
   "draft": true,
+  "paper": "a4",
   "due_date": "29/12/2026",
   "from": {
     "address": [

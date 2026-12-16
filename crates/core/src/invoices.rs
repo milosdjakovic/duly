@@ -612,6 +612,7 @@ pub fn issue(
     inv.snapshot = Some(Snapshot {
         from: c.from.clone(),
         to: c.to.clone(),
+        paper: Some(c.paper.clone()),
         ..Default::default()
     });
     // How it prints is fixed with it, so a later client or vault change doesn't alter its PDF.

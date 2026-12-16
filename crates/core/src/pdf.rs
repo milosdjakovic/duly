@@ -188,6 +188,19 @@ pub fn render_pages(input: &Input, scale: f32) -> Result<Vec<Vec<u8>>, PdfError>
         .collect()
 }
 
+/// Each page's width and height in points (for tests and checks).
+#[cfg(test)]
+pub fn page_sizes(input: &Input) -> Result<Vec<(f64, f64)>, PdfError> {
+    Ok(compile(input)?
+        .pages()
+        .iter()
+        .map(|page| {
+            let size = page.frame.size();
+            (size.x.to_pt(), size.y.to_pt())
+        })
+        .collect())
+}
+
 /// The text on each page, line by line in reading order (for tests and checks).
 #[cfg(test)]
 pub fn page_texts(input: &Input) -> Result<Vec<String>, PdfError> {

@@ -14,7 +14,8 @@ pub use block::{Block, BlockField, BlockWhen, PLACEMENTS};
 pub use client::{Client, ClientPdf, Contacts};
 pub use extra::Extra;
 pub use identity::{
-    CustomField, Identity, Labeled, Numbering, PaymentAccount, TaxThreshold, abroad_or_home,
+    CustomField, DEFAULT_PAPER, Identity, Labeled, Numbering, PaymentAccount, TaxThreshold,
+    abroad_or_home, paper_or_default,
 };
 pub use invoice::{
     HistoryEntry, Invoice, InvoiceBlock, InvoiceNumbering, Line, LineTax, Party, Payment, Period,

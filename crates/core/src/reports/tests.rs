@@ -31,7 +31,7 @@ fn invoice(
     let from = name(company, "acme-studio ACME STUDIO DOO");
     let to = name(client, "example-tech EXAMPLE TECHNOLOGIES LTD");
     let mut t = format!(
-        "format_version = 4\nnumber = \"{number}\"\nkind = \"{kind}\"\nstatus = \"sent\"\nidentity = \"{company}\"\nclient = \"{client}\"\ncurrency = \"{currency}\"\nissue_date = \"{issued}\"\nsupply_date = \"{issued}\"\ndue_date = \"{due}\"\n\n[snapshot.from]\nname = \"{from}\"\n\n[snapshot.to]\nname = \"{to}\"\n"
+        "format_version = 5\nnumber = \"{number}\"\nkind = \"{kind}\"\nstatus = \"sent\"\nidentity = \"{company}\"\nclient = \"{client}\"\ncurrency = \"{currency}\"\nissue_date = \"{issued}\"\nsupply_date = \"{issued}\"\ndue_date = \"{due}\"\n\n[snapshot.from]\nname = \"{from}\"\n\n[snapshot.to]\nname = \"{to}\"\n"
     );
     for (amount, code) in lines.iter().filter(|l| l.1.is_empty()) {
         t += &format!("\n[[lines]]\ndescription = \"Work\"\namount = {amount}\n");

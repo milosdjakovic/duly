@@ -1033,6 +1033,8 @@ export type Computed_Deserialize = {
 	due_date?: string | null,
 	from: Party_Deserialize,
 	to: Party_Deserialize,
+	/**  The PDF's paper, a Typst paper name: an issued invoice's own, a draft's company's. */
+	paper: string,
 	/**  The invoice's lines with their amounts and tax worked out. */
 	lines: Line_Deserialize[],
 	/**  In print order. */
@@ -1058,6 +1060,8 @@ export type Computed_Serialize = {
 	due_date: string | null,
 	from: Party_Serialize,
 	to: Party_Serialize,
+	/**  The PDF's paper, a Typst paper name: an issued invoice's own, a draft's company's. */
+	paper: string,
 	/**  The invoice's lines with their amounts and tax worked out. */
 	lines: Line_Serialize[],
 	/**  In print order. */
@@ -1530,6 +1534,8 @@ export type Identity_Deserialize = {
 	signature_text?: string | null,
 	/**  ISO 4217. */
 	default_currency?: string | null,
+	/**  The PDF's paper, a Typst paper name: the app offers `a4` and `us-letter`; none = A4. */
+	paper?: string | null,
 	/**
 	 *  Tax code id for clients in the company's country, or for every client when there's no
 	 *  `tax_abroad` (e.g. not VAT-registered); none = automatic (decision 0026).
@@ -1566,6 +1572,8 @@ export type Identity_Serialize = {
 	signature_text?: string,
 	/**  ISO 4217. */
 	default_currency?: string,
+	/**  The PDF's paper, a Typst paper name: the app offers `a4` and `us-letter`; none = A4. */
+	paper?: string,
 	/**
 	 *  Tax code id for clients in the company's country, or for every client when there's no
 	 *  `tax_abroad` (e.g. not VAT-registered); none = automatic (decision 0026).
@@ -1599,6 +1607,8 @@ export type Identity_Serialize = {
 	signature_text?: string,
 	/**  ISO 4217. */
 	default_currency?: string,
+	/**  The PDF's paper, a Typst paper name: the app offers `a4` and `us-letter`; none = A4. */
+	paper?: string,
 	/**
 	 *  Tax code id for clients in the company's country, or for every client when there's no
 	 *  `tax_abroad` (e.g. not VAT-registered); none = automatic (decision 0026).
@@ -3011,14 +3021,20 @@ export type Snapshot = Snapshot_Serialize | Snapshot_Deserialize;
 export type Snapshot_Deserialize = {
 	from?: Party_Deserialize,
 	to?: Party_Deserialize,
+	/**  The paper it was issued on (v5); none = A4, as every invoice before v5 was. */
+	paper?: string | null,
 } & Extra;
 
 export type Snapshot_Serialize = {
 	from: Party_Serialize,
 	to: Party_Serialize,
+	/**  The paper it was issued on (v5); none = A4, as every invoice before v5 was. */
+	paper?: string,
 } & Extra | {
 	from: Party_Serialize,
 	to: Party_Serialize,
+	/**  The paper it was issued on (v5); none = A4, as every invoice before v5 was. */
+	paper?: string,
 };
 
 /**  Everything the welcome and settings screens show. */
