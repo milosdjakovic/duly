@@ -130,6 +130,16 @@ describe("CommandPalette", () => {
 	});
 
 	// scenario: NAV-14
+	it("closed, eases its word and icon from grey to black on hover, not at once", () => {
+		palette({ open: false });
+		const button = screen.getByRole("button", { name: /Search/ });
+		expect(button.className).toContain("hover:text-foreground");
+		expect(button.className).toContain("transition-colors");
+		expect(button.className).toContain("duration-300");
+		expect(button.className).not.toMatch(/\btransition-all\b/);
+	});
+
+	// scenario: NAV-14
 	it("morphs from the button: the hint fades in and the shortcut out, and back while closing", async () => {
 		const { view } = palette({ placeholder: "Search (type > for commands)", trigger: "Search" });
 		const hint = screen.getByText("(type > for commands)");

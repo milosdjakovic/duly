@@ -208,9 +208,10 @@
 	{onfocusout}
 >
 	{#if !open && !closing}
-		<!-- The glass of the bar's other controls; quieter text, like a field's placeholder. -->
+		<!-- The glass of the bar's other controls; quieter text, like a field's placeholder, easing
+		     to black on hover (word, icon and shortcut together) rather than switching. -->
 		<Button
-			class="w-full text-muted-foreground hover:text-foreground"
+			class="w-full text-muted-foreground transition-colors duration-300 ease-out hover:text-foreground"
 			title={shortcut ? `${placeholder}, ${shortcut}` : placeholder}
 			onclick={() => (open = true)}
 		>
