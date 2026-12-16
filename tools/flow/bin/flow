@@ -1,0 +1,591 @@
+#!/bin/bash
+#
+# The project flow's command, ~/.config/agents/flow/FLOW.md, linked as ~/.local/bin/flow. Works in any
+# repository with a .flow.conf at its root. Written for macOS's own bash 3.2. Needs git, and gh for the
+# issues, labels and backlog, which degrade to a said notice when GitHub cannot be reached.
+#
+#   flow status [--brief|--json]  where things stand; --brief the box a person reads, --json for start hooks
+#   flow note "text"       capture an idea or bug into the inbox
+#   flow start [--worktree] ISSUE|"title"   a branch in place, or a worktree, and the change's proposal and tasks
+#   flow finish            check, archive, merge and close the change on this branch or in this worktree
+#   flow decide "title"    a decision record from the template
+#   flow release X.Y.Z     gather changelog.d into CHANGELOG.md
+#   flow check             the governance check, for a repository's gates
+#   flow init              set a repository up for the flow, its own copy of the kit included
+#   flow sync              refresh the repository's copy from the kit, ~/.config/agents/flow
+
+set -uo pipefail
+
+kit="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")")/.." && pwd -P)"
+templates="$kit/templates"
+master="$HOME/.config/agents/flow"  # the kit every repository's copy comes from
+
+die() { echo "flow: $*" >&2; exit 1; }
+say() { echo "$*"; }
+
+here="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git repository"
+common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
+main_root="$(dirname "$common")"
+
+load_conf() {
+  FLOW_DOCS="docs" FLOW_SPECS="docs" FLOW_GATE="" FLOW_TITLE="" FLOW_MAIN="main" FLOW_PREFIX="flow:" FLOW_VENDOR=""
+  [ -f "$here/.flow.conf" ] || die "no .flow.conf here, run flow init first"
+  # shellcheck disable=SC1091
+  . "$here/.flow.conf"
+}
+
+slug() {
+  echo "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-40 | sed -E 's/-+$//'
+}
+
+fill() {  # template title issue id date
+  local text
+  text="$(cat "$templates/$1")"
+  text="${text//__TITLE__/$2}"
+  text="${text//__ISSUE__/$3}"
+  text="${text//__ID__/$4}"
+  text="${text//__DATE__/$5}"
+  printf '%s\n' "$text"
+}
+
+field() {  # file name -> the value of "Name: value"
+  sed -n "s/^$2: *//p" "$1" 2>/dev/null | head -1
+}
+
+same_dir() { [ -d "$1" ] && [ -d "$2" ] && [ "$(cd "$1" && pwd -P)" = "$(cd "$2" && pwd -P)" ]; }
+
+vendor_ok() {  # FLOW_VENDOR is a plain path inside the repository
+  [ -n "$FLOW_VENDOR" ] && [[ "$FLOW_VENDOR" =~ ^[A-Za-z0-9._/-]+$ ]] && [[ "$FLOW_VENDOR" != *..* ]] && [[ "$FLOW_VENDOR" != /* ]]
+}
+
+# gh is present. Whether it is signed in and online shows in the call itself, each of which says
+# what failed, so no separate check costs a round trip first.
+gh_ok() { command -v gh >/dev/null 2>&1; }
+
+# ---------------------------------------------------------------- changes in progress
+
+changes_in_progress() {  # one line per open change, id|kind|location: worktree, here (checked out in place) or branch (paused)
+  local line path seen=" " cur b
+  while read -r line; do
+    case "$line" in
+      "worktree "*) path="${line#worktree }"; [ "$path" = "$main_root" ] && continue
+        echo "$(basename "$path")|worktree|$path"; seen="$seen$(basename "$path") " ;;
+    esac
+  done < <(git -C "$main_root" worktree list --porcelain)
+  cur="$(git -C "$main_root" branch --show-current)"
+  for b in $(git -C "$main_root" for-each-ref --format='%(refname:short)' refs/heads/ | grep -E '^[0-9]+-'); do
+    case "$seen" in *" $b "*) continue ;; esac
+    git -C "$main_root" merge-base --is-ancestor "$b" "$FLOW_MAIN" 2>/dev/null && continue
+    if [ "$b" = "$cur" ]; then echo "$b|here|$main_root"; else echo "$b|branch|$b"; fi
+  done
+}
+
+change_read() {  # kind location id file -> that file of the change, from its folder or its branch
+  case "$1" in
+    branch) git -C "$main_root" show "$2:$FLOW_DOCS/changes/$3/$4" 2>/dev/null ;;
+    *) cat "$2/$FLOW_DOCS/changes/$3/$4" 2>/dev/null ;;
+  esac
+}
+
+fieldof() { sed -n "s/^$1: *//p" | head -1; }  # name, the text on stdin -> the value of "Name: value"
+
+# ---------------------------------------------------------------- status
+
+cmd_status() {
+  load_conf
+  local name branch dirty tag
+  name="$(basename "$main_root")"
+  branch="$(git branch --show-current)"
+  dirty="$(git status --porcelain | wc -l | tr -d ' ')"
+  say "Flow status, $name, $(date '+%Y-%m-%d %H:%M')"
+  local kitdir="${FLOW_VENDOR:-$master}"
+  say "  This repository uses the project flow: read $kitdir/FLOW.md and $kitdir/PROCEDURES.md before any work."
+  if [ "$dirty" = 0 ]; then say "  Here: $here, on ${branch:-a detached head}, clean"
+  else say "  Here: $here, on ${branch:-a detached head}, $dirty uncommitted"; fi
+  tag="$(git -C "$main_root" describe --tags --abbrev=0 2>/dev/null)"
+  say "  Last release: ${tag:-none}"
+
+  say "In progress:"
+  local any=0 id kind loc tasks q
+  while IFS='|' read -r id kind loc; do
+    [ -n "$id" ] || continue
+    any=1
+    case "$kind" in
+      worktree) say "  $id, in the worktree $loc" ;;
+      here) say "  $id, in place: the main checkout is on its branch" ;;
+      branch) say "  $id, paused on its branch, check it out in the main checkout to continue" ;;
+    esac
+    tasks="$(change_read "$kind" "$loc" "$id" tasks.md)"
+    if [ -n "$tasks" ]; then
+      say "    Next: $(echo "$tasks" | fieldof Next)"
+      q="$(echo "$tasks" | fieldof 'Open questions')"
+      [ -n "$q" ] && [ "$q" != none ] && say "    Open questions: $q"
+    else
+      say "    no $FLOW_DOCS/changes/$id/tasks.md"
+    fi
+  done < <(changes_in_progress)
+  [ "$any" = 1 ] || say "  nothing"
+
+  local proposed=""
+  for f in "$here/$FLOW_DOCS/decisions"/*.md; do
+    [ -f "$f" ] || continue
+    [ "$(field "$f" Status)" = Proposed ] && proposed="$proposed  $(basename "$f" .md)\n"
+  done
+  [ -n "$proposed" ] && { say "Decisions still proposed:"; printf "%b" "$proposed"; }
+
+  local lines
+  lines="$(cat "$here"/changelog.d/*.md 2>/dev/null | grep -v '^[[:space:]]*$')"
+  if [ -n "$lines" ]; then
+    say "Waiting for release, $(echo "$lines" | wc -l | tr -d ' ') changelog lines:"
+    echo "$lines" | sed 's/^/  /'
+  else
+    say "Waiting for release: nothing"
+  fi
+
+  if [ -s "$here/$FLOW_DOCS/inbox-offline.md" ]; then
+    say "Offline inbox, captured while GitHub was out of reach, file these as issues:"
+    sed 's/^/  /' "$here/$FLOW_DOCS/inbox-offline.md"
+  fi
+
+  fetch_issues
+  case "$ISSUES_STATE" in
+    nogh) say "Backlog: GitHub not reachable, gh is missing or signed out"; return 0 ;;
+    err) say "Backlog: GitHub did not answer: $(echo "$ISSUES" | grep . | head -1)"; return 0 ;;
+  esac
+  local issues="$ISSUES" bucket rows
+  for bucket in inbox next later maybe; do
+    rows="$(echo "$issues" | awk -v b="$bucket" '{ split($1, l, ","); for (i in l) if (l[i] == b) { $1 = ""; sub(/^ /, ""); print "  " $0; next } }')"
+    [ "$bucket" = inbox ] && rows="$rows$(echo "$issues" | awk '/^ ?#/ { sub(/^ /, ""); print "\n  " $0 " (no label)" }')"
+    rows="$(echo "$rows" | grep -v '^$')"
+    if [ -n "$rows" ]; then say "Backlog, $bucket, $(echo "$rows" | wc -l | tr -d ' '):"; echo "$rows"; fi
+  done
+  echo "$issues" | grep -q . || say "Backlog: empty"
+  echo "$issues" | grep -qE '(^|,)inbox(,| )|^ ?#' && say "The inbox has issues to sort into next, later or maybe."
+  return 0
+}
+
+ISSUES="" ISSUES_STATE=""
+fetch_issues() {  # once per run: ISSUES, one line per open issue "labels #N title", and ISSUES_STATE ok, nogh or err
+  [ -n "$ISSUES_STATE" ] && return 0
+  if ! gh_ok; then ISSUES_STATE=nogh; return 0; fi
+  if ISSUES="$(cd "$main_root" && gh issue list --state open --limit 200 --json number,title,labels \
+      --jq '.[] | "\([.labels[].name] | join(",")) #\(.number) \(.title)"' 2>&1)"; then ISSUES_STATE=ok
+  else ISSUES_STATE=err; fi
+}
+
+count_label() {  # label -> open issues carrying it; inbox also counts those with no label
+  echo "$ISSUES" | awk -v b="$1" 'NF == 0 { next }
+    /^ ?#/ { if (b == "inbox") c++; next }
+    { n = split($1, l, ","); for (i = 1; i <= n; i++) if (l[i] == b) { c++; break } }
+    END { print c + 0 }'
+}
+
+# ---------------------------------------------------------------- brief
+
+# The few lines a person reads when a session opens. Plain text in a column grid, no rules or dots,
+# every line under 45 characters so a narrow pane never wraps it. It starts with a blank line, since
+# Claude Code puts its own label, "SessionStart:startup says:", in front of the first.
+brief_row() {  # label text: one row, the label padded to the grid's column
+  printf '%-13s%s\n' "$1" "$2"
+}
+
+brief_wrap() {  # text: wrapped to the text column, every line after the first indented to it
+  echo "$1" | fold -s -w 31 | sed 's/ *$//' | sed '2,$s/^/             /'
+}
+
+cmd_brief() {
+  load_conf
+  local name branch dirty tag where
+  name="$(basename "$main_root")"
+  branch="$(git branch --show-current)"
+  dirty="$(git status --porcelain | wc -l | tr -d ' ')"
+  tag="$(git -C "$main_root" describe --tags --abbrev=0 2>/dev/null)"
+  where="${branch:-detached}"
+  if [ "$dirty" = 0 ]; then where="$where, clean"; else where="$where, $dirty uncommitted"; fi
+  echo
+  say "$name  ${tag:-no release yet}  $where"
+  echo
+
+  local resume="" id kind loc proposal issue title next label="Working on" n=0
+  while IFS='|' read -r id kind loc; do
+    [ -n "$id" ] || continue
+    proposal="$(change_read "$kind" "$loc" "$id" proposal.md)"
+    issue="$(echo "$proposal" | fieldof Issue)"; issue="${issue#\#}"
+    title="$(echo "$proposal" | sed -n '1s/^# *//p')"
+    next="$(change_read "$kind" "$loc" "$id" tasks.md | fieldof Next)"
+    n=$((n + 1)); [ -z "$resume" ] && resume="${issue:-$id}"
+    if [ "$kind" = branch ]; then brief_row "$label" "$(brief_wrap "${issue:+#$issue }${title:-$id}, paused")"
+    else brief_row "$label" "$(brief_wrap "${issue:+#$issue }${title:-$id}")"; fi
+    brief_row "" "$(brief_wrap "next: ${next:-no tasks.md yet}")"
+    label=""
+  done < <(changes_in_progress)
+  [ $n = 0 ] && brief_row "Working on" "nothing"
+
+  fetch_issues
+  local inbox=0
+  if [ "$ISSUES_STATE" = ok ]; then
+    inbox="$(count_label inbox)"
+    brief_row "Backlog" "$(printf '%3d  to sort' "$inbox")"
+    brief_row "" "$(printf '%3d  next' "$(count_label next)")"
+    brief_row "" "$(printf '%3d  later' "$(count_label later)")"
+    brief_row "" "$(printf '%3d  maybe' "$(count_label maybe)")"
+  else
+    brief_row "Backlog" "GitHub not reachable"
+  fi
+
+  local frags
+  frags="$(cat "$here"/changelog.d/*.md 2>/dev/null | grep -cv '^[[:space:]]*$')"
+  case "${frags:-0}" in
+    0) brief_row "Unreleased" "nothing" ;;
+    1) brief_row "Unreleased" "1 changelog line" ;;
+    *) brief_row "Unreleased" "$frags changelog lines" ;;
+  esac
+  local proposed=0 f
+  for f in "$here/$FLOW_DOCS/decisions"/*.md; do
+    [ -f "$f" ] && [ "$(field "$f" Status)" = Proposed ] && proposed=$((proposed + 1))
+  done
+  [ $proposed -gt 0 ] && brief_row "Decisions" "$proposed proposed, waiting for a yes"
+  [ -s "$here/$FLOW_DOCS/inbox-offline.md" ] \
+    && brief_row "Offline" "$(grep -c . "$here/$FLOW_DOCS/inbox-offline.md") notes to file as issues"
+
+  echo
+  if [ "$inbox" -gt 0 ]; then say "→ say \"sort the inbox\" to begin"
+  elif [ -n "$resume" ]; then say "→ say \"resume $resume\" to continue"
+  else say "→ say what to work on"; fi
+}
+
+json_str() {  # stdin text -> its JSON string body, escaped
+  awk 'BEGIN { ORS = "" }
+       { gsub(/\\/, "\\\\"); gsub(/"/, "\\\""); gsub(/\t/, "\\t"); gsub(/\r/, "")
+         if (NR > 1) print "\\n"; print }'
+}
+
+json_hook() {  # a start hook's JSON: the brief shown to the person, the full status added for the agent
+  local brief full
+  load_conf; fetch_issues  # once here, since each part below runs in a subshell
+  brief="$(cmd_brief)"; full="$(cmd_status)"
+  printf '{"systemMessage":"%s","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s"}}\n' \
+    "$(printf '%s' "$brief" | json_str)" "$(printf '%s\n\n%s' "$brief" "$full" | json_str)"
+}
+
+# ---------------------------------------------------------------- note
+
+cmd_note() {
+  load_conf
+  [ $# -gt 0 ] || die 'flow note "what to remember"'
+  local text="$*" out
+  if gh_ok && out="$(cd "$main_root" && gh issue create --title "$text" --label inbox \
+      --body "Not yet written up." 2>&1)"; then
+    say "In the inbox: $out"
+  else
+    mkdir -p "$main_root/$FLOW_DOCS"
+    echo "- $(date '+%Y-%m-%d %H:%M') $text" >> "$main_root/$FLOW_DOCS/inbox-offline.md"
+    say "GitHub did not take it${out:+, $out}. Kept in $FLOW_DOCS/inbox-offline.md until it can be filed."
+  fi
+}
+
+# ---------------------------------------------------------------- start
+
+# A change is worked in place by default, on its own branch in the main checkout, where the
+# repository's install and trials build from. --worktree puts it in .worktrees/<id> instead, for when
+# the person asks or a second change has to run beside one already under way.
+cmd_start() {
+  load_conf
+  local wt=0
+  if [ "${1:-}" = --worktree ]; then wt=1; shift; fi
+  [ $# -gt 0 ] || die 'flow start [--worktree] ISSUE, or flow start [--worktree] "title"'
+  [ "$here" = "$main_root" ] || die "start a change from the main checkout, $main_root"
+  if [ $wt = 0 ]; then
+    local current; current="$(git branch --show-current)"
+    [ "$current" = "$FLOW_MAIN" ] || die "the main checkout is on $current, a change under way; finish it first, or start this one with --worktree to work beside it"
+    [ -z "$(git status --porcelain)" ] || die "the main checkout has uncommitted work; commit it first, or start with --worktree"
+  fi
+  gh_ok || die "starting a change opens or reads its issue, and gh is not installed"
+  local issue title
+  if [[ "$1" =~ ^#?[0-9]+$ ]]; then
+    issue="${1#\#}"
+    title="$(cd "$main_root" && gh issue view "$issue" --json title --jq .title 2>&1)" || die "no issue #$issue, $title"
+  else
+    title="$*"
+    local url
+    url="$(cd "$main_root" && gh issue create --title "$title" --label next --body "Started with flow start." 2>&1)" || die "the issue was not created, $url"
+    issue="${url##*/}"
+  fi
+  local id branch path change
+  id="$issue-$(slug "$title")"
+  branch="$id"
+  git -C "$main_root" show-ref -q --verify "refs/heads/$branch" && die "the branch $branch exists already"
+  if [ $wt = 1 ]; then
+    path="$main_root/.worktrees/$id"
+    [ -e "$path" ] && die "$path exists already"
+    git -C "$main_root" worktree add -q -b "$branch" "$path" "$FLOW_MAIN" || die "the worktree was not made"
+  else
+    path="$main_root"
+    git -C "$main_root" checkout -q -b "$branch" "$FLOW_MAIN" || die "the branch was not made"
+  fi
+  change="$path/$FLOW_DOCS/changes/$id"
+  mkdir -p "$change" "$path/changelog.d"
+  fill proposal.md "$title" "$issue" "$id" "" > "$change/proposal.md"
+  fill tasks.md "$title" "$issue" "$id" "" > "$change/tasks.md"
+  git -C "$path" add "$change" && git -C "$path" commit -q -m "$FLOW_PREFIX start #$issue $title" -m "Refs: #$issue" \
+    || die "the change's files were written but not committed, in $path"
+  say "Started #$issue, $title"
+  if [ $wt = 1 ]; then say "  in the worktree $path, branch $branch"
+  else say "  in place, the main checkout now on the branch $branch"; fi
+  say "  write the proposal first: $change/proposal.md"
+}
+
+# ---------------------------------------------------------------- finish
+
+cmd_finish() {
+  load_conf
+  local wt=1 id branch
+  branch="$(git branch --show-current)"
+  if [ "$here" = "$main_root" ]; then
+    wt=0
+    { [ -n "$branch" ] && [ "$branch" != "$FLOW_MAIN" ]; } \
+      || die "run flow finish on the change's branch, in place or in its worktree; the main checkout is on ${branch:-a detached head}"
+    id="$branch"
+  else
+    id="$(basename "$here")"
+  fi
+  local change proposal tasks outcome issue problems=""
+  change="$here/$FLOW_DOCS/changes/$id"
+  proposal="$change/proposal.md"; tasks="$change/tasks.md"
+  [ -f "$proposal" ] || die "no $FLOW_DOCS/changes/$id/proposal.md here"
+  issue="$(field "$proposal" Issue)"; issue="${issue#\#}"
+  outcome="$(field "$proposal" Outcome)"
+  [ -z "$(git status --porcelain)" ] || problems="$problems\n  commit or put away what is uncommitted first"
+  case "$outcome" in
+    open|"") problems="$problems\n  set Outcome: in the proposal, Done or Abandoned, <why>" ;;
+  esac
+  local changed
+  changed="$(git diff --name-only "$FLOW_MAIN"...HEAD)"
+  if [[ "$outcome" != Abandoned* ]]; then
+    grep -q '^- \[ \]' "$tasks" 2>/dev/null && problems="$problems\n  tasks.md has unticked tasks"
+    local specs s
+    specs="$(field "$proposal" Spec)"
+    if [ -z "$specs" ]; then problems="$problems\n  the proposal names no Spec:, a living spec or none"
+    elif [ "$specs" != none ]; then
+      IFS=',' read -ra list <<< "$specs"
+      for s in "${list[@]}"; do
+        s="$(echo "$s" | sed 's/^ *//; s/ *$//')"
+        echo "$changed" | grep -qxF "$s" || problems="$problems\n  the spec $s did not change on this branch"
+      done
+    fi
+    echo "$changed" | grep -q '^changelog\.d/' || problems="$problems\n  no changelog.d line on this branch"
+  fi
+  [ -z "$problems" ] || { printf "flow: not finished:%b\n" "$problems" >&2; exit 1; }
+  if [[ "$outcome" != Abandoned* ]] && [ -n "$FLOW_GATE" ]; then
+    say "Running the gate: $FLOW_GATE"
+    (cd "$here" && eval "$FLOW_GATE") || die "the gate failed, nothing was archived or merged"
+  fi
+  if [ $wt = 1 ]; then
+    local main_branch
+    main_branch="$(git -C "$main_root" branch --show-current)"
+    [ "$main_branch" = "$FLOW_MAIN" ] || die "the main checkout is on $main_branch, not $FLOW_MAIN; finish or pause what is there first"
+    [ -z "$(git -C "$main_root" status --porcelain)" ] || die "the main checkout has uncommitted work, $main_root"
+  fi
+
+  local title
+  title="$(sed -n '1s/^# //p' "$proposal")"
+  mkdir -p "$here/$FLOW_DOCS/changes/archive"
+  git mv "$change" "$here/$FLOW_DOCS/changes/archive/$id" || die "the change was not archived"
+  git commit -q -m "$FLOW_PREFIX finish #$issue, $outcome" -m "Refs: #$issue" || die "the archive was not committed"
+  [ $wt = 0 ] && { git checkout -q "$FLOW_MAIN" || die "could not go back to $FLOW_MAIN; the change is archived on $branch"; }
+  if ! git -C "$main_root" merge -q --no-ff "$branch" -m "$FLOW_PREFIX merge #$issue $title" -m "Refs: #$issue"; then
+    git -C "$main_root" merge --abort 2>/dev/null
+    [ $wt = 0 ] && git checkout -q "$branch"
+    die "the merge into $FLOW_MAIN conflicted and was undone; merge $FLOW_MAIN into $branch, resolve, commit, and finish again"
+  fi
+  local merged; merged="$(git -C "$main_root" rev-parse --short HEAD)"
+  if [ -n "$issue" ] && gh_ok; then
+    if [[ "$outcome" == Abandoned* ]]; then
+      (cd "$main_root" && gh issue close "$issue" --reason "not planned" --comment "Abandoned in $merged: ${outcome#Abandoned, }") >/dev/null 2>&1 || say "  the issue #$issue was not closed, close it by hand"
+    else
+      (cd "$main_root" && gh issue close "$issue" --comment "Done in $merged, on $FLOW_MAIN, not yet pushed.") >/dev/null 2>&1 || say "  the issue #$issue was not closed, close it by hand"
+    fi
+  else
+    say "  gh is not installed, close #$issue by hand"
+  fi
+  cd "$main_root" || exit 1
+  if [ $wt = 1 ]; then
+    git worktree remove "$here" || say "  the worktree $here was kept, remove it with git worktree remove"
+    git branch -q -d "$branch" || say "  the branch $branch was kept"
+    say "Finished $id, merged into $FLOW_MAIN as $merged, not pushed. You are in a folder that is gone: cd $main_root"
+  else
+    git branch -q -d "$branch" || say "  the branch $branch was kept"
+    say "Finished $id, merged into $FLOW_MAIN as $merged, not pushed. The main checkout is on $FLOW_MAIN again."
+  fi
+}
+
+# ---------------------------------------------------------------- decide
+
+cmd_decide() {
+  load_conf
+  [ $# -gt 0 ] || die 'flow decide "title"'
+  local title="$*" file
+  mkdir -p "$here/$FLOW_DOCS/decisions"
+  file="$here/$FLOW_DOCS/decisions/$(date '+%Y-%m-%d-%H%M')-$(slug "$title").md"
+  [ -e "$file" ] && die "$file exists already"
+  fill decision.md "$title" "" "" "$(date '+%Y-%m-%d %H:%M')" > "$file"
+  say "$file"
+}
+
+# ---------------------------------------------------------------- release
+
+cmd_release() {
+  load_conf
+  local v="${1:-}"
+  [[ "$v" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || die "flow release MAJOR.MINOR.PATCH"
+  local log="$here/CHANGELOG.md" frags=() f
+  for f in "$here"/changelog.d/*.md; do [ -f "$f" ] && frags+=("$f"); done
+  [ ${#frags[@]} -gt 0 ] || die "changelog.d holds no lines to release"
+  [ -f "$log" ] || die "no CHANGELOG.md"
+  grep -qE "^## ${v//./\\.}," "$log" && die "CHANGELOG.md has $v already"
+  local section kind lines
+  section="## $v, $(date '+%Y-%m-%d')"
+  for kind in Added Changed Fixed Removed; do
+    lines="$(cat "${frags[@]}" | sed -n "s/^$kind: */- /p")"
+    [ -n "$lines" ] && section="$section"$'\n\n'"### $kind"$'\n\n'"$lines"
+  done
+  # The section goes in through a file, since macOS's awk takes no newline in a -v value.
+  printf '%s\n' "$section" > "$log.section"
+  awk 'NR == FNR { s = s $0 "\n"; next }
+       done == 0 && /^## / { printf "%s\n", s; done = 1 }
+       { print }
+       END { if (!done) printf "\n%s", s }' "$log.section" "$log" > "$log.new" \
+    && mv "$log.new" "$log" && rm -f "$log.section" || { rm -f "$log.section" "$log.new"; die "CHANGELOG.md was not written"; }
+  git -C "$here" rm -q "${frags[@]}" 2>/dev/null || rm -f "${frags[@]}"
+  say "CHANGELOG.md has $v, from ${#frags[@]} changelog.d files, removed. Commit it with the version."
+}
+
+# ---------------------------------------------------------------- check
+
+cmd_check() {
+  load_conf
+  local fails=0 f s id d
+  bad() { echo "flow-check: $*"; fails=1; }
+  for f in "$here/$FLOW_DOCS/decisions"/*.md; do
+    [ -f "$f" ] || continue
+    case "$(basename "$f")" in INDEX.md|README.md) continue ;; esac  # a list of decisions, not one
+    s="$(field "$f" Status)"
+    case "$s" in
+      Proposed|Accepted) ;;
+      "Superseded by "*) id="${s#Superseded by }"; [ -f "$here/$FLOW_DOCS/decisions/$id.md" ] || bad "$(basename "$f"): superseded by $id, which is missing" ;;
+      "Reverted "*" by "*) id="${s##* by }"; git -C "$here" cat-file -e "$id^{commit}" 2>/dev/null || bad "$(basename "$f"): reverted by $id, which is no commit" ;;
+      *) bad "$(basename "$f"): the status '$s' is none of Proposed, Accepted, Superseded by, Reverted ... by" ;;
+    esac
+    grep -q '^Date: ' "$f" || bad "$(basename "$f"): no Date:"
+  done
+  for d in "$here/$FLOW_DOCS/changes"/*/; do
+    [ -d "$d" ] || continue
+    id="$(basename "$d")"; [ "$id" = archive ] && continue
+    [ -f "$d/proposal.md" ] || bad "changes/$id has no proposal.md"
+    if [ -f "$d/tasks.md" ]; then
+      grep -q '^## Stopped at' "$d/tasks.md" || bad "changes/$id/tasks.md has no ## Stopped at"
+      for s in 'Last done' Next 'Open questions'; do grep -q "^$s:" "$d/tasks.md" || bad "changes/$id/tasks.md has no $s:"; done
+    else bad "changes/$id has no tasks.md"; fi
+  done
+  for d in "$here/$FLOW_DOCS/changes/archive"/*/; do
+    [ -d "$d" ] || continue
+    s="$(field "$d/proposal.md" Outcome)"
+    case "$s" in ""|open) bad "changes/archive/$(basename "$d") has no Outcome: set" ;; esac
+  done
+  for f in "$here"/changelog.d/*.md; do
+    [ -f "$f" ] || continue
+    grep -v '^[[:space:]]*$' "$f" | grep -vqE '^(Added|Changed|Fixed|Removed): ' && bad "changelog.d/$(basename "$f"): a line not starting Added:, Changed:, Fixed: or Removed:"
+  done
+  if [ -n "$FLOW_VENDOR" ]; then
+    if ! vendor_ok; then bad "FLOW_VENDOR '$FLOW_VENDOR' is not a plain path inside the repository"
+    elif [ ! -x "$here/$FLOW_VENDOR/bin/flow" ]; then bad "$FLOW_VENDOR/bin/flow, the repository's copy of the flow, is missing; run flow sync"
+    elif [ -d "$master" ] && ! same_dir "$master" "$here/$FLOW_VENDOR" \
+        && ! diff -rq -x .DS_Store "$master" "$here/$FLOW_VENDOR" >/dev/null 2>&1; then
+      bad "$FLOW_VENDOR differs from the kit at $master; change the kit, never the copy, then run flow sync"
+    fi
+  fi
+  git -C "$here" check-ignore -q .worktrees/x 2>/dev/null || bad ".worktrees/ is not ignored"
+  [ -f "$here/.worktrees/.gitkeep" ] || bad ".worktrees/.gitkeep is missing"
+  [ "$fails" = 0 ] && echo "flow-check: decisions, changes, changelog.d, .worktrees${FLOW_VENDOR:+ and $FLOW_VENDOR} in order"
+  return "$fails"
+}
+
+# ---------------------------------------------------------------- sync
+
+cmd_sync() {
+  load_conf
+  vendor_ok || die "set FLOW_VENDOR in .flow.conf to the folder that holds the repository's copy, such as tools/flow"
+  [ -d "$master" ] || die "no kit at $master to copy from; install the flow kit there first"
+  local dest="$here/$FLOW_VENDOR"
+  same_dir "$master" "$dest" && die "$dest is the kit itself"
+  rm -rf "$dest" && mkdir -p "$dest" && cp -R "$master/." "$dest/" || die "the copy into $FLOW_VENDOR failed"
+  find "$dest" -name .DS_Store -delete
+  say "$FLOW_VENDOR has the kit from $master; commit it"
+}
+
+hook_file() {  # path content: write an agent's settings holding the start hook, or say to add it
+  if [ ! -f "$here/$1" ]; then
+    mkdir -p "$here/$(dirname "$1")"
+    printf '%s\n' "$2" > "$here/$1" && say "wrote $1, a session start hook running flow status"
+  elif ! grep -q 'flow status' "$here/$1"; then
+    say "$1 exists: add a session start hook running flow status to it by hand"
+  fi
+}
+
+# ---------------------------------------------------------------- init
+
+cmd_init() {
+  [ "$here" = "$main_root" ] || die "set up the flow from the main checkout"
+  [ -f "$here/.flow.conf" ] || { cp "$templates/flow.conf" "$here/.flow.conf"; say "wrote .flow.conf, set its values"; }
+  load_conf
+  [ -n "$FLOW_VENDOR" ] && cmd_sync
+  mkdir -p "$here/$FLOW_DOCS/decisions" "$here/$FLOW_DOCS/changes/archive" "$here/changelog.d" "$here/.worktrees"
+  touch "$here/.worktrees/.gitkeep" "$here/changelog.d/.gitkeep" "$here/$FLOW_DOCS/changes/archive/.gitkeep"
+  touch "$here/.gitignore"
+  grep -qxF '/.worktrees/*' "$here/.gitignore" || printf '\n# Worktrees of the project flow, one per change, ~/.config/agents/flow/FLOW.md.\n/.worktrees/*\n!/.worktrees/.gitkeep\n' >> "$here/.gitignore"
+  if gh_ok; then
+    local l
+    for l in "inbox|ededed|Captured, not yet sorted" "next|0e8a16|Coming soon" "later|fbca04|Decided, not soon" "maybe|c5def5|Kept so it is not lost"; do
+      (cd "$here" && gh label create "${l%%|*}" --color "$(echo "$l" | cut -d'|' -f2)" --description "${l##*|}" --force >/dev/null 2>&1) \
+        || say "the label ${l%%|*} was not made"
+    done
+    say "labels inbox, next, later and maybe on GitHub"
+  else
+    say "GitHub not reachable, run flow init again later for the labels"
+  fi
+  # A start hook for each agent that has one, every one taking --json: the brief shown to the person
+  # as systemMessage, the full status added for the agent. Every other agent is told by AGENTS.md. Each names
+  # the repository's root its own way: Claude a variable, Codex none, so git, Gemini a variable.
+  local rel="${FLOW_VENDOR:+$FLOW_VENDOR/bin/flow}" q='\"'
+  local claude_run='~/.local/bin/flow' codex_run='flow' gemini_run='flow'
+  if [ -n "$rel" ]; then
+    claude_run="$q\$CLAUDE_PROJECT_DIR$q/$rel"
+    codex_run="$q\$(git rev-parse --show-toplevel)$q/$rel"
+    gemini_run="$q\$GEMINI_PROJECT_DIR$q/$rel"
+  fi
+  hook_file .claude/settings.json "$(printf '{\n  "hooks": {\n    "SessionStart": [\n      { "hooks": [ { "type": "command", "command": "%s status --json" } ] }\n    ]\n  }\n}' "$claude_run")"
+  hook_file .codex/hooks.json "$(printf '{\n  "hooks": {\n    "SessionStart": [\n      { "matcher": "startup|resume|clear", "hooks": [ { "type": "command", "command": "%s status --json", "statusMessage": "Reading the project flow" } ] }\n    ]\n  }\n}' "$codex_run")"
+  hook_file .gemini/settings.json "$(printf '{\n  "context": { "fileName": ["AGENTS.md"] },\n  "hooks": {\n    "SessionStart": [\n      { "matcher": "startup", "hooks": [ { "name": "flow-status", "type": "command", "command": "%s status --json" } ] }\n    ]\n  }\n}' "$gemini_run")"
+  say "Codex and Gemini ask the person to trust a project's hooks once, through /hooks in each."
+  say "Add to the top of the repository's AGENTS.md: every session, whichever agent, first runs ${rel:-flow} status and reads ${FLOW_VENDOR:-~/.config/agents/flow}/FLOW.md and PROCEDURES.md."
+  say "Make any tool of the repository's own that walks the tree skip .worktrees, and run flow check among the gates."
+}
+
+case "${1:-status}" in
+  status) shift || true
+    case "${1:-}" in
+      --json) json_hook ;;
+      --brief) cmd_brief ;;
+      *) cmd_status ;;
+    esac ;;
+  note) shift; cmd_note "$@" ;;
+  start) shift; cmd_start "$@" ;;
+  finish) shift; cmd_finish ;;
+  decide) shift; cmd_decide "$@" ;;
+  release) shift; cmd_release "$@" ;;
+  check) shift; cmd_check ;;
+  init) shift; cmd_init ;;
+  sync) shift; cmd_sync ;;
+  help|-h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) die "unknown command ${1}, see flow help" ;;
+esac

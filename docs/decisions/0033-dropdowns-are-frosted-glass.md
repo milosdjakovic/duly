@@ -1,5 +1,6 @@
 # 0033 Dropdowns are frosted glass
-Status: accepted · 2026-12-16
+Status: Accepted
+Date: 2026-12-16
 
 **Context:** Dropdowns (Selects, ⋮ menus, popovers, the command palette's list) were a solid white
 or dark fill with a thin ring, unlike the glass look of the primary button and the selected sidebar

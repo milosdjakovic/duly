@@ -1,5 +1,6 @@
 # 0019 App flows: component tests plus the verifier, no WebDriver for now
-Status: accepted · 2026-12-07
+Status: Accepted
+Date: 2026-12-07
 
 **Context:** F004 had to choose how to test the running app end to end. Apple ships no WebDriver for
 WKWebView, so Tauri's official `tauri-driver` doesn't run on macOS (the main development machine).

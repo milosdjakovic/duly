@@ -1,5 +1,6 @@
 # 0028 Going public: a fresh repository, v0.1.0 without installers
-Status: accepted · 2026-12-11
+Status: Accepted
+Date: 2026-12-11
 
 **Context:** the repository goes public. Its early history may hold things the rules now keep
 out (real names, the user's data), and commits carried a personal email address.

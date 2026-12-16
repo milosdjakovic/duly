@@ -10,6 +10,9 @@ step() { echo "▸ $*"; }
 step "JSON files parse"
 jq empty work/features.json .claude/settings.json
 
+step "project flow"
+tools/flow/bin/flow check
+
 step "repo test rules"
 scripts/agent/test-rules.sh
 

@@ -1,5 +1,6 @@
 # 0021 Agents pilot the installed app through a CLI and an MCP server; vault history in git, kept outside the synced folder
-Status: accepted · 2026-12-08
+Status: Accepted
+Date: 2026-12-08
 
 **Context:** the user wants any AI agent they use to operate the installed app (look things up,
 analyse, prepare invoices) and an option to keep the vault's history in git, possibly pushed

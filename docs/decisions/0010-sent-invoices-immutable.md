@@ -1,5 +1,6 @@
 # 0010 Sent invoices are immutable snapshots
-Status: accepted · 2026-12-06
+Status: Accepted
+Date: 2026-12-06
 
 **Decision:** An invoice copies identity, client and payment details at creation. After sending it
 is locked; corrections go through a credit note or an explicit unlock recorded in its history.

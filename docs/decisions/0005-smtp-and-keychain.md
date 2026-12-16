@@ -1,5 +1,7 @@
 # 0005 Email via SMTP with secrets in the OS keychain; OAuth later
-Status: accepted · 2026-12-06 · amended by 0031 (on a vault server, secrets go to its own encrypted store)
+Status: Accepted
+Date: 2026-12-06
+Note: amended by 0031 (on a vault server, secrets go to its own encrypted store)
 
 **Options:** SMTP with app passwords; OAuth (Gmail API, Microsoft Graph); opening the user's mail app.
 **Decision:** SMTP (`lettre`) with app passwords first; passwords in the OS keychain (`keyring`).

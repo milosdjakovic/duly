@@ -1,5 +1,7 @@
 # 0020 Tax status per company; registration threshold as data; codes as presets, not country logic
-Status: accepted · 2026-12-07 · amends 0017 (order of the tax-code chain)
+Status: Accepted
+Date: 2026-12-07
+Note: amends 0017 (order of the tax-code chain)
 
 **Context:** A company that isn't VAT-registered charges no VAT on any line and prints a "not in
 the VAT system" note, whatever the client's country. Once its taxable turnover crosses its

@@ -1,5 +1,6 @@
 # 0002 Svelte 5 + shadcn-svelte behind our own UI layer
-Status: accepted · 2026-12-06
+Status: Accepted
+Date: 2026-12-06
 
 **Context:** The UI library must be replaceable later without touching screens.
 **Options:** Svelte 5 or Solid; Bits UI directly or shadcn-svelte (copied into the repo, built on Bits UI).

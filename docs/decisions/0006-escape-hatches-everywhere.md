@@ -1,5 +1,6 @@
 # 0006 Escape hatches everywhere
-Status: accepted · 2026-12-06
+Status: Accepted
+Date: 2026-12-06
 
 **Context:** Users bill clients in many countries with different required fields and habits.
 Modelling every case up front is impossible.

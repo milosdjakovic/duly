@@ -9,3 +9,6 @@ src/lib/api/bindings.ts
 pnpm-lock.yaml
 work/
 docs/
+.worktrees/
+tools/flow/
+changelog.d/

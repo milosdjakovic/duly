@@ -1,5 +1,7 @@
 # 0018 Date of supply separate from issue date; catch-up issues today
-Status: accepted · 2026-12-07 · supersedes 0016
+Status: Accepted
+Date: 2026-12-07
+Note: supersedes 0016
 
 **Context:** 0016 kept backdating as the default for schedules (issue date = period end). Invoices
 can instead carry the date of supply separately (EU VAT Directive art. 226(7); Serbian "datum

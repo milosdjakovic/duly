@@ -1,5 +1,6 @@
 # 0027 First releases: unsigned installers from CI, updates by hand
-Status: accepted · 2026-12-09
+Status: Accepted
+Date: 2026-12-09
 
 **Context:** the first version needs installers for macOS, Windows and Linux (F020). Signing
 needs an Apple Developer account (99 USD a year) and a Windows code-signing certificate; an

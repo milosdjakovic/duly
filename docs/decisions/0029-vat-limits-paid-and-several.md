@@ -1,5 +1,6 @@
 # 0029 VAT limits: counted by payments, several per company, no exchange rates
-Status: accepted · 2026-12-11
+Status: Accepted
+Date: 2026-12-11
 
 **Context:** F032 counted invoices by supply date in one window, and left invoices in another
 currency out. The user's limit (Serbia) is the money received in the last 12 months, and they

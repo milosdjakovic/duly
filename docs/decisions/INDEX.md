@@ -35,5 +35,6 @@
 | 0032 | Ports and adapters: the core talks to the outside only through its own interfaces | accepted |
 | 0033 | Dropdowns are frosted glass: one `glass` utility, the window stays opaque | accepted |
 | 0014 | Tool-neutral agent files: AGENTS.md and `.agents/`; `.claude/` only points there | accepted |
+| 2026-12-16-1423-adopt-the-project-flow | New work follows the project flow: issues, `flow start`/`finish`, `changelog.d`; `work/` is the record of F001–F049 | accepted |
 
-New decision: `.agents/workflows/decide.md`. Superseding one: set the old one's status to `superseded by NNNN`.
+New decision: `flow decide "title"`. Superseding one: set the old one's status to `Superseded by <its file name>`.

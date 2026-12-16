@@ -1,5 +1,7 @@
 # 0015 Invoice content as blocks; no legal text hard-coded
-Status: accepted · 2026-12-07 · amended by 0017 (VAT wording moved to tax codes)
+Status: Accepted
+Date: 2026-12-07
+Note: amended by 0017 (VAT wording moved to tax codes)
 
 **Context:** Invoices to foreign clients need legal wording (e.g. why Serbian VAT isn't charged), and
 the exact wording depends on the issuer's VAT status, the client's country, the accountant and

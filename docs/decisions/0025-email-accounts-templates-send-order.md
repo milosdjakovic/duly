@@ -1,5 +1,6 @@
 # 0025 Email: accounts in the vault, templates as Markdown, send order
-Status: accepted · 2026-12-09
+Status: Accepted
+Date: 2026-12-09
 
 **Context:** F011 sends invoices by email (decision 0005: SMTP, passwords in the keychain). It
 needs a home for account settings, a template format with a subject, and an order of steps that

@@ -1,5 +1,6 @@
 # 0007 Our own agent workflow instead of OpenSpec or Spec Kit
-Status: accepted · 2026-12-06
+Status: Accepted
+Date: 2026-12-06
 
 **Context:** The app is built mostly by Claude Code across many sessions. Work must resume after
 a crash or a new session, and the agent's context must stay small.

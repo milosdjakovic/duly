@@ -1,5 +1,6 @@
 # 0008 App config in the OS config folder; vault is visible and user-chosen
-Status: accepted · 2026-12-06
+Status: Accepted
+Date: 2026-12-06
 
 **Options:** Hidden `~/.duly/` for everything; OS config folder + visible vault.
 **Decision:** Per-machine config in the OS config folder (`dirs`); vault anywhere the user picks,

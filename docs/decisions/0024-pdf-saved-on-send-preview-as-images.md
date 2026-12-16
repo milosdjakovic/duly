@@ -1,5 +1,6 @@
 # 0024 PDF: saved when sent, previewed as page images
-Status: accepted · 2026-12-08
+Status: Accepted
+Date: 2026-12-08
 
 **Context:** F010 adds the PDF. The user wants to preview it and export it to a folder they pick.
 The vault format already has an output path pattern (`defaults.pdf_output`, client `[pdf].output`).

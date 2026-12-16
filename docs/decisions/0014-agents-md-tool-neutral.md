@@ -1,5 +1,6 @@
 # 0014 Tool-neutral agent files: AGENTS.md and .agents/
-Status: accepted · 2026-12-06
+Status: Accepted
+Date: 2026-12-06
 
 **Context:** The workflow lived in Claude Code's files (`CLAUDE.md`, `.claude/commands|agents|skills`).
 The user wants it usable by any coding agent, and the repo shouldn't depend on one tool.

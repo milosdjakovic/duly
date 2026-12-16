@@ -34,6 +34,8 @@ export default defineConfig(
 	{
 		ignores: [
 			"build/",
+			".worktrees/",
+			"tools/flow/",
 			".svelte-kit/",
 			"build-e2e/",
 			".svelte-kit-e2e/",

@@ -1,5 +1,6 @@
 # 0012 Native macOS window controls; light and dark mode from the system
-Status: accepted · 2026-12-06
+Status: Accepted
+Date: 2026-12-06
 
 **Context:** After hiding the macOS title bar, the window buttons looked smaller, oval and "without
 glass" compared with Safari and Rex. Several attempts went wrong before the cause was found:

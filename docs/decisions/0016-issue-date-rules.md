@@ -1,5 +1,6 @@
 # 0016 Issue date as a layered rule, with a number-order check
-Status: superseded by 0018 · 2026-12-07
+Status: Superseded by 0018-supply-date
+Date: 2026-12-07
 
 **Context:** The first user dates generated invoices on the last day of the period, also when
 catching up weeks later. Whether backdating is acceptable differs by country, accountant and

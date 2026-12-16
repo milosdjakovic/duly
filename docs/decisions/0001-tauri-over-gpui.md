@@ -1,5 +1,6 @@
 # 0001 Tauri 2 over GPUI
-Status: accepted · 2026-12-06
+Status: Accepted
+Date: 2026-12-06
 
 **Context:** Desktop app for macOS, Windows, Linux; mostly forms and tables; must be easy to install.
 **Options:** GPUI + gpui-component (all Rust, native feel), Tauri 2 (Rust core + web UI), Electron.

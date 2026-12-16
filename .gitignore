@@ -18,3 +18,7 @@ vite.config.ts.timestamp-*
 !.env.example
 e2e/out/
 __pycache__/
+
+# Worktrees of the project flow, one per change, ~/.config/agents/flow/FLOW.md.
+/.worktrees/*
+!/.worktrees/.gitkeep

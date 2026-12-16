@@ -1,5 +1,6 @@
 # 0023 Invoice flow: Draft, then Send, then Sent
-Status: accepted · 2026-12-08
+Status: Accepted
+Date: 2026-12-08
 
 **Context:** F009 shipped three steps the user had to learn: Draft, Issue (number given, file
 moved) and Mark as sent. The user found "issued" meaningless and Mark as sent hard to find: from

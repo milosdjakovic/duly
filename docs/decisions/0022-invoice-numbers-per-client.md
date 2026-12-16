@@ -1,5 +1,6 @@
 # 0022 Invoice numbers: a series per client, reset each year
-Status: accepted · 2026-12-08
+Status: Accepted
+Date: 2026-12-08
 
 **Context:** The first user numbers invoices per client: a 2–4 letter prefix for the client, the
 invoice's number for that client in the year, and the year, e.g. `AP-01/26` for the first invoice

@@ -1,5 +1,6 @@
 # 0032 Ports and adapters: the core talks to the outside only through its own interfaces
-Status: accepted · 2026-12-13
+Status: Accepted
+Date: 2026-12-13
 
 **Context:** the app should stay a working desktop app while the vault server (0031), a web app,
 or another kind of history (a journal inside the vault, F048, instead of git) can be added later

@@ -1,5 +1,6 @@
 # 0004 Typst for PDF rendering
-Status: accepted · 2026-12-06
+Status: Accepted
+Date: 2026-12-06
 
 **Options:** Typst as a library; HTML printed to PDF by the webview; a low-level PDF crate.
 **Decision:** Typst embedded in Rust.

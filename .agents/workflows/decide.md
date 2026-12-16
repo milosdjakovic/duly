@@ -5,7 +5,8 @@ Write `docs/decisions/NNNN-<slug>.md` (next number from `docs/decisions/INDEX.md
 
 ```
 # NNNN <Title>
-Status: accepted · <today>
+Status: Accepted
+Date: <today>
 
 **Context:** what forced a choice
 **Options:** the real alternatives, one line each

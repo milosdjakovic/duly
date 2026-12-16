@@ -1,5 +1,6 @@
 # 0026 A company's tax: one code for home clients, one for clients abroad; the VAT limit on Overview
-Status: accepted · 2026-12-09
+Status: Accepted
+Date: 2026-12-09
 
 **Context:** A company's `tax` named one code for every invoice. A company that isn't
 VAT-registered but has clients at home and abroad (a Serbian sole trader: Article 33 at home,

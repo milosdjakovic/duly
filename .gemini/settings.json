@@ -1,0 +1,8 @@
+{
+  "context": { "fileName": ["AGENTS.md"] },
+  "hooks": {
+    "SessionStart": [
+      { "matcher": "startup", "hooks": [ { "name": "flow-status", "type": "command", "command": "\"$GEMINI_PROJECT_DIR\"/tools/flow/bin/flow status --json" } ] }
+    ]
+  }
+}

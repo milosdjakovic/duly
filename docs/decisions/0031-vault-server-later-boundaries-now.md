@@ -1,5 +1,6 @@
 # 0031 A vault server later, then web and mobile; the boundaries that allow it hold now
-Status: accepted · 2026-12-12
+Status: Accepted
+Date: 2026-12-12
 
 **Context:** the user wants invoices sent on a schedule (every Friday) while no computer of
 theirs is on. Later they want a web app and a mobile app with the same screens as the desktop

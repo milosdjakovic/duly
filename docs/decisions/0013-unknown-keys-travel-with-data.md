@@ -1,5 +1,6 @@
 # 0013 Unknown keys travel with their record or list item
-Status: accepted · 2026-12-06
+Status: Accepted
+Date: 2026-12-06
 
 **Context:** Vault files can be edited by hand, so they may hold keys Duly doesn't know. F003 first
 kept them only in the file: on save, Duly re-matched old and new list items by content to put them
