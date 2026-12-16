@@ -197,6 +197,16 @@
 		visibility: hidden;
 	}
 }
+/* Text that arrives in the foreground's black and settles to its own colour (with
+   `transition-colors` for the way back): the Search button's word becoming the placeholder. */
+.from-ink {
+	animation: from-ink 300ms ease-out;
+}
+@keyframes from-ink {
+	from {
+		color: var(--foreground);
+	}
+}
 /* Shown at once, fading in over a moment, so one that is gone again quickly barely shows. */
 .fade-in {
 	animation: fade-in 200ms ease-out both;

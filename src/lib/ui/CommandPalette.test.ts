@@ -130,13 +130,24 @@ describe("CommandPalette", () => {
 	});
 
 	// scenario: NAV-14
-	it("closed, eases its word and icon from grey to black on hover, not at once", () => {
-		palette({ open: false });
+	it("is black as a button, and fades to the placeholder's grey as it opens, back as it closes", async () => {
+		const { view } = palette({ open: false, placeholder: "Search (type > for commands)", trigger: "Search" });
 		const button = screen.getByRole("button", { name: /Search/ });
-		expect(button.className).toContain("hover:text-foreground");
-		expect(button.className).toContain("transition-colors");
-		expect(button.className).toContain("duration-300");
-		expect(button.className).not.toMatch(/\btransition-all\b/);
+		expect(button.className).toContain("text-foreground");
+		expect(button.className).not.toContain("text-muted-foreground");
+		await view.rerender({ open: true });
+		const word = screen.getByText("Search", { selector: "[data-morph] span" });
+		const icon = field().closest("[data-palette]")!.querySelector("svg")!;
+		// Starts from the button's black and eases to grey (the field's placeholder), not at once.
+		for (const el of [word, icon]) {
+			const c = el.getAttribute("class") ?? "";
+			expect(c).toContain("from-ink");
+			expect(c).toContain("text-muted-foreground");
+			expect(c).toContain("transition-colors");
+		}
+		await view.rerender({ open: false });
+		// Closing: back to black while it turns into the button again.
+		for (const el of [word, icon]) expect(el.getAttribute("class")).toContain("text-foreground");
 	});
 
 	// scenario: NAV-14

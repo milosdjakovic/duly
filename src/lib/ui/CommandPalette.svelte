@@ -104,6 +104,13 @@
 		"duration-240 ease-slide data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0";
 	const fadeOut =
 		"duration-240 ease-slide data-[state=open]:animate-out data-[state=open]:fade-out-0 data-[state=closed]:animate-in data-[state=closed]:fade-in-0";
+	// The button's black word and icon becoming the field's grey placeholder: from black as the
+	// field appears (`from-ink`), to black again as it closes, never a jump.
+	// Closing also fades the word back in if typing had hidden it (open, it hides at once).
+	const ink = $derived([
+		"from-ink duration-300 ease-out",
+		open ? "transition-colors text-muted-foreground" : "transition-[color,opacity] text-foreground",
+	]);
 
 	let box = $state<HTMLElement | null>(null);
 	let input = $state<HTMLInputElement | null>(null);
@@ -208,10 +215,10 @@
 	{onfocusout}
 >
 	{#if !open && !closing}
-		<!-- The glass of the bar's other controls; quieter text, like a field's placeholder, easing
-		     to black on hover (word, icon and shortcut together) rather than switching. -->
+		<!-- The glass of the bar's other controls, its word and icon black; opened, they ease to
+		     the field's placeholder grey (`ink`), and back to black as it closes. -->
 		<Button
-			class="w-full text-muted-foreground transition-colors duration-300 ease-out hover:text-foreground"
+			class="w-full text-foreground"
 			title={shortcut ? `${placeholder}, ${shortcut}` : placeholder}
 			onclick={() => (open = true)}
 		>
@@ -235,7 +242,7 @@
 					open && "[--lift:var(--palette-shadow)]",
 				]}
 			>
-				<Search class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+				<Search class={["size-4 shrink-0", ink]} aria-hidden="true" />
 				<div class="relative flex h-full min-w-0 flex-1 items-center">
 					<!-- A search, not a login: the browser's password and form filling stays away. The
 					     placeholder is for screen readers; the morphing text below draws it. -->
@@ -257,12 +264,7 @@
 					>
 						{#if keepsWord}
 							<!-- Hidden at once while typing, like a placeholder; back as the typed text fades. -->
-							<span
-								class={[
-									query && open && "opacity-0",
-									!open && "transition-opacity duration-240 ease-slide",
-								]}
-							>
+							<span class={[ink, query && open && "opacity-0"]}>
 								{trigger}
 							</span>
 						{:else}
