@@ -59,6 +59,8 @@ export class ShellSlot {
 	) => Promise<boolean> = async () => false;
 	/** The Settings tab shown when Settings opens next, e.g. "tax" from a company. */
 	settingsTab = $state<SettingsTab>("vault");
+	/** A part of that tab to show, once, e.g. "templates" on Email. */
+	settingsAnchor = $state<string | null>(null);
 
 	/** An invoice another section made (e.g. "New invoice" on a client), opened by Invoices. */
 	invoiceToOpen = $state<string | null>(null);
@@ -104,7 +106,6 @@ export function useShell(): ShellSlot | undefined {
 export const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
 	{ id: "vault", label: "Vault" },
 	{ id: "email", label: "Email" },
-	{ id: "templates", label: "Email templates" },
 	{ id: "tax", label: "Tax" },
 	{ id: "groups", label: "Country groups" },
 	{ id: "blocks", label: "Invoice blocks" },
@@ -116,7 +117,6 @@ export const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
 export type SettingsTab =
 	| "vault"
 	| "email"
-	| "templates"
 	| "tax"
 	| "groups"
 	| "blocks"

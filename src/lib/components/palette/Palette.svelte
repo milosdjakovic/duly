@@ -7,7 +7,7 @@
 <script lang="ts" module>
 	import type { Component } from "svelte";
 	/** Where a pick goes: a section, maybe a record in it, maybe a Settings tab. */
-	export type Target = { section: string; record: string | null; tab?: string };
+	export type Target = { section: string; record: string | null; tab?: string; anchor?: string };
 	export type PaletteAction = {
 		id: string;
 		label: string;
@@ -188,6 +188,16 @@
 			kind: "place",
 			pick: () => onopen({ section: "settings", record: null, tab: t.id }),
 		})),
+		// The Email tab's second section, found by its own name too.
+		{
+			id: "tab:email:templates",
+			label: "Email templates",
+			keywords: ["Settings"],
+			hint: "Settings",
+			icon: icons.settings,
+			kind: "place",
+			pick: () => onopen({ section: "settings", record: null, tab: "email", anchor: "templates" }),
+		},
 	]);
 
 	const actionEntries = $derived<Entry[]>(

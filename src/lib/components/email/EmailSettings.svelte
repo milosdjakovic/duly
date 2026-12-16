@@ -1,5 +1,5 @@
 <!--
-  EmailSettings: Settings → Email. The accounts invoices are emailed from (decision 0025): add one
+  EmailSettings: Settings → Email, its Accounts section. The accounts invoices are emailed from (decision 0025): add one
   from a preset, change it, send a test email, delete it. Everything but the password is saved in
   vault.toml; the password goes to the system keychain and never comes back to the screen.
 -->
@@ -19,6 +19,9 @@
 	} from "$lib/api";
 	import { Button, Checkbox, Dialog, Input, Loading, Select } from "$lib/ui";
 	import { useShell } from "../shell.svelte";
+
+	/** Told when an editor opens or closes, so Settings → Email can give it the tab. */
+	let { onediting = () => {} }: { onediting?: (on: boolean) => void } = $props();
 
 	type Form = {
 		old: string | null;
@@ -244,29 +247,25 @@
 	}
 
 	const shell = useShell();
+	// Only while editing: Settings → Email shows this beside another screen that may be editing.
 	$effect(() => {
-		if (!shell) return;
+		if (!shell || !editing) return;
 		shell.guard = mayLeave;
+		shell.actions = formBar;
 		return () => {
 			if (shell.guard === mayLeave) shell.guard = null;
+			if (shell.actions === formBar) shell.actions = null;
 		};
 	});
 	$effect(() => {
-		if (!shell) return;
-		shell.actions = editing ? formBar : null;
+		if (!shell || !editing) return;
+		const bar = { label: "Save", onclick: () => save(), disabled: !dirty || saving, title: "Save (⌘S)" };
+		shell.primary = bar;
 		return () => {
-			shell.actions = null;
+			if (shell.primary === bar) shell.primary = null;
 		};
 	});
-	$effect(() => {
-		if (!shell) return;
-		shell.primary = editing
-			? { label: "Save", onclick: () => save(), disabled: !dirty || saving, title: "Save (⌘S)" }
-			: null;
-		return () => {
-			if (shell) shell.primary = null;
-		};
-	});
+	$effect(() => onediting(editing !== null));
 </script>
 
 <svelte:window {onkeydown} />
@@ -278,7 +277,7 @@
 	{/if}
 {/snippet}
 
-<section aria-label="Email" class="flex flex-col gap-4">
+<div class="flex flex-col gap-4">
 	{#if error}
 		<p role="alert" class="rounded-md border border-destructive/40 p-3 text-sm text-destructive">
 			{error}
@@ -383,7 +382,7 @@
 			</p>
 		{/if}
 	{/if}
-</section>
+</div>
 
 <Dialog
 	bind:open={confirmDelete}

@@ -12,7 +12,10 @@
 - `crates/adapters/src/`: `smtp` (`SmtpMailer`: build and send; blocking, run off the vault lock),
   `keychain` (`AGENT_SECRETS=<file>` in debug builds for tests and e2e), `testserver` (a tiny SMTP
   server for its tests; e2e has `e2e/smtp_sink.py`). Core tests use `testing::Mailbox`.
-- Settings → Email: add, change, delete accounts; "Send a test email" to the account's own address.
+- Settings → Email (`EmailTab.svelte`) has two sections, Accounts (`EmailSettings.svelte`) then
+  Templates (`EmailTemplates.svelte`). An open editor fills the tab and alone owns the shell's guard,
+  Save and ⌘S; the palette's "Email templates" opens the tab at Templates (`settingsAnchor`).
+- Accounts: add, change, delete; "Send a test email" to the account's own address.
 - Privacy: the SMTP greeting is `[127.0.0.1]` and the Message-ID is random at the sender's domain,
   so the computer's name never leaves it. Passwords are stored exactly as typed.
 - A sent invoice, or one changed on disk since it was read, is refused before anything is sent.
@@ -28,7 +31,7 @@
   `[email].template`, then the company's `[sending].template`, then the bundled `default`.
 - The app's own: `default` (the invoice email), `reminder-1` and `reminder-2`; a file of the same
   name in the vault wins.
-- Settings → Email templates (F044, `email/templates.rs`) lists them with the vault's own, saves
+- Settings → Email, Templates (F044, `email/templates.rs`) lists them with the vault's own, saves
   a file (other front matter keys kept), puts a built-in back by removing its file, makes a new one
   as a copy of the invoice email, and won't delete one a client or company names. Its preview fills
   the edited text in from the latest invoice (else the placeholders' examples) through the same

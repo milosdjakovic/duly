@@ -63,7 +63,7 @@ Then that image shows there in the email, not at the top or the end; without the
 the top and the signature image under the text, as before; HTML in it shows as text
 
 ### MAIL-11 Changing the app's templates · auto
-Given Settings → Email templates
+Given Settings → Email, its Templates
 When I open the invoice email or a reminder, change its subject and message and save
 Then the vault gets templates/email/<name>.md and the next email uses it; "Use the app's" takes
 it away again; a subject with quotes or a line break still saves
@@ -79,6 +79,13 @@ Given a name like "Weekly retainer"
 When I add a template
 Then templates/email/weekly-retainer.md starts as a copy of the invoice email; it can't be
 deleted while a client or company uses it, and says which
+
+### MAIL-16 One Email tab, accounts and templates · auto
+Given Settings
+When I open its Email tab
+Then I see my sending accounts and my email templates, each in its own section; editing one fills
+the tab and Back brings both again; unsaved changes are asked about before I leave; there is no
+separate Email templates tab, and the palette's "Email templates" opens Email at its templates
 
 ### REMIND-01 What a reminder says · auto
 Given a sent invoice that isn't paid in full
