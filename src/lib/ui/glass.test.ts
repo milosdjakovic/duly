@@ -40,8 +40,11 @@ describe("dropdowns are glass", () => {
 		expect(glass).toContain("var(--item-rim-top)");
 		const tokens = read("../styles/tokens.css");
 		const [light, dark] = tokens.split(/^\.dark \{/m);
+		// One opacity, set once, that every see-through surface reuses.
+		expect(light).toMatch(/--glass-opacity: \d+%;/);
+		expect(dark).not.toMatch(/--glass-opacity:/);
 		for (const t of [light, dark]) {
-			expect(t).toMatch(/--glass: oklch\([^)]*\/ 0\.\d+\)/);
+			expect(t).toMatch(/--glass: oklch\([^)]*\/ var\(--glass-opacity\)\)/);
 			expect(t).toMatch(/--glass-border:/);
 		}
 	});

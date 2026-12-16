@@ -59,7 +59,10 @@
 	--pane-border: oklch(0.922 0 0);
 	/* Dropdowns (the `glass` utility, decision 0033): a see-through fill over a blur of what's
 	   under it, the primary button's edge and highlight, and the floating lift. */
-	--glass: oklch(1 0 0 / 0.72);
+	/* How see-through anything see-through is: the glass, and any other surface that lets the
+	   content show (`bg-<colour>/(--glass-opacity)`). One value for both themes. */
+	--glass-opacity: 72%;
+	--glass: oklch(1 0 0 / var(--glass-opacity));
 	--glass-border: oklch(0.922 0 0 / 0.8);
 	--glass-blur: 20px;
 	/* Sidebar background: flat in light mode. */
@@ -153,7 +156,7 @@
 	--item-rim-top: oklch(1 0 0 / 0.3);
 	--item-rim-side: oklch(1 0 0 / 0.08);
 	--item-rim-bottom: oklch(1 0 0 / 0.25);
-	--glass: oklch(0.27 0.006 290 / 0.72);
+	--glass: oklch(0.27 0.006 290 / var(--glass-opacity));
 	--glass-border: oklch(1 0 0 / 0.08);
 	--item-hover: oklch(0.38 0.006 290);
 	--control: oklch(0.33 0.006 290);

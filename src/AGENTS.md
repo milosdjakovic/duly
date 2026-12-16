@@ -60,7 +60,9 @@ Svelte 5 (runes) + TypeScript, SvelteKit in SPA mode (`ssr = false`), Tailwind 4
 - Check every new screen in both themes (System Settings → Appearance) before marking it done.
 - **Every dropdown is glass** (decision 0033): a Select, a menu, a popover, the palette's list use
   the one `glass` utility, and nothing inside paints a solid fill over it. A new dropdown surface
-  uses `glass` too, so a change to it reaches them all (`src/lib/ui/glass.test.ts`).
+  uses `glass` too, so a change to it reaches them all (`src/lib/ui/glass.test.ts`). Anything else
+  see-through takes its opacity from `--glass-opacity` (`bg-<colour>/(--glass-opacity)`), never a
+  number of its own.
 
 ## Logic
 
