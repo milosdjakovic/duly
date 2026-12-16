@@ -31,6 +31,9 @@ pub struct Identity {
     /// ISO 4217.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_currency: Option<String>,
+    /// The PDF's paper, a Typst paper name: the app offers `a4` and `us-letter`; none = A4.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paper: Option<String>,
     /// Tax code id for clients in the company's country, or for every client when there's no
     /// `tax_abroad` (e.g. not VAT-registered); none = automatic (decision 0026).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -61,7 +64,23 @@ pub struct Identity {
     pub extra: Extra,
 }
 
+/// The paper a PDF is on when nothing says otherwise.
+pub const DEFAULT_PAPER: &str = "a4";
+
+/// The paper named, trimmed, or A4 when none is named.
+pub fn paper_or_default(paper: Option<&str>) -> &str {
+    paper
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .unwrap_or(DEFAULT_PAPER)
+}
+
 impl Identity {
+    /// The paper this company's PDFs are on.
+    pub fn paper(&self) -> &str {
+        paper_or_default(self.paper.as_deref())
+    }
+
     /// The code this company names for a client in `client_country`: the abroad one when the
     /// client is in another country than the company (a client with no country is at home).
     pub fn tax_for(&self, client_country: Option<&str>) -> Option<&str> {

@@ -9,6 +9,7 @@ use crate::model::{
     Block, Client, CountryGroups, Identity, Invoice, InvoiceBlock, Labeled, Line, LineTax, Party,
     ServiceList, TaxCode, TaxFile, TaxSummary, Totals, VaultSettings,
 };
+use crate::model::{DEFAULT_PAPER, paper_or_default};
 use crate::placeholders::{Facts, InvoiceFacts, Use};
 
 /// The records behind one invoice. Leave out what doesn't exist.
@@ -37,6 +38,8 @@ pub struct Computed {
     pub due_date: Option<String>,
     pub from: Party,
     pub to: Party,
+    /// The PDF's paper, a Typst paper name: an issued invoice's own, a draft's company's.
+    pub paper: String,
     /// The invoice's lines with their amounts and tax worked out.
     pub lines: Vec<Line>,
     /// In print order.
@@ -87,6 +90,11 @@ pub fn compute(inv: &Invoice, r: &Records, today: NaiveDate) -> Computed {
         })
         .collect();
 
+    let paper = match (&inv.snapshot, issued) {
+        (Some(s), true) => paper_or_default(s.paper.as_deref()),
+        _ => r.identity.map_or(DEFAULT_PAPER, |(_, i)| i.paper()),
+    }
+    .to_owned();
     let (from, to, blocks) = match (&inv.snapshot, issued) {
         (Some(s), true) => (s.from.clone(), s.to.clone(), sorted(inv.blocks.clone())),
         _ => {
@@ -120,6 +128,7 @@ pub fn compute(inv: &Invoice, r: &Records, today: NaiveDate) -> Computed {
         due_date: due,
         from,
         to,
+        paper,
         lines,
         blocks,
         tax_summary,

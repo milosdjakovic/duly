@@ -28,7 +28,7 @@ fn watch(dir: &std::path::Path, amount: i64, window: &str) {
     let path = dir.join("identities/acme-studio/identity.toml");
     let text = fs::read_to_string(&path)
         .unwrap()
-        .replace("format_version = 4", "format_version = 3");
+        .replace("format_version = 5", "format_version = 3");
     let text = match text.find("\n[tax_threshold]") {
         Some(i) => text[..i].to_owned() + "\n",
         None => text,
@@ -239,12 +239,12 @@ fn a_rolling_window_starts_the_day_after_the_same_date_months_back() {
     );
 }
 
-/// Sets the company's limits in format 4 (a v3 `[tax_threshold]` is what `watch` writes).
+/// Sets the company's limits in the current format (a v3 `[tax_threshold]` is what `watch` writes).
 fn limits(dir: &std::path::Path, toml: &str) {
     let path = dir.join("identities/acme-studio/identity.toml");
     let text = fs::read_to_string(&path)
         .unwrap()
-        .replace("format_version = 3", "format_version = 4");
+        .replace("format_version = 3", "format_version = 5");
     let text = match text.find("\n[tax_threshold]") {
         Some(i) => text[..i].to_owned() + "\n",
         None => text,

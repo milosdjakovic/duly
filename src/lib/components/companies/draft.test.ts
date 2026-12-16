@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNT_PRESETS, detectFormat, fromDraft, numberFormats, toDraft, usedFor } from "./draft";
+import {
+	ACCOUNT_PRESETS,
+	detectFormat,
+	fromDraft,
+	numberFormats,
+	paperItems,
+	toDraft,
+	usedFor,
+} from "./draft";
 
 describe("company draft", () => {
 	it("round-trips a company untouched, unknown keys included", () => {
@@ -16,6 +24,30 @@ describe("company draft", () => {
 			sending: { account: "default" },
 		};
 		expect(fromDraft(toDraft(identity))).toEqual(identity);
+	});
+
+	// scenario: COMP-22
+	it("writes the paper only when it isn't A4, and leaves a hand-written one as it is", () => {
+		const draft = toDraft({ name: "Acme" });
+		expect(draft.paper).toBe("a4");
+		expect(fromDraft(draft)).toEqual({ name: "Acme" });
+		draft.paper = "us-letter";
+		expect(fromDraft(draft)).toEqual({ name: "Acme", paper: "us-letter" });
+
+		const letter = toDraft({ name: "Acme", paper: "us-letter" });
+		expect(letter.paper).toBe("us-letter");
+		letter.paper = "a4";
+		expect(fromDraft(letter)).toEqual({ name: "Acme" });
+
+		// Unchanged, a file's own value stays, even "a4" or a size the form doesn't offer.
+		for (const paper of ["a4", "us-legal"]) {
+			expect(fromDraft(toDraft({ name: "Acme", paper }))).toEqual({ name: "Acme", paper });
+		}
+	});
+
+	it("offers A4 and US Letter, and a paper typed by hand as it is", () => {
+		expect(paperItems("a4").map((i) => i.label)).toEqual(["A4", "US Letter"]);
+		expect(paperItems("us-legal").map((i) => i.label)).toEqual(["A4", "US Letter", "us-legal"]);
 	});
 
 	it("drops what was cleared and trims, so the file loses those keys", () => {

@@ -131,6 +131,9 @@ pub struct Snapshot {
     pub from: Party,
     #[serde(default)]
     pub to: Party,
+    /// The paper it was issued on (v5); none = A4, as every invoice before v5 was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paper: Option<String>,
     /// Keys the app doesn't know, kept with this table.
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
     pub extra: Extra,

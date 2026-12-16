@@ -37,7 +37,7 @@ fn the_documented_example_is_fully_understood() {
 #[test]
 fn the_sample_tax_codes_save_back_unchanged() {
     let dir = tempfile::tempdir().unwrap();
-    let text = repo("fixtures/vaults/v4-sample/tax.toml");
+    let text = repo("fixtures/vaults/v5-sample/tax.toml");
     fs::write(dir.path().join("tax.toml"), &text).unwrap(); // allow-direct-write
     let vault = Vault::new(FileVault::open(dir.path()).unwrap());
     let file: TaxFile = vault.load(&TaxFile::path()).unwrap().unwrap();

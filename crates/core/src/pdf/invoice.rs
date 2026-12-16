@@ -8,7 +8,7 @@ use chrono::NaiveDate;
 use super::data::{self, Source};
 use super::{DEFAULT_TEMPLATE, Input};
 use crate::invoices::{self, Loaded};
-use crate::model::Invoice;
+use crate::model::{Identity, Invoice};
 use crate::placeholders::{Facts, InvoiceFacts, Use};
 use crate::vault::{Result, Vault, VaultError, VaultPath};
 
@@ -94,6 +94,21 @@ fn template_source(vault: &Vault, name: &str) -> Result<String> {
 pub fn prepare(vault: &Vault, inv: &Invoice, today: NaiveDate) -> Result<Prepared> {
     let computed = invoices::preview(vault, inv, today)?;
     let loaded = Loaded::read(vault, inv)?;
+    if computed.paper.parse::<typst::layout::Paper>().is_err() {
+        let path = loaded
+            .identity
+            .as_ref()
+            .and_then(|(slug, _)| Identity::path(slug).ok())
+            .map(|p| p.to_string())
+            .unwrap_or_default();
+        return Err(invalid(
+            &path,
+            format!(
+                "\"{}\" isn't a paper size Duly knows. Use \"a4\" or \"us-letter\".",
+                computed.paper
+            ),
+        ));
+    }
     let name = template_name(inv, &loaded);
     let template = template_source(vault, &name)?;
 

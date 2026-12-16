@@ -31,7 +31,7 @@
   currency can't. Sending it marks it sent with the number it has.
 
 ```toml
-format_version = 4
+format_version = 5
 number = "EX-37/2026"              # issued only
 kind = "invoice"                   # invoice | credit_note
 credits = ""                       # for credit notes: number of the invoice being corrected
@@ -63,6 +63,9 @@ year = 2026
 seq = 37
 pattern = "{{prefix}}-{{seq}}/{{year}}"   # a series keeps the pattern of its first number
 seq_padding = 2
+
+[snapshot]                         # issued only: how it printed, fixed with its number
+paper = "a4"                       # v5: the company's paper when issued; none = A4 (before v5)
 
 [snapshot.from]                    # copied from the identity at creation
 name = "ACME STUDIO DOO"

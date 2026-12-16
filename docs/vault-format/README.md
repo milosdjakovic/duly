@@ -1,8 +1,8 @@
-# Vault format (v4)
+# Vault format (v5)
 
-Status: **v4** (F043: a company's VAT limits as a list, what arrived for a payment). Read and
-written by `crates/core/src/vault/`; samples: `fixtures/vaults/v4-sample/` (current), `v3-sample/`,
-`v2-sample/` and `v1-sample/` (migrated in tests).
+Status: **v5** (#14: a company's PDF paper, and the paper an issued invoice was printed on). Read
+and written by `crates/core/src/vault/`; samples: `fixtures/vaults/v5-sample/` (current),
+`v4-sample/`, `v3-sample/`, `v2-sample/` and `v1-sample/` (migrated in tests).
 Record types beyond `vault.toml` are still drafts until their feature lands (F005+). Every change to
 an implemented record needs a `format_version` bump, a migration and a new fixture vault.
 
@@ -26,7 +26,7 @@ attachments/<invoice-number-slug>/…          optional files linked from invoic
 ```
 
 ## General rules for every file
-- TOML, UTF-8, `format_version = 4` at the top. A file without it is read as version 1.
+- TOML, UTF-8, `format_version = 5` at the top. A file without it is read as version 1.
 - Any key Duly doesn't know stays attached to the record or list item it's in, and is written back
   with it, also when the item is renamed, moved or edited (decision 0013). Deleting an item in Duly
   deletes its unknown keys too. Comments are kept by the merge rules in `architecture/storage.md`.
@@ -39,7 +39,7 @@ attachments/<invoice-number-slug>/…          optional files linked from invoic
 
 ## vault.toml
 ```toml
-format_version = 4
+format_version = 5
 name = "My invoices"
 default_identity = "acme-studio"
 date_format = "DD/MM/YYYY"          # default for placeholders; clients can override
@@ -86,3 +86,6 @@ bcc_self = true                     # optional: a copy of every invoice email to
 - **v4** (F043, decision 0029): a company's `[tax_threshold]` becomes the first of
   `[[tax_thresholds]]`, with `basis = "supplied"` so it counts what it did; a payment may have
   `received` and `received_currency`. A hand-typed key of the wrong shape is kept as `<key>_v3`.
+- **v5** (#14): a company may have `paper` (`a4`, `us-letter`), and an issued invoice's snapshot
+  records the `paper` it was issued on. A v4 file reads unchanged, on A4, as every PDF before v5
+  was; a hand-typed company `paper` that isn't text is kept as `paper_v4`.

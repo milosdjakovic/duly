@@ -27,6 +27,8 @@ pub struct Data {
     pub mode: String,
     /// A draft's PDF says so across the page; its number is the one it would get.
     pub draft: bool,
+    /// The page's paper, a Typst paper name (`a4`, `us-letter`): `#set page(paper: d.paper)`.
+    pub paper: String,
     pub labels: Labels,
     pub number: String,
     pub issue_date: String,
@@ -343,6 +345,7 @@ pub fn build(s: &Source) -> Data {
         }
         .to_owned(),
         draft: s.invoice.is_draft(),
+        paper: c.paper.clone(),
         labels,
         number: c.number.clone().unwrap_or_default(),
         issue_date: day(&c.issue_date),
