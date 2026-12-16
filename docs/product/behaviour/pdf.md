@@ -106,3 +106,14 @@ shadow, and the last one ends the pane's padding above the pane's bottom
 Given an invoice's PDF
 When its pages show, on their own or in the send dialog
 Then each page has square corners, as paper has, with its edge and shadow
+
+### PDF-19 The PDF is on the company's paper · auto
+Given a company set to US Letter, and another left at A4
+When I open an invoice's PDF from each, in the preview or the exported file
+Then the first is 8.5 × 11 in and the second is A4, with the same layout on both, and a long
+invoice runs onto a second page with its total and payment details whole
+
+### PDF-20 A sent invoice keeps its paper · auto
+Given a sent invoice from a company on A4
+When the company changes to US Letter and I open the sent invoice's PDF
+Then it is still A4, and a new draft from that company is US Letter

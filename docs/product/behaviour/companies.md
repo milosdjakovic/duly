@@ -111,3 +111,8 @@ Then the app asks whether to reload the file or overwrite it, and writes nothing
 Given the Companies screen
 When I add a company, or open one
 Then the cursor is in Name, and Tab moves through the fields in reading order
+
+### COMP-22 A company chooses its paper size · auto
+Given a company
+When I set its Paper size to US Letter and save
+Then `identity.toml` has `paper = "us-letter"`, and a company I never set reads A4 and writes no `paper`
