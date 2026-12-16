@@ -30,3 +30,8 @@ Record every manual edit here so updating a vendor component doesn't silently dr
   ring-foreground/10` and `shadow-md` / `shadow-lg`.
 - Command root and the select's scroll buttons: `bg-transparent` (was `bg-popover`), so they don't
   cover the glass.
+
+## Highlighted items stand out (2026-12-16)
+- Select, dropdown-menu (item, checkbox, radio, sub trigger) and command items: the highlighted or
+  focused item is `bg-menu-highlight text-foreground` (was `bg-accent` / `bg-muted`, which barely
+  showed on the glass).

@@ -49,3 +49,38 @@ describe("dropdowns are glass", () => {
 		}
 	});
 });
+
+// The items that light up inside a dropdown, and where each takes its fill from.
+const ITEMS = [
+	"vendor/select/select-item.svelte",
+	"vendor/dropdown-menu/dropdown-menu-item.svelte",
+	"vendor/dropdown-menu/dropdown-menu-checkbox-item.svelte",
+	"vendor/dropdown-menu/dropdown-menu-radio-item.svelte",
+	"vendor/dropdown-menu/dropdown-menu-sub-trigger.svelte",
+	"vendor/command/command-item.svelte",
+	"vendor/command/command-link-item.svelte",
+	"PlaceholderList.svelte",
+];
+// The L of an `oklch(L ...)` token in one theme's block.
+const lightness = (block: string, name: string) =>
+	Number(block.match(new RegExp(`--${name}: oklch\\(([\\d.]+)`))?.[1]);
+
+describe("the highlighted item stands out", () => {
+	// scenario: NAV-22
+	it("fills every highlighted dropdown item with --menu-highlight", () => {
+		for (const f of ITEMS) {
+			expect(read(f), f).toContain("bg-menu-highlight");
+			expect(read(f), f).not.toMatch(/\bbg-(accent|muted)\b/);
+		}
+		expect(read("../../app.css")).toContain("--color-menu-highlight: var(--menu-highlight)");
+	});
+
+	it("is clearly apart from the glass in both themes", () => {
+		const [light, dark] = read("../styles/tokens.css").split(/^\.dark \{/m);
+		for (const t of [light, dark]) {
+			const glass = lightness(t, "glass");
+			const item = lightness(t, "menu-highlight");
+			expect(Math.abs(glass - item)).toBeGreaterThanOrEqual(0.1);
+		}
+	});
+});

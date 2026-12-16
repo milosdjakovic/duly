@@ -51,7 +51,7 @@
 						aria-selected={i === picker.active}
 						class="flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 {i ===
 						picker.active
-							? 'bg-accent text-accent-foreground'
+							? 'bg-menu-highlight text-foreground'
 							: ''}"
 						onpointerdown={(e) => e.preventDefault()}
 						onpointerenter={() => (picker.active = i)}

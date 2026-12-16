@@ -134,3 +134,8 @@ Then the rest of the bar stays as it is, and the palette moves down over the con
 on the window, until its field is the content space (32 px) below the pane's top edge; it moves and
 grows on a slight spring, and its field and results cast a wider, softer shadow; closing, it goes
 back up into the bar
+
+### NAV-22 The highlighted item in a dropdown stands out · auto
+Given an open dropdown: a Select, a ⋮ menu, a Combobox, the command palette
+When an item is highlighted, by the pointer or the arrow keys
+Then its fill is clearly darker (light) or lighter (dark) than the glass around it, in both themes

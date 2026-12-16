@@ -99,6 +99,9 @@
 	--field-border: oklch(0.905 0 0);
 	--field-radius: 12px;
 	--menu-padding: 4px;
+	/* The highlighted item in a dropdown (select, menu, combobox, palette): dark enough to stand
+	   out on the see-through --glass, in both themes. */
+	--menu-highlight: oklch(0.885 0.004 286);
 }
 
 .dark {
@@ -167,4 +170,5 @@
 	--control-hover: oklch(0.37 0.006 290);
 	--field: oklch(0.17 0.004 285);
 	--field-border: oklch(0.36 0 0);
+	--menu-highlight: oklch(0.43 0.008 290);
 }

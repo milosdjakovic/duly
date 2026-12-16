@@ -8,6 +8,7 @@ JS helpers (click, fill, pick, field, button, text, until, wait): scripts/agent/
 import datetime
 import os
 import re
+import time
 import json
 from pathlib import Path
 
@@ -1309,6 +1310,26 @@ def dropdowns(ui):
              f"back and forward fill the pill, highlight edge to edge: {pill}")
     go(ui, "Invoices")
     check("a Select", 'field("Status")', "[data-slot=select-content]")
+    # NAV-22: the highlighted item's fill stands apart from the glass, in both themes. Compared by
+    # the OKLCH lightness each fill resolves to.
+    lightness = """const probe = (c) => { const d = document.createElement("div"); d.style.color = c; document.body.append(d);
+            const v = getComputedStyle(d).color; d.remove(); return v; };
+        const L = (c) => { const m = /oklch\\(([\\d.]+)/.exec(probe(c)); return m ? +m[1] : null; };
+        const s = getComputedStyle(document.documentElement);
+        return {glass: L(s.getPropertyValue("--glass")), item: L(s.getPropertyValue("--menu-highlight") || s.getPropertyValue("--accent"))}"""
+    for theme in ("light", "dark"):
+        ui.req(theme=theme)
+        time.sleep(0.45)
+        m = ui.js(lightness)
+        ui.check(m["glass"] is not None and m["item"] is not None and abs(m["glass"] - m["item"]) >= 0.1,
+                 f"the highlighted item stands out from the glass in {theme}: {m}")
+    ui.req(theme="light")
+    time.sleep(0.2)
+    ui.js('const t = field("Status"); t.scrollIntoView({block: "center"}); await click(t);'
+          ' await until(() => document.querySelector("[data-slot=select-content]")); await wait(300);'
+          ' await press("ArrowDown", {}, document.activeElement); await wait(200); return true')
+    ui.shot("select open, item highlighted")
+    ui.js('await press("Escape", {}, document.activeElement); await wait(250); return true')
     check("a ⋮ menu", '[...document.querySelectorAll("button")].find((b) => b.getAttribute("aria-label")?.startsWith("More for"))',
           "[data-slot=dropdown-menu-content]")
     ui.shot("menu")

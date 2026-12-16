@@ -35,6 +35,7 @@
 	--color-field-border: var(--field-border);
 	--spacing-control: var(--control-padding);
 	--color-item-hover: var(--item-hover);
+	--color-menu-highlight: var(--menu-highlight);
 	--spacing-pane: var(--pane-gap);
 	--spacing-content: var(--content-space);
 	--color-chart-5: var(--chart-5);
