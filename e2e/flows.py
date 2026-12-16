@@ -853,8 +853,16 @@ def vat_limit(ui):
 def email_templates(ui):
     """MAIL-11, MAIL-12, PH-09, PH-10: the invoice email changed in Settings with placeholders from
     "/" and from the label's list, previewed from the latest invoice, saved to the vault."""
-    go(ui, "Settings")
-    ui.js('await click("Email templates"); await until(() => button("Edit Invoice email")); return true')
+    # MAIL-16: the palette's "Email templates" opens the Email tab at its Templates section.
+    ui.js('await press("k", {metaKey: true}, window); const q = await until(() => document.querySelector("[data-palette] [role=combobox]"));'
+          ' await fill(q, "Email templates"); await wait(300); await press("Enter", {}, q);'
+          ' await until(() => button("Edit Invoice email")); await wait(400); return true')
+    at = ui.js('const h = [...document.querySelectorAll("h3")].find((e) => e.textContent.trim() === "Templates");'
+               ' const tab = document.querySelector("[role=tab][aria-selected=true]")?.textContent.trim();'
+               ' const r = h?.getBoundingClientRect(); return {tab, top: r ? Math.round(r.top) : null, h: innerHeight,'
+               ' accounts: !!document.querySelector("#email-accounts")}')
+    ui.check(at["tab"] == "Email" and at["top"] is not None and 0 <= at["top"] < at["h"] and at["accounts"],
+             f"Email templates opens the Email tab with Templates in view, Accounts above: {at}")
     ui.shot("list")
     ui.js('await click("Edit Invoice email"); await until(() => field("Subject")); return true')
     ui.js('const s = field("Subject"); s.focus(); s.setSelectionRange(s.value.length, s.value.length);'
@@ -930,7 +938,7 @@ def email_signature(ui):
              f"the logo in the signature, under the message, once: {html[:600]}")
     ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); return true')
     go(ui, "Settings")
-    ui.js('await click("Email templates"); await until(() => button("Edit Invoice email")); await click("Edit Invoice email");'
+    ui.js('await click("Email"); await until(() => button("Edit Invoice email")); await click("Edit Invoice email");'
           ' await until(() => text().includes("Filled in from"), 10000); await wait(500); return true')
     ui.shot("preview")
 
@@ -1343,7 +1351,7 @@ def dropdowns(ui):
     ui.shot("palette open, glass")
     ui.js('await press("Escape", {}, document.activeElement); await wait(400); return true')
     go(ui, "Settings")
-    ui.js('await click("Email templates"); await until(() => button("Edit Invoice email")); await click("Edit Invoice email");'
+    ui.js('await click("Email"); await until(() => button("Edit Invoice email")); await click("Edit Invoice email");'
           ' await until(() => field("Subject")); return true')
     check("the Placeholder list", 'button("Add a placeholder to Subject")', "[data-slot=popover-content]")
 

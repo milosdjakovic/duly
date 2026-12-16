@@ -1,5 +1,5 @@
 <!--
-  EmailTemplates: Settings → Email templates (F044). The invoice email and the reminders, the
+  EmailTemplates: Settings → Email, its Templates section (F044). The invoice email and the reminders, the
   app's or changed in the vault, and my own; each edited with placeholders and previewed as the
   email will look, filled in from my latest invoice (or examples). Files: templates/email/<name>.md.
 -->
@@ -12,6 +12,9 @@
 	import { Button, Dialog, Input, Loading, Textarea } from "$lib/ui";
 	import { usePlaceholders } from "../placeholders.svelte";
 	import { useShell } from "../shell.svelte";
+
+	/** Told when an editor opens or closes, so Settings → Email can give it the tab. */
+	let { onediting = () => {} }: { onediting?: (on: boolean) => void } = $props();
 
 	const placeholders = usePlaceholders("text");
 
@@ -163,29 +166,25 @@
 	}
 
 	const shell = useShell();
+	// Only while editing: Settings → Email shows this beside another screen that may be editing.
 	$effect(() => {
-		if (!shell) return;
+		if (!shell || !editing) return;
 		shell.guard = mayLeave;
+		shell.actions = formBar;
 		return () => {
 			if (shell.guard === mayLeave) shell.guard = null;
+			if (shell.actions === formBar) shell.actions = null;
 		};
 	});
 	$effect(() => {
-		if (!shell) return;
-		shell.actions = editing ? formBar : null;
+		if (!shell || !editing) return;
+		const bar = { label: "Save", onclick: () => save(), disabled: !changed || busy, title: "Save (⌘S)" };
+		shell.primary = bar;
 		return () => {
-			shell.actions = null;
+			if (shell.primary === bar) shell.primary = null;
 		};
 	});
-	$effect(() => {
-		if (!shell) return;
-		shell.primary = editing
-			? { label: "Save", onclick: () => save(), disabled: !changed || busy, title: "Save (⌘S)" }
-			: null;
-		return () => {
-			if (shell) shell.primary = null;
-		};
-	});
+	$effect(() => onediting(editing !== null));
 </script>
 
 <svelte:window {onkeydown} />
@@ -197,7 +196,7 @@
 	{/if}
 {/snippet}
 
-<section aria-label="Email templates" class="flex flex-col gap-4">
+<div class="flex flex-col gap-4">
 	{#if error}
 		<p role="alert" class="rounded-md border border-destructive/40 p-3 text-sm text-destructive">
 			{error}
@@ -312,7 +311,7 @@
 			</RecordRows>
 		{/if}
 	{/if}
-</section>
+</div>
 
 <Dialog
 	bind:open={adding}

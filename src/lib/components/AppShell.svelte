@@ -245,6 +245,7 @@
 		shell.moving = target.record !== null;
 		try {
 			if (target.tab) shell.settingsTab = target.tab as SettingsTab;
+			shell.settingsAnchor = target.anchor ?? null;
 			if (target.section !== section) {
 				onnavigate(target.section as Section);
 				await tick();
