@@ -428,13 +428,15 @@
 		</div>
 		<!-- The command palette, centred on the window: a Search button that grows into the field,
 		     its results below. Open, it drops over the content on a spring and the bar stays as it
-		     is (NAV-21). Narrow windows show it only while open (⌘K). -->
+		     is (NAV-21). Narrow windows show it only while open (⌘K). Centred by layout across the
+		     whole bar (clicks pass through to the bar beside it), so only the drop animates: a
+		     sideways -50% shift would follow the width late and swing it off centre. -->
 		<div
 			bind:this={mover}
 			style:--drop="{drop}px"
 			class={[
-				"absolute inset-y-0 left-1/2 z-30 -translate-x-1/2 items-center",
-				"transition-transform duration-480 ease-spring",
+				"pointer-events-none absolute inset-0 z-30 items-center justify-center",
+				"transition-transform duration-380 ease-spring *:pointer-events-auto",
 				palette.open && "translate-y-(--drop)",
 				palette.active ? "flex" : "hidden lg:flex",
 			]}

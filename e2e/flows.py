@@ -1372,12 +1372,14 @@ def command_palette(ui):
                    'box: Math.round(document.querySelector("[data-palette]").getBoundingClientRect().width), '
                    'field: !!field, button: !!document.querySelector("[data-palette] > button, [data-palette] button[title]"), '
                    'bar: +getComputedStyle(lead).opacity, '
-                   'top: document.querySelector("[data-palette]").getBoundingClientRect().top}); } return out')
+                   'top: document.querySelector("[data-palette]").getBoundingClientRect().top, '
+                   'centre: (() => { const b = document.querySelector("[data-palette]").getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - innerWidth / 2); })()}); } return out')
     with_list = [f for f in frames if f["list"]]
     ui.check(len(with_list) > 1 and all(abs(f["box"] - f["list"]) <= 1 for f in with_list)
              and with_list[-1]["box"] < with_list[0]["box"]
              and all(f["bar"] == 1 for f in frames)
-             and with_list[-1]["top"] < with_list[0]["top"],
+             and with_list[-1]["top"] < with_list[0]["top"]
+             and all(f["centre"] < 1 for f in frames),
              f"the results fade as the field shrinks and rises, as wide as it, the bar shown throughout: {with_list[:3]} ({len(with_list)} frames)")
     ui.check(not any(f["field"] and f["button"] for f in frames), "never the field and the button at once")
     ui.check(frames[-1]["box"] == 256 and frames[-1]["button"] and frames[-1]["bar"] == 1,
@@ -1392,6 +1394,13 @@ def command_palette(ui):
                   'await until(() => !document.querySelector("[data-palette] [role=combobox]")); return {closed, open}')
     ui.check(sizes["closed"][1] == sizes["open"][1] and sizes["open"][0] > sizes["closed"][0] + 40,
              f"the field is as tall as the button, moved down into the pane: {sizes}")
+    # NAV-21: opening goes straight down, centred on the window on every frame (no swing sideways).
+    path = ui.js('const frame = () => new Promise((r) => requestAnimationFrame(r)); await press("k", {metaKey: true}); '
+                 'const out = []; for (let i = 0; i < 30; i++) { await frame(); const b = document.querySelector("[data-palette]").getBoundingClientRect(); '
+                 'out.push(Math.round(Math.abs(b.left + b.width / 2 - innerWidth / 2) * 10) / 10); } '
+                 'await press("Escape", {}, document.querySelector("[data-palette] [role=combobox]")); '
+                 'await until(() => !document.querySelector("[data-palette] [role=combobox]")); return out')
+    ui.check(max(path) < 1, f"opening stays centred on the window, every frame: {path}")
     # The button morphs into the field: "Search" stays where it was, the hint fades in and the
     # shortcut out while the field grows, and the reverse while it closes; reopened, it's empty.
     morph = ui.js('const frame = () => new Promise((r) => setTimeout(r, 16)); '

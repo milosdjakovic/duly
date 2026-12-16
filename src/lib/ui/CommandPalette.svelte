@@ -201,7 +201,7 @@
 	data-palette
 	class={[
 		// As tall as the field wherever it sits (a stretching flex row would move the results down).
-		"relative h-fit transition-[width] duration-480 ease-spring",
+		"relative h-fit transition-[width] duration-380 ease-spring",
 		// Shrinks as soon as it closes, with the results, not after them.
 		open ? "w-[min(36rem,calc(100vw-10rem))]" : "w-64",
 	]}
@@ -230,7 +230,7 @@
 			<div
 				class={[
 					"tab flex h-9 items-center gap-2 rounded-full border-transparent pr-3 pl-2.25",
-					"transition-shadow duration-480 ease-slide",
+					"transition-shadow duration-380 ease-slide",
 					open && "[--lift:var(--palette-shadow)]",
 				]}
 			>

@@ -116,6 +116,11 @@ describe("Command palette", () => {
 		// The palette moves down, on the springy curve, and casts the wider shadow.
 		expect(mover().className).toContain("translate-y-(--drop)");
 		expect(mover().className).toContain("ease-spring");
+		// Centred by layout, never by a moving sideways shift: only the drop animates, so it goes
+		// straight down and up, centred all the way (a -50% shift follows the width late).
+		expect(mover().className).not.toMatch(/translate-x/);
+		expect(mover().className).toContain("justify-center");
+		expect(mover().className).toContain("duration-380");
 		const field = screen.getByRole("combobox").closest(".tab")!;
 		expect(field.className).toContain("[--lift:var(--palette-shadow)]");
 		const results = screen.getByRole("listbox").closest(".glass")!;
