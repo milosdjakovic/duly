@@ -1,8 +1,8 @@
 # Paper size setting
 
 Issue: #14
-Outcome: open
-Spec: docs/vault-format/identity.md, docs/vault-format/README.md, docs/architecture/pdf.md, docs/product/behaviour/companies.md, docs/product/behaviour/pdf.md
+Outcome: Done. A company's PDF section chooses A4 or US Letter; sent invoices keep their paper; format v5.
+Spec: docs/vault-format/identity.md, docs/vault-format/invoice.md, docs/vault-format/README.md, docs/architecture/pdf.md, docs/product/behaviour/companies.md, docs/product/behaviour/pdf.md
 
 ## Problem
 

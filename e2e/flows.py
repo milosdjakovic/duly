@@ -446,6 +446,70 @@ def invoice_sent_pdf(ui):
     ui.check(again.get("kind") == "exists", f"a file there is not replaced: {again}")
 
 
+def page_ratio(ui):
+    """The first PDF page's width over its height, as the preview shows it."""
+    return ui.js("""await until(() => document.querySelector("section[aria-label^=PDF] img"), 15000);
+        const img = document.querySelector("section[aria-label^=PDF] img");
+        await until(() => img.complete && img.naturalWidth > 0);
+        return img.naturalWidth / img.naturalHeight""")
+
+
+def company_paper(ui, label):
+    """Opens ACME's form at its PDF section, picks `label` as its paper and saves."""
+    go(ui, "Companies")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); return true')
+    ui.js('await click("Edit ACME STUDIO DOO"); await until(() => field("Name").value === "ACME STUDIO DOO");'
+          ' document.getElementById("c-pdf").scrollIntoView(); await wait(300); return true')
+    ui.js(f'await pick("Paper size", {json.dumps(label)}); await wait(200);'
+          ' await click("Save"); await until(() => button("Save").disabled); return true')
+
+
+A4 = 210 / 297
+LETTER = 8.5 / 11
+
+
+@flow
+def paper_size(ui):
+    """COMP-22, PDF-19, PDF-20: the company on US Letter; a new draft's PDF follows, a sent one keeps A4."""
+    go(ui, "Companies")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); return true')
+    ui.js('await click("Edit ACME STUDIO DOO"); await until(() => field("Name").value === "ACME STUDIO DOO");'
+          ' document.getElementById("c-pdf").scrollIntoView(); await wait(300); return true')
+    ui.see("Paper size", "A4", "US Letter for clients in the US and Canada")
+    ui.shot("paper a4")
+    company_paper(ui, "US Letter")
+    text = ui.file("identities/acme-studio/identity.toml")
+    ui.check('paper = "us-letter"' in text, f"US Letter in the company:\n{text}")
+    ui.js('document.getElementById("c-pdf").scrollIntoView(); await wait(200); return true')
+    ui.shot("paper letter")
+
+    # PDF-19: a new draft from the company is on Letter.
+    go(ui, "Invoices")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); return true')
+    ui.js('await click("New invoice"); await until(() => text().includes("Draft invoice"));'
+          ' await pick("Client", "EXAMPLE TECHNOLOGIES LTD"); await wait(300);'
+          ' await click("Add line"); await fill("Description of line 1", "Website redesign");'
+          ' await fill("Amount of line 1", "1200"); await wait(600); return true')
+    ui.js('await click("PDF"); return true')
+    ratio = page_ratio(ui)
+    ui.check(abs(ratio - LETTER) < 0.005, f"the draft is on Letter: {ratio:.4f}")
+    ui.shot("draft on letter")
+    ui.js('await click("Back"); await until(() => !document.querySelector("section[aria-label^=PDF]")); await wait(300);'
+          ' await click("Delete draft");' + in_dialog("Delete draft") + ' await until(() => button("New invoice")); return true')
+
+    # PDF-20: the invoice sent on A4 stays A4.
+    ui.js('await click("PDF AS-38/2026 for EXAMPLE TECHNOLOGIES LTD"); return true')
+    ratio = page_ratio(ui)
+    ui.check(abs(ratio - A4) < 0.005, f"the sent invoice is still A4: {ratio:.4f}")
+    ui.shot("sent still a4")
+    ui.js('await click("Back"); await until(() => !document.querySelector("section[aria-label^=PDF]")); await wait(300); return true')
+
+    # Back to A4: the file says nothing about paper again.
+    company_paper(ui, "A4")
+    text = ui.file("identities/acme-studio/identity.toml")
+    ui.check("paper" not in text, f"no paper in the company:\n{text}")
+
+
 @flow
 def client_new_invoice(ui):
     go(ui, "Clients")

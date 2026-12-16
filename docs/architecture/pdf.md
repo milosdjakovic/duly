@@ -15,7 +15,8 @@ A contract with the user's own templates: fields are added freely; renaming or r
 a decision and a new `version`. `crates/core/src/pdf/tests/data-v1.json` pins the shape (a test
 fails when it changes). Templates compile with Typst 0.15.1 (pinned in `Cargo.toml`): a Typst
 upgrade is a template-compatibility change.
-- `version`, `mode` (`simple` | `detailed`), `draft` (bool), `labels` (every printed word:
+- `version`, `mode` (`simple` | `detailed`), `draft` (bool), `paper` (a Typst paper name, `a4` |
+  `us-letter`: the company's, or for an issued invoice the one it was issued on), `labels` (every printed word:
   invoice, draft, number, issue_date, supply_date, period, due_date, from, to, description,
   quantity, unit, rate, tax, amount, subtotal, total, payment, reference, tax_summary, vat,
   no_vat, on, corrects); a credit note's `invoice` and `number` labels read "CREDIT NOTE", "Credit note no."
@@ -65,7 +66,10 @@ upgrade is a template-compatibility change.
   such as `…/My Drive/{{year}}/Fakture/{{client.slug}}-{{year}}-{{seq}}.pdf`.
 - The PDF of a sent invoice is never regenerated: its export is the saved file. Saving it again
   (e.g. after a template fix) is planned, with a question first.
-- A sent invoice keeps its `template` and `mode` (written when it gets its number).
+- A sent invoice keeps its `template` and `mode` (written when it gets its number), and its
+  paper (`snapshot.paper`; none, from before v5, is A4).
+- The default template sets its page from `paper`. A template copied into the vault before it had
+  `paper` keeps the size it names.
 
 ## Testing
 `crates/core/src/pdf/tests.rs` renders fixture invoices and checks the page text and page count.

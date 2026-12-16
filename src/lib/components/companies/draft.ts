@@ -41,6 +41,8 @@ export type Identity = {
 	signature?: string;
 	signature_text?: string;
 	default_currency?: string;
+	/** The PDF's paper, a Typst paper name; none = A4. */
+	paper?: string;
 	ids?: Labeled[];
 	numbering?: Numbering;
 	payment_accounts?: PaymentAccount[];
@@ -105,6 +107,19 @@ function fromLimit(l: LimitDraft): Threshold {
 	return t;
 }
 
+/** The paper a company's PDFs are on when its file names none. */
+export const DEFAULT_PAPER = "a4";
+
+/** The paper sizes the form offers; another typed into the file by hand is shown as it is. */
+export function paperItems(current: string): { value: string; label: string }[] {
+	const items = [
+		{ value: "a4", label: "A4" },
+		{ value: "us-letter", label: "US Letter" },
+	];
+	if (!items.some((i) => i.value === current)) items.push({ value: current, label: current });
+	return items;
+}
+
 /** "" = not set in the file (left as it is). */
 export type Format = "" | "slash" | "year" | "dash" | "client" | "custom";
 
@@ -116,6 +131,8 @@ export type Draft = {
 	address: string;
 	email: string;
 	default_currency: string;
+	/** "a4", "us-letter", or a paper typed into the file by hand. */
+	paper: string;
 	signature_text: string;
 	ids: Labeled[];
 	payment_accounts: (PaymentAccount & { currencies: string[]; fields: Labeled[] })[];
@@ -179,6 +196,7 @@ export function toDraft(identity: Identity): Draft {
 		address: (base.address ?? []).join("\n"),
 		email: base.email ?? "",
 		default_currency: base.default_currency ?? "",
+		paper: base.paper?.trim() || DEFAULT_PAPER,
 		signature_text: base.signature_text ?? "",
 		ids: copy(base.ids ?? []),
 		payment_accounts: copy(base.payment_accounts ?? []).map((a) => ({
@@ -203,6 +221,11 @@ export function fromDraft(d: Draft): Identity {
 	put(out, "country", d.country);
 	put(out, "email", d.email);
 	put(out, "default_currency", d.default_currency);
+	// A paper left as the file has it stays as written; A4 chosen is the default, so not written.
+	if (d.paper !== (d.base.paper?.trim() || DEFAULT_PAPER)) {
+		if (d.paper === DEFAULT_PAPER) delete out.paper;
+		else out.paper = d.paper;
+	}
 	if (d.signature_text.trim()) out.signature_text = d.signature_text.replace(/\s+$/, "");
 	else delete out.signature_text;
 	putList(out, "address", lines(d.address));

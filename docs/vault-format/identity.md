@@ -3,7 +3,7 @@
 One of the user's own companies (the FROM side). Logo and signature files sit next to it.
 
 ```toml
-format_version = 4
+format_version = 5
 name = "ACME STUDIO DOO"
 display_name = "Acme Studio"           # optional, for UI and emails
 country = "RS"
@@ -17,6 +17,7 @@ Acme Studio · [example.com](https://example.com)
 {{logo}}
 """
 default_currency = "EUR"
+paper = "us-letter"                    # optional, v5: the PDF's paper, a4 | us-letter; none = A4
 tax = "rs-not-vat-registered"          # optional: code for clients at home (all clients without
                                        # tax_abroad); none = automatic (tax.md)
 tax_abroad = "rs-services-abroad"      # optional, v3: code for clients in another country
@@ -84,6 +85,11 @@ show_on_pdf = "from"
 - `signature_text` is the email signature, in Markdown with each line kept (HTML in it stays text).
   `{{logo}}` and `{{signature_image}}` put those images where they stand; without them the logo
   is at the top of the email and the signature image under the text. Emails only, not PDFs.
+- `paper` is the paper of the company's invoice PDFs, a Typst paper name. The app offers `a4`
+  and `us-letter`; another Typst name typed by hand (`us-legal`, `a5`) works and shows in the
+  form as it is, and one Typst doesn't know stops the PDF with a message naming this file. None
+  means A4, and choosing A4 in the form writes none. Issuing an invoice copies it into the
+  invoice's snapshot, so changing it later changes drafts and new invoices only.
 - **Payment accounts:** an invoice uses the first account listed for its currency; a client or an
   invoice can pin another one by `id`. Several accounts may take the same currency.
 - **Numbering:** `pattern` uses placeholders (`{{prefix}}`, `{{seq}}`, `{{year}}`, `{{yy}}`).

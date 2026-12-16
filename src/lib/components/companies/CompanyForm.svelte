@@ -30,6 +30,7 @@
 		ACCOUNT_PRESETS,
 		fromDraft,
 		numberFormats,
+		paperItems,
 		toDraft,
 		usedFor,
 		type Draft,
@@ -549,6 +550,22 @@
 				placeholders={SIGNATURE_IMAGES}
 				description="Under the message in every email: your name, role, links. Markdown, one line each. Type / to put the logo or the signature image on a line; otherwise the logo is at the top and the image under this text."
 			/>
+		</section>
+
+		<section aria-labelledby="c-pdf" class="flex flex-col gap-4">
+			{@render sectionHead(
+				"c-pdf",
+				"PDF",
+				"How this company's invoice PDFs are printed. A sent invoice keeps the paper it was sent on.",
+			)}
+			<div class="grid gap-4 sm:grid-cols-2">
+				<Select
+					label="Paper size"
+					items={paperItems(draft.paper)}
+					bind:value={draft.paper}
+					description="US Letter for clients in the US and Canada, A4 almost everywhere else."
+				/>
+			</div>
 		</section>
 
 		<section aria-labelledby="c-accounts" class="flex flex-col gap-4">
