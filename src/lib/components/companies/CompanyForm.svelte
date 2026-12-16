@@ -775,6 +775,12 @@
 				<ManageButton tab="tax">Manage tax codes</ManageButton>
 			</div>
 			<h3 class="text-sm font-medium">VAT limits</h3>
+			{#if !draft.limits.length}
+				<p class="text-sm text-muted-foreground">
+					No VAT limit watched: Overview shows no VAT threshold for this company. Add one if it has
+					to register for VAT once it earns enough.
+				</p>
+			{/if}
 			{#each draft.limits as limit, i (limit)}
 				<div
 					role="group"

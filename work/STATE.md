@@ -1,19 +1,19 @@
 # State
-Updated: 2026-12-14
+Updated: 2026-12-16
 
 ## Now
-Nothing in progress. F018 Reports done; 0.2.0 drafted, not published (user's call).
-F019 parked; F048 history journal is an idea (needs a decision first).
+Nothing in progress. F032 closed (VAT watch optional, TAX-19). The ? help moved to the top bar.
+0.2.0: the user said publish it once these are done. F019 parked; F048 needs a decision.
 
-## Done 2026-12-14
-- F018 Reports (income, unpaid by age, tax, CSV); F049 ports and adapters (`crates/adapters`).
+## Done 2026-12-16
+- PDF-18 square pages; NAV-04 help in the bar; TAX-19 and F032 closed.
 
 ## Done earlier
-- F047 standalone duly, F046 core and cli crates, decision 0031 (server later), palette morph.
+- F018 Reports, F049 adapters, F047 standalone, F046 crates, decision 0031, palette morph.
 - F020 installers (unsigned, 0027), F034 history, F033 duly + MCP, F017, F016, F029, F013, F035.
 
 ## Tell the user at the end
-- Their email account (Settings, Email) isn't added yet: sending needs it.
+- Their email account (Settings, Email) isn't added yet: they'll add it later.
 - Their vault moves to format v4 on first save.
 
 ## Blockers

@@ -749,14 +749,17 @@ def credit_note(ui):
 
 @flow
 def vat_limit(ui):
-    """TAX-08, TAX-16, TAX-18: Serbia's limit from the company (payments received, last 12 months),
+    """TAX-08, TAX-16, TAX-18, TAX-19: Serbia's limit from the company (payments received, last 12 months),
     then on Overview, with an EUR payment's RSD added from the invoice."""
     go(ui, "Companies")
     ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await wait(300); return true')
     ui.js('await click("Edit ACME STUDIO DOO"); await until(() => field("Name").value === "ACME STUDIO DOO");'
           ' document.getElementById("c-tax").scrollIntoView(); await wait(300); return true')
-    ui.see("Use the limit for Serbia", "8,000,000.00 RSD, last 12 months, payments received")
+    # TAX-19: optional; none watched until one is added, and the form says so.
+    ui.see("Use the limit for Serbia", "8,000,000.00 RSD, last 12 months, payments received", "No VAT limit watched")
+    ui.shot("no limit yet")
     ui.js('await click("Use the limit for Serbia"); await until(() => field("Amount")?.value); await wait(200); return true')
+    ui.not_see("No VAT limit watched")
     ui.shot("company limits")
     ui.js('await click("Save"); await until(() => button("Save").disabled); return true')
     text = ui.file("identities/acme-studio/identity.toml")

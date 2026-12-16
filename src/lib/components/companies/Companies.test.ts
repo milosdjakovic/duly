@@ -382,6 +382,26 @@ describe("Editing a company", () => {
 		});
 	});
 
+	// scenario: TAX-19
+	it("watches no VAT limit until I add one, and says so", async () => {
+		api.commands.taxPresets.mockResolvedValue({
+			codes: [],
+			thresholds: [
+				{ amount: 800000000, currency: "RSD", window: "rolling", months: 12, basis: "paid" },
+			],
+		});
+		await openAcme({ name: "Acme", country: "RS" });
+		// The country's limit is offered, never filled in by itself.
+		await screen.findByRole("button", { name: "Use the limit for Serbia" });
+		expect(screen.queryByRole("group", { name: "VAT limit 1" })).toBeNull();
+		expect(screen.getByText(/No VAT limit watched/)).toBeTruthy();
+		// Added, then removed: back to none, and the note says so again.
+		await fireEvent.click(screen.getByRole("button", { name: "Use the limit for Serbia" }));
+		expect(screen.queryByText(/No VAT limit watched/)).toBeNull();
+		await fireEvent.click(screen.getByRole("button", { name: "Remove this limit" }));
+		expect(screen.getByText(/No VAT limit watched/)).toBeTruthy();
+	});
+
 	// scenario: TAX-08, TAX-18
 	it("sets the company's tax code and the VAT limit preset for its country", async () => {
 		api.commands.loadTax.mockResolvedValue({

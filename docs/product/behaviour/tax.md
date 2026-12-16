@@ -103,6 +103,12 @@ point to check with an accountant: Serbia 8,000,000 RSD over the last 12 months 
 received; the UK 90,000 GBP over the last 12 months; Germany 25,000 EUR last year and 100,000 EUR
 this year; Croatia 60,000 EUR last year and this year
 
+### TAX-19 Watching a VAT limit is optional · auto
+Given a company, even in a country with a preset
+When I open its Tax section
+Then it watches no VAT limit until I add one or use the country's; with none, a note says
+Overview shows no VAT threshold for it; removing every limit brings the note back
+
 ### TAX-14 A US company's presets · auto
 Given a company in the US with no tax codes
 When I open its Tax section

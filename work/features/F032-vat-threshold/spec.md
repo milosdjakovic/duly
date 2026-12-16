@@ -15,7 +15,7 @@ and set a company's tax in plain words: one code for clients at home, one for cl
    window (rolling months up to today, or the calendar year), less credit notes. Invoices in
    another currency are listed, not added. Overview shows a bar per company, warns from 80 %.
 4. US preset: no sales tax at home, outside US tax abroad.
-5. Later: typed rates for counted invoices in another currency.
+5. Typed rates: replaced by F043's optional "what arrived" on a payment (decision 0029).
 
 ## Scenarios
 TAX-11 … TAX-14 (docs/product/behaviour/tax.md)
@@ -29,4 +29,5 @@ TAX-11 … TAX-14 (docs/product/behaviour/tax.md)
 - [x] Review (2026-12-09): fixes for the service-pinned code, the issued invoice's code, codes
   named as tax_abroad in use, date fallback, other-currency credit notes, the abroad select
   without a country, overflow, and odd v2 keys in the migration. All tested.
-- [ ] 5. Typed rates for counted invoices in another currency (later).
+- [x] 5. Replaced by F043 (decision 0029): no exchange rates; a payment in another currency can
+  record what arrived, optionally. Watching a limit is optional too (TAX-19, 2026-12-16).

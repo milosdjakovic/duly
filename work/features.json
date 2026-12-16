@@ -240,7 +240,7 @@
       "id": "F032",
       "area": "reports",
       "title": "VAT threshold watch: running total of invoices counted toward a company's registration threshold (in its currency, each invoice converted at its own date), warnings near and over it",
-      "status": "in_progress",
+      "status": "passes",
       "verify": [
         "invoices whose lines all use codes with counts_toward_threshold = false are left out (test)",
         "a rolling 12-month window and a calendar-year window total the right invoices (test)",
