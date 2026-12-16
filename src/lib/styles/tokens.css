@@ -61,7 +61,7 @@
 	   under it, the primary button's edge and highlight, and the floating lift. */
 	/* How see-through anything see-through is: the glass, and any other surface that lets the
 	   content show (`bg-<colour>/(--glass-opacity)`). One value for both themes. */
-	--glass-opacity: 65%;
+	--glass-opacity: 68%;
 	--glass: oklch(1 0 0 / var(--glass-opacity));
 	--glass-border: oklch(0.922 0 0 / 0.8);
 	--glass-blur: 20px;

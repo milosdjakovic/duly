@@ -12,7 +12,7 @@ itself: a see-through window needs a private macOS API. Blur drawn inside the pa
 
 **Decision:**
 - Every dropdown surface uses one `glass` utility (`src/app.css`): a see-through fill (`--glass`,
-  at `--glass-opacity`, 65%, the one opacity every see-through surface reuses), a blur of what's
+  at `--glass-opacity`, 68%, the one opacity every see-through surface reuses), a blur of what's
   under it (`--glass-blur`), the primary button's edge and highlight
   (`--glass-border`, `--item-rim-*`) and the floating lift (`--float-shadow`), all tokens in both
   themes.
