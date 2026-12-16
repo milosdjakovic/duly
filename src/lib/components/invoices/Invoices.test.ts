@@ -769,6 +769,39 @@ describe("Invoices", () => {
 		expect(api.commands.invoicePdfPages).toHaveBeenCalledTimes(2);
 	});
 
+	// scenario: PDF-17
+	it("shows the spinner at once, the same one until the pages are there, with room above them", async () => {
+		const sent = {
+			...DRAFT,
+			path: "invoices/a/2026/x.toml",
+			invoice: { ...DRAFT.invoice, status: "sent", number: "EX-01/26" },
+		};
+		api.commands.listInvoices.mockResolvedValue([
+			card({ path: sent.path, number: "EX-01/26", status: "sent" }),
+		]);
+		let read: (f: object) => void = () => {};
+		api.commands.loadInvoice.mockReturnValueOnce(new Promise((r) => (read = r)));
+		let done: (p: string[]) => void = () => {};
+		api.commands.invoicePdfPages.mockReturnValueOnce(new Promise((r) => (done = r)));
+		render(Harness);
+		await fireEvent.click(
+			await screen.findByRole("button", { name: "PDF EX-01/26 for Example Ltd" }),
+		);
+		await tick();
+		// At once: not held back the way a screen's quick load is.
+		const busy = screen.getByRole("status", { name: "Generating PDF" });
+		expect(busy.className).not.toContain("appear-late");
+		// The invoice read, the pages still being made: the same spinner, not a new one starting over.
+		read(sent);
+		await screen.findByRole("region", { name: "PDF of EX-01/26" });
+		expect(screen.getByRole("status", { name: "Generating PDF" })).toBe(busy);
+		done(["data:image/png;base64,AAAA"]);
+		await screen.findByRole("img", { name: "Page 1 of 1" });
+		expect(screen.queryByRole("status", { name: "Generating PDF" })).toBeNull();
+		// Room around the pages, so their edge and shadow aren't cut off at the top.
+		expect(screen.getByRole("group", { name: "PDF" }).className).toContain("pt-3");
+	});
+
 	// scenario: PDF-15
 	it("shows no button that only does what Back does", async () => {
 		// From the invoice: Back is its details, so the PDF has no Details button.

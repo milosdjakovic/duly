@@ -21,6 +21,7 @@ const api = vi.hoisted(() => ({
 vi.mock("$lib/api", async (importOriginal) => ({ ...(await importOriginal<object>()), ...api }));
 
 import Overview from "./Overview.svelte";
+import { forgetLists } from "../lists";
 import { heights, monthsShown } from "./chart";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -135,9 +136,28 @@ const limit = (over: object = {}) => ({
 afterEach(() => {
 	cleanup();
 	vi.clearAllMocks();
+	forgetLists();
 });
 
 describe("Overview", () => {
+	// scenario: NAV-19
+	it("comes back at once with what it showed last, and updates underneath", async () => {
+		api.commands.dashboard.mockResolvedValue(full);
+		render(Overview);
+		await screen.findByRole("region", { name: "Numbers in EUR" });
+		cleanup();
+		let got: (d: object) => void = () => {};
+		api.commands.dashboard.mockReturnValueOnce(new Promise((r) => (got = r)));
+		render(Overview);
+		// Still asking: last time's numbers, no blank pane or spinner.
+		expect(screen.getByRole("region", { name: "Numbers in EUR" })).toBeTruthy();
+		expect(screen.queryByRole("status")).toBeNull();
+		got({ ...full, to_bill: [], drafts: [] });
+		await tick();
+		await tick();
+		expect(screen.queryByRole("button", { name: "Bill 2 weeks" })).toBeNull();
+	});
+
 	// scenario: DASH-03
 	it("shows what to do, what's late, who owes what and the year's numbers", async () => {
 		api.commands.dashboard.mockResolvedValue(full);

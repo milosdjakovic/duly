@@ -14,6 +14,7 @@ vi.mock("$lib/api", async (importOriginal) => ({ ...(await importOriginal<object
 
 import { helpText } from "../record/help";
 import Schedules from "./Schedules.svelte";
+import { forgetLists } from "../lists";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const week = (start: string, fri: string, sun: string) => ({
@@ -43,9 +44,22 @@ const card = {
 afterEach(() => {
 	cleanup();
 	vi.clearAllMocks();
+	forgetLists();
 });
 
 describe("Schedules", () => {
+	// scenario: NAV-19
+	it("comes back at once with the list it showed last", async () => {
+		api.commands.listSchedules.mockResolvedValue([card]);
+		render(Schedules);
+		await screen.findByText("Example Ltd, weekly");
+		cleanup();
+		api.commands.listSchedules.mockReturnValueOnce(new Promise(() => {}));
+		render(Schedules);
+		expect(screen.getByText("Example Ltd, weekly")).toBeTruthy();
+		expect(screen.queryByRole("status")).toBeNull();
+	});
+
 	it("explains schedules behind the ? button and lists them all, with no search box", async () => {
 		api.commands.listSchedules.mockResolvedValue([
 			card,

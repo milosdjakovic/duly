@@ -20,4 +20,11 @@ describe("Loading", () => {
 		const status = screen.getByRole("status", { name: "Generating PDF" });
 		expect(status.textContent?.trim()).toBe("Generating PDF");
 	});
+
+	it("can show at once, fading in, instead of waiting", () => {
+		render(Loading, { label: "Generating PDF", now: true });
+		const status = screen.getByRole("status", { name: "Generating PDF" });
+		expect(status.className).toContain("fade-in");
+		expect(status.className).not.toContain("appear-late");
+	});
 });

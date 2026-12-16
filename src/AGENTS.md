@@ -49,8 +49,8 @@ Svelte 5 (runes) + TypeScript, SvelteKit in SPA mode (`ssr = false`), Tailwind 4
   gap-content`). A block (a filter row, a notice) adds no margin of its own: the space above the
   first block equals the space under it. `src/lib/screen-spacing.test.ts` and e2e check it.
 - **The main pane's padding is equal on all four sides**. Screens add no
-  extra space at their top to make up for a missing title. With a ? in the corner the pane's end
-  grows (`pb-25`) so the last row scrolls clear of the button.
+  extra space at their top to make up for a missing title, and nothing grows its end (not the ?
+  in the corner, not a screen's last block).
 
 ## Theme
 

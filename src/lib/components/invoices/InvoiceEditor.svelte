@@ -865,10 +865,12 @@
 	</div>
 {/snippet}
 
-{#if pdf && !inv}
-	<!-- Still reading the invoice: no stand-in title (it would flash "this draft" first). -->
-	<Loading label="Generating PDF" />
-{:else if pdf}
+{#if pdf && !pages && !pagesError}
+	<!-- One spinner from the moment the PDF opens until its pages are there, while the invoice is
+	     read and then while its pages are made, so it never starts over. -->
+	<Loading now label="Generating PDF" />
+{/if}
+{#if pdf && inv}
 	<!-- The PDF on its own: the pages as big as the pane allows, no frame around them. Its title
 	     and zoom stay at the top of the pane as the pages scroll under them; the bar reaches over
 	     the pane's padding, so nothing shows above it. -->

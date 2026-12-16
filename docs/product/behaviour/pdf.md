@@ -77,8 +77,8 @@ pointer; the zoom stays between 50% and 300%
 ### PDF-14 The PDF is made once, and says so while it is made · auto
 Given an invoice
 When I open its PDF
-Then "Generating PDF" and a spinner show in the middle of the pane while it is made (only if it
-takes a moment); opening the same invoice's PDF again soon after (its details and back) shows the
+Then "Generating PDF" and a spinner show in the middle of the pane while it is made (at once,
+PDF-17); opening the same invoice's PDF again soon after (its details and back) shows the
 same pages at once; a change to the invoice, or to anything in the vault, makes it again
 
 ### PDF-15 No button repeats Back · auto
@@ -94,3 +94,10 @@ When it opens
 Then nothing stands in for it while the invoice is read (no "PDF of this draft" first), only
 "Generating PDF"; then its title, with the zoom level and the zoom buttons on its right, stays at
 the top of the pane as the pages scroll under it; Details and Export PDF stay in the top bar
+
+### PDF-17 The spinner shows at once, and the pages have room · auto
+Given an invoice
+When I open its PDF
+Then "Generating PDF" shows at once, fading in, and the same spinner stays while the invoice is read
+and its pages are made, never starting over; the pages have room above them for their edge and
+shadow, and the last one ends the pane's padding above the pane's bottom

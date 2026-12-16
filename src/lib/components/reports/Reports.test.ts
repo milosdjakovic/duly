@@ -22,6 +22,7 @@ vi.mock("../shell.svelte", async (importOriginal) => ({
 }));
 
 import Reports from "./Reports.svelte";
+import { forgetLists } from "../lists";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const choose = async (label: string, option: string) => {
@@ -99,9 +100,25 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	vi.clearAllMocks();
+	forgetLists();
 });
 
 describe("Reports", () => {
+	// scenario: NAV-19
+	it("comes back at once with the report it showed last, at its full size", async () => {
+		render(Reports);
+		await screen.findByRole("region", { name: "By month" });
+		cleanup();
+		api.commands.reportPeriods.mockReturnValueOnce(new Promise(() => {}));
+		api.commands.reportIncome.mockReturnValueOnce(new Promise(() => {}));
+		render(Reports);
+		await tick();
+		expect(screen.getByRole("region", { name: "By month" })).toBeTruthy();
+		expect(screen.getByRole("region", { name: "By client" })).toBeTruthy();
+		expect(screen.getByLabelText("Company")).toBeTruthy();
+		expect(screen.queryByRole("status")).toBeNull();
+	});
+
 	it("shows this year's income by month and by client, with totals", async () => {
 		render(Reports);
 		await tick();

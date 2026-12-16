@@ -27,7 +27,7 @@ function rootClass(source: string): string {
 describe("the main pane's spacing", () => {
 	// scenario: NAV-18
 	it("pads the pane and spaces every screen's blocks with the same token", () => {
-		expect(readFileSync(join(C, "AppShell.svelte"), "utf8")).toMatch(/<main class=\{\["[^"]*\bp-content\b/);
+		expect(readFileSync(join(C, "AppShell.svelte"), "utf8")).toMatch(/<main class="[^"]*\bp-content\b/);
 		const off = SCREENS.filter((f) => !/\bgap-content\b/.test(rootClass(readFileSync(join(C, f), "utf8"))));
 		expect(off).toEqual([]);
 		const page = readFileSync(join(__dirname, "..", "routes", "+page.svelte"), "utf8");

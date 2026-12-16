@@ -179,6 +179,15 @@
 		visibility: hidden;
 	}
 }
+/* Shown at once, fading in over a moment, so one that is gone again quickly barely shows. */
+.fade-in {
+	animation: fade-in 200ms ease-out both;
+}
+@keyframes fade-in {
+	from {
+		opacity: 0;
+	}
+}
 
 /* Text that runs out of room is cut at the edge, never ended with "…" (hard rule: no ellipsis
    in the UI). Use it where wrapping would break the layout, like a name in a row. */

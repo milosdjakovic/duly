@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import { onMount } from "svelte";
+	import { lastList } from "../lists";
 	import {
 		commands,
 		errorText,
@@ -27,7 +28,7 @@
 	import YearChart from "./YearChart.svelte";
 	import ConflictDialog from "./ConflictDialog.svelte";
 
-	let data = $state<Dashboard | null>(null);
+	let data = $state<Dashboard | null>(lastList.dashboard);
 	let error = $state("");
 	let notice = $state("");
 	let billing = $state<ScheduleCard | null>(null);
@@ -40,7 +41,7 @@
 
 	async function refresh() {
 		try {
-			data = await commands.dashboard();
+			data = lastList.dashboard = await commands.dashboard();
 			error = "";
 		} catch (e) {
 			error = errorText(e);

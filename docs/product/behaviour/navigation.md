@@ -22,8 +22,8 @@ Then the app asks first, as it does when I pick another section
 ### NAV-04 What a section is for · auto
 Given a section with records, like Clients
 When I hover or focus the round ? in the pane's bottom-right corner
-Then a short text above it says what the section is for, and scrolled to the bottom the last row
-ends above the button
+Then a short text above it says what the section is for; the button floats over the pane's corner,
+and the pane keeps the same padding on all four sides
 
 ### NAV-05 Finding anything with ⌘K · auto
 Given clients, invoices and other records
@@ -113,3 +113,10 @@ Given any section
 When it shows
 Then the space above its first block (filters, a list, a section) is the same as the space
 between its blocks, and the same as the pane's padding on every side (32 px, `--content-space`)
+
+### NAV-19 Switching sections is instant · auto
+Given a section I've seen before, or one whose list was fetched ahead once the vault opened
+(Invoices, Clients, Services, Schedules)
+When I switch to it
+Then it draws what it showed last on the next frame, at its full size: no blank pane, no spinner
+and no jump; what changed since comes in underneath

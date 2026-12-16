@@ -60,11 +60,12 @@ def clients_add_and_edit(ui):
     ui.check(ui.js("""const b = document.querySelector("[aria-label='About clients']").getBoundingClientRect();
         const t = document.querySelector("[data-slot=tooltip-content]").getBoundingClientRect();
         const main = document.querySelector("main"), m = main.getBoundingClientRect();
-        const room = parseFloat(getComputedStyle(main).paddingBottom);
+        const pad = getComputedStyle(main);
         return t.bottom <= b.top && Math.abs(t.right - b.right) < 24
             && m.right - b.right < 40 && m.bottom - b.bottom < 40
-            && room >= (m.bottom - b.top) + 16"""),
-        "the ? sits in the pane's bottom-right corner, its help opens above, and the pane's end leaves room past it")
+            && pad.paddingBottom === pad.paddingLeft && pad.paddingTop === pad.paddingRight
+            && pad.paddingTop === pad.paddingLeft"""),
+        "the ? sits in the pane's bottom-right corner, its help opens above, and the pane's padding is the same all round")
     ui.shot("help")
     ui.js('document.querySelector("[aria-label=\'About clients\']").blur(); return true')
     # It floats: the glass button, with a shadow that falls below it (a y offset).
@@ -311,8 +312,13 @@ def invoice_draft(ui):
 
 @flow
 def invoice_pdf(ui):
+    # PDF-17: "Generating PDF" at once, not after a wait.
+    soon = ui.js("""button("PDF").click(); await wait(60);
+        const s = [...document.querySelectorAll("[role=status]")].find((e) => e.getAttribute("aria-label") === "Generating PDF");
+        return s ? getComputedStyle(s).visibility : 'none'""")
+    ui.check(soon == "visible", f"the spinner shows at once: {soon}")
     # PDF-02: the draft as it will print, before it has a number.
-    ui.js('await click("PDF"); await until(() => document.querySelector("section[aria-label^=PDF] img"), 15000); return true')
+    ui.js('await until(() => document.querySelector("section[aria-label^=PDF] img"), 15000); return true')
     ui.see("PDF of this draft", "It gets its number when you send it.", "Export PDF")
     # PDF-12: the PDF on its own in the whole pane, big; no dialog, no form around it.
     big = ui.js("""const img = document.querySelector("section[aria-label^=PDF] img");
@@ -326,6 +332,16 @@ def invoice_pdf(ui):
         return {img: img.getBoundingClientRect().width, pane: pane.width,
                 zoom: document.querySelector("[aria-label='Zoom level']").textContent.trim()}""")
     ui.check(fit["zoom"] == "100%" and abs(fit["img"] - fit["pane"]) < 2, f"fits the pane: {fit}")
+    # Room above the pages for their edge and shadow, and the pane's own padding under the last.
+    room = ui.js("""const main = document.querySelector("main");
+        const imgs = [...document.querySelectorAll("section[aria-label^=PDF] img")];
+        const box = document.querySelector("[role=group][aria-label=PDF]").getBoundingClientRect();
+        const above = imgs[0].getBoundingClientRect().top - box.top;
+        main.scrollTop = 1e6; await wait(100);
+        const under = main.getBoundingClientRect().bottom - imgs.at(-1).getBoundingClientRect().bottom;
+        main.scrollTop = 0; await wait(100);
+        return {above, under}""")
+    ui.check(room["above"] >= 8 and abs(room["under"] - 32) < 1.5, f"room around the pages: {room}")
     # PDF-15: opened from the invoice, Back is its details; no Details button.
     ui.check(not ui.js('return [...document.querySelectorAll("button")].some((b) => nameOf(b) === "Details")'), "no Details button when Back is the invoice")
     ui.shot("draft pdf")
@@ -1172,8 +1188,24 @@ def screen_spacing(ui):
         m = ui.js(measure)
         ui.check(abs(m["first"] - 32) < 1 and all(abs(g - 32) < 1 for g in m["gaps"]),
                  f"{section}: 32 px above the first block and between blocks: {m}")
+        # And under the last one, scrolled to the end: the same 32 px, ? in the corner or not.
+        end = ui.js(measure.replace("const top =", "main.scrollTop = 1e6; const top =")
+                    .replace("return {first", "const bottom = main.getBoundingClientRect().bottom - main.clientTop;"
+                             " return {scrolls: main.scrollHeight > main.clientHeight,"
+                             " bottom: bottom - Math.max(...r.map((x) => x.bottom)), first"))
+        ui.check(not end["scrolls"] or abs(end["bottom"] - 32) < 1, f"{section}: 32 px under the last block: {end['bottom']}")
+        ui.js('document.querySelector("main").scrollTop = 0; return true')
     go(ui, "Invoices")
     ui.shot("invoices")
+    # NAV-19: back to a section seen before (or fetched ahead), it draws on the next frame: no
+    # blank pane, no spinner.
+    for section in ["Overview", "Reports", "Schedules", "Clients", "Invoices"]:
+        f = ui.js(f"""button({section!r}).click();
+            await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+            const main = document.querySelector("main");
+            return {{text: main.innerText.trim().length, spinner: !!main.querySelector("[role=status]")}}""")
+        ui.check(f["text"] > 20 and not f["spinner"], f"{section} draws at once: {f}")
+        ui.js("await wait(300); return true")
 
 
 @flow

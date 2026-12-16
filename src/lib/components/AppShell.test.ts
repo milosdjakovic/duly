@@ -115,14 +115,14 @@ describe("AppShell", () => {
 	});
 
 	// scenario: NAV-04
-	it("shows a screen's help as a ? in the pane's corner, opening upward, with room to scroll past it", async () => {
+	it("shows a screen's help as a ? in the pane's corner, opening upward, and the same padding all round", async () => {
 		const { rerender } = render(HelpShell);
 		const main = screen.getByRole("main");
 		const button = screen.getByRole("button", { name: "About clients" });
 		// Outside the scrolling content, in the pane's frame, so it stays put while the list scrolls.
 		expect(main.contains(button)).toBe(false);
 		expect(button.closest(".absolute")?.className).toContain("bottom-6");
-		expect(main.className.split(" ")).toContain("pb-25");
+		expect(main.className.split(" ").filter((c) => /^p[xytrbl]?-/.test(c))).toEqual(["p-content"]);
 		await fireEvent.focus(button);
 		await screen.findByText("A client is someone you invoice.");
 		const tip = document.getElementById(button.getAttribute("aria-describedby") ?? "");
@@ -130,7 +130,6 @@ describe("AppShell", () => {
 		// Leaving for a screen without help takes the ? away.
 		await rerender({ help: false });
 		expect(screen.queryByRole("button", { name: "About clients" })).toBeNull();
-		expect(screen.getByRole("main").className.split(" ")).not.toContain("pb-25");
 	});
 
 	// scenario: NAV-11

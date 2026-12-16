@@ -1,6 +1,6 @@
 <!-- Start: the open vault in the app shell, or the welcome screen. -->
 <script lang="ts">
-	import { listsFor } from "$lib/components/lists";
+	import { listsFor, warmLists } from "$lib/components/lists";
 	import { onMount } from "svelte";
 	import { commands, errorText, onVaultChanged, onVaultReachable, type Status } from "$lib/api";
 	import { Button, Loading } from "$lib/ui";
@@ -41,6 +41,8 @@
 			status = await commands.appStatus();
 			section = "overview";
 			switching = false;
+			// Once Overview is up: the other lists, so a first visit to them draws at once.
+			if (status.vault) setTimeout(warmLists, 1000);
 		} catch (e) {
 			error = errorText(e);
 		}

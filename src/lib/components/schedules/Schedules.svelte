@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import { onMount } from "svelte";
+	import { lastList } from "../lists";
 	import {
 		commands,
 		errorText,
@@ -24,7 +25,7 @@
 
 	type View = { kind: "list" } | { kind: "edit"; slug: string | null; key: number };
 	let view = $state<View>({ kind: "list" });
-	let cards = $state<ScheduleCard[] | null>(null);
+	let cards = $state<ScheduleCard[] | null>(lastList.schedules);
 	let error = $state("");
 	let notice = $state("");
 	let dirty = $state(false);
@@ -62,10 +63,10 @@
 
 	async function refresh() {
 		try {
-			cards = await commands.listSchedules();
+			cards = lastList.schedules = await commands.listSchedules();
 			error = "";
 		} catch (e) {
-			cards = null;
+			cards = lastList.schedules = null;
 			error = errorText(e);
 		}
 	}

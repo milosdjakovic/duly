@@ -3,7 +3,8 @@
   inside its box. `pages` null: still being made. `fill`: no box, for the PDF shown on its own in
   the pane: the pages as wide as the pane (inside its padding) at `zoom` 1, wider or narrower as
   it zooms (bindable; a pinch on the trackpad zooms too, around the pointer, within ZOOM_MIN and
-  ZOOM_MAX), and "Generating PDF" over the pane while they're made.
+  ZOOM_MAX), with room around them for their edge and shadow. The page showing it says
+  "Generating PDF" while they're made.
 -->
 <script module lang="ts">
 	export const ZOOM_MIN = 0.5;
@@ -23,7 +24,6 @@
 
 <script lang="ts">
 	import { tick } from "svelte";
-	import { Loading } from "$lib/ui";
 
 	let {
 		pages,
@@ -101,10 +101,16 @@
 {#if fill}
 	{#if error}
 		<p role="alert" class="text-sm text-destructive">{error}</p>
-	{:else if !pages}
-		<Loading label="Generating PDF" />
 	{/if}
-	<div bind:this={box} class={["overflow-x-auto pb-6", className]} role="group" aria-label="PDF">
+	<!-- Room for the pages' edge and shadow, which the scrolling box would cut off. At the sides
+	     and the bottom it reaches into the pane's padding, so at 100% the pages are the pane's
+	     width and end the pane's padding above its bottom. -->
+	<div
+		bind:this={box}
+		class={["-mx-3 -mb-3 overflow-x-auto px-3 pt-3 pb-3", className]}
+		role="group"
+		aria-label="PDF"
+	>
 		<div class="mx-auto flex flex-col gap-6" style:width="{zoom * 100}%">
 			{#each pages ?? [] as src, i (i)}
 				<img

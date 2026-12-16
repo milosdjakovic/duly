@@ -9,8 +9,8 @@
     in the rail, where the names are hidden.
   - The main pane: an inset panel (gap, border, centred shadow, glass rim; tokens.css). No dividers.
     No title inside it (the sidebar, or the bar in the rail, names the section) and the same
-    padding on all four sides (src/AGENTS.md, Layout). A screen's help (`PaneHelp`) shows as a ?
-    in its bottom-right corner; the pane's end then grows so content scrolls clear of it.
+    padding on all four sides (src/AGENTS.md, Layout), always. A screen's help (`PaneHelp`) shows
+    as a ? floating in its bottom-right corner.
   - Back and forward (NavButtons) start the bar's own area: they move through the places visited,
     sections, Settings tabs and the records screens report (shell.here), and a held button lists them.
   Keys: ⌃⌘S sidebar, ⌘1…⌘9 sections in order, ⌘, Settings, ⌘[ back, ⌘] forward (also the mouse's
@@ -519,9 +519,8 @@
 			<div
 				class="surface-pane glass-rim relative flex min-w-0 flex-1 overflow-hidden rounded-pane border"
 			>
-				<!-- With a ? in the corner the pane's end grows by the button and a gap, so the last
-				     row scrolls clear of it. -->
-				<main class={["min-w-0 flex-1 overflow-y-auto p-content", shell.help && "pb-25"]}>
+				<!-- The same padding on all four sides, with or without the ? in the corner. -->
+				<main class="min-w-0 flex-1 overflow-y-auto p-content">
 					{@render children()}
 				</main>
 				{#if shell.help}

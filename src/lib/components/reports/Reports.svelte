@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
 	import { onMount } from "svelte";
+	import { lastList } from "../lists";
 	import {
 		commands,
 		errorText,
@@ -38,20 +39,22 @@
 	const FILLED = "border-transparent bg-control dark:bg-control";
 
 	let tab = $state<ReportKind>("income");
-	let periods = $state<NamedPeriod[]>([]);
+	// What it showed last time, so it comes back at once at its full size (NAV-19).
+	const last = lastList.reports;
+	let periods = $state<NamedPeriod[]>(last?.periods ?? []);
 	let period = $state("this-year");
 	let from = $state("");
 	let to = $state("");
 	let company = $state(ALL);
 	let client = $state(ALL);
-	let clients = $state<{ value: string; label: string }[]>([]);
-	let companies = $state<{ value: string; label: string }[]>([]);
+	let clients = $state<{ value: string; label: string }[]>(last?.clients ?? []);
+	let companies = $state<{ value: string; label: string }[]>(last?.companies ?? []);
 
 	// Each tab's last result, with the filter it was asked for: a result for another filter
 	// doesn't show (nor saves) as if it were this one's.
-	let incomeGot = $state<{ key: string; data: Income } | null>(null);
-	let unpaidGot = $state<{ key: string; data: Unpaid } | null>(null);
-	let taxGot = $state<{ key: string; data: TaxReport } | null>(null);
+	let incomeGot = $state<{ key: string; data: Income } | null>(last?.income ?? null);
+	let unpaidGot = $state<{ key: string; data: Unpaid } | null>(last?.unpaid ?? null);
+	let taxGot = $state<{ key: string; data: TaxReport } | null>(last?.tax ?? null);
 	let error = $state("");
 	let saved = $state("");
 	let busy = $state(false);
@@ -68,6 +71,19 @@
 		const p = periods.find((x) => x.id === id);
 		if (p) [from, to] = [p.from, p.to];
 	}
+
+	if (periods.length) pickPeriod(period);
+	$effect(() => {
+		if (!periods.length) return;
+		lastList.reports = $state.snapshot({
+			periods,
+			clients,
+			companies,
+			income: incomeGot,
+			unpaid: unpaidGot,
+			tax: taxGot,
+		});
+	});
 
 	onMount(async () => {
 		try {
