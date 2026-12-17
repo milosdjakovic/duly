@@ -62,6 +62,7 @@ describe("AppShell", () => {
 		expect(screen.getByRole("separator").getAttribute("aria-valuenow")).toBe("320");
 	});
 
+	// scenario: NAV-23
 	it("toggles the sidebar with ⌃⌘S and moves between sections with ⌘, ⌘1… and clicks", async () => {
 		const onnavigate = shell();
 		await fireEvent.keyDown(window, { key: "s", metaKey: true, ctrlKey: true });
@@ -71,9 +72,9 @@ describe("AppShell", () => {
 		await fireEvent.keyDown(window, { key: "1", metaKey: true });
 		expect(onnavigate).toHaveBeenLastCalledWith("overview");
 		await fireEvent.keyDown(window, { key: "3", metaKey: true });
-		expect(onnavigate).toHaveBeenLastCalledWith("schedules");
+		expect(onnavigate).toHaveBeenLastCalledWith("quotes");
 		await fireEvent.keyDown(window, { key: "4", metaKey: true });
-		expect(onnavigate).toHaveBeenLastCalledWith("clients");
+		expect(onnavigate).toHaveBeenLastCalledWith("schedules");
 		await fireEvent.click(screen.getByRole("button", { name: "Companies" }));
 		expect(onnavigate).toHaveBeenLastCalledWith("companies");
 	});

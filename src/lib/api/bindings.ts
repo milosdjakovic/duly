@@ -149,6 +149,14 @@ export const commands = {
 	setPaymentReceived: (path: string, base: string, index: number, received: Received | null, options?: InvokeOptions) => __TAURI_INVOKE<InvoiceSave_Serialize>("set_payment_received", { path, base, index, received }, options),
 	/**  A draft credit note correcting the sent invoice at `path` (F012). */
 	makeCreditNote: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<InvoiceFile_Serialize>("make_credit_note", { path }, options),
+	/**  Every quote (#7): drafts first, then the latest sent. */
+	listQuotes: (options?: InvokeOptions) => __TAURI_INVOKE<QuoteCard_Serialize[]>("list_quotes", undefined, options),
+	/**  A new quote, for `client` if given. It opens, saves and sends through the invoice commands. */
+	newQuote: (client: string | null, options?: InvokeOptions) => __TAURI_INVOKE<InvoiceFile_Serialize>("new_quote", { client }, options),
+	/**  Marks a sent quote accepted, or declined. */
+	answerQuote: (path: string, base: string, accepted: boolean, options?: InvokeOptions) => __TAURI_INVOKE<InvoiceSave_Serialize>("answer_quote", { path, base, accepted }, options),
+	/**  An invoice draft from a sent quote; the quote becomes invoiced. */
+	invoiceFromQuote: (path: string, base: string, options?: InvokeOptions) => __TAURI_INVOKE<Made_Serialize>("invoice_from_quote", { path, base }, options),
 	/**  Cancels a sent invoice with nothing paid; `reason` goes into its history (F012). */
 	cancelInvoice: (path: string, base: string, reason: string, options?: InvokeOptions) => __TAURI_INVOKE<InvoiceSave_Serialize>("cancel_invoice", { path, base, reason }, options),
 	/**  Unlocks a sent invoice with nothing paid, to fix it and send it again (F012). */
@@ -1996,7 +2004,7 @@ export type InvoiceSave_Serialize = { kind: "saved"; file: InvoiceFile_Serialize
 export type Invoice_Deserialize = {
 	/**  Given at issue (decision 0022); none on a draft. */
 	number?: string | null,
-	/**  `invoice` | `credit_note`; none = invoice. */
+	/**  `invoice` | `credit_note` | `quote` (v7, in `quotes/`); none = invoice. */
 	kind?: string | null,
 	/**  For a credit note: the number of the invoice it corrects. */
 	credits?: string | null,
@@ -2018,6 +2026,10 @@ export type Invoice_Deserialize = {
 	supply_date?: string | null,
 	/**  None on a draft = from the terms (client, company, vault) when issued. */
 	due_date?: string | null,
+	/**  A quote's last day (v7); none on a draft quote = 30 days after its issue date. */
+	valid_until?: string | null,
+	/**  On an invoice made from a quote (v7): the quote's number. */
+	quote?: string | null,
 	/**  What the whole invoice covers, when it covers a period. */
 	period?: Period_Deserialize | null,
 	/**  Printed after the lines and blocks. */
@@ -2054,7 +2066,7 @@ export type Invoice_Deserialize = {
 export type Invoice_Serialize = {
 	/**  Given at issue (decision 0022); none on a draft. */
 	number?: string,
-	/**  `invoice` | `credit_note`; none = invoice. */
+	/**  `invoice` | `credit_note` | `quote` (v7, in `quotes/`); none = invoice. */
 	kind?: string,
 	/**  For a credit note: the number of the invoice it corrects. */
 	credits?: string,
@@ -2076,6 +2088,10 @@ export type Invoice_Serialize = {
 	supply_date?: string,
 	/**  None on a draft = from the terms (client, company, vault) when issued. */
 	due_date?: string,
+	/**  A quote's last day (v7); none on a draft quote = 30 days after its issue date. */
+	valid_until?: string,
+	/**  On an invoice made from a quote (v7): the quote's number. */
+	quote?: string,
 	/**  What the whole invoice covers, when it covers a period. */
 	period?: Period_Serialize,
 	/**  Printed after the lines and blocks. */
@@ -2106,7 +2122,7 @@ export type Invoice_Serialize = {
 } & Extra | {
 	/**  Given at issue (decision 0022); none on a draft. */
 	number?: string,
-	/**  `invoice` | `credit_note`; none = invoice. */
+	/**  `invoice` | `credit_note` | `quote` (v7, in `quotes/`); none = invoice. */
 	kind?: string,
 	/**  For a credit note: the number of the invoice it corrects. */
 	credits?: string,
@@ -2128,6 +2144,10 @@ export type Invoice_Serialize = {
 	supply_date?: string,
 	/**  None on a draft = from the terms (client, company, vault) when issued. */
 	due_date?: string,
+	/**  A quote's last day (v7); none on a draft quote = 30 days after its issue date. */
+	valid_until?: string,
+	/**  On an invoice made from a quote (v7): the quote's number. */
+	quote?: string,
 	/**  What the whole invoice covers, when it covers a period. */
 	period?: Period_Serialize,
 	/**  Printed after the lines and blocks. */
@@ -2330,6 +2350,19 @@ export type Line_Serialize = {
 	service?: string,
 };
 
+/**  What Make invoice did. */
+export type Made = Made_Serialize | Made_Deserialize;
+
+/**  What Make invoice did. */
+export type Made_Deserialize = 
+/**  The invoice draft, and the quote, now invoiced. */
+{ kind: "made"; draft: InvoiceFile_Deserialize; quote: InvoiceFile_Deserialize } | { kind: "changed_on_disk" };
+
+/**  What Make invoice did. */
+export type Made_Serialize = 
+/**  The invoice draft, and the quote, now invoiced. */
+{ kind: "made"; draft: InvoiceFile_Serialize; quote: InvoiceFile_Serialize } | { kind: "changed_on_disk" };
+
 /**  Something the menu bar asks the UI to do; the palette's action of the same name runs it. */
 export type MenuAction = "new-invoice" | "new-client" | "new-service" | "new-schedule" | "new-company" | "import";
 
@@ -2451,6 +2484,8 @@ export type Numbering_Deserialize = {
 	/**  `yearly` | `never`. */
 	reset?: string | null,
 	seq_padding?: number | null,
+	/**  How quote numbers read (v7), e.g. `QT-{{seq}}`; none = `Q-{{seq}}/{{year}}`, padded to 2. */
+	quote_pattern?: string | null,
 } & Extra;
 
 /**  How this company's invoices are numbered. All optional; the numbering feature fills the gaps. */
@@ -2463,6 +2498,8 @@ export type Numbering_Serialize = {
 	/**  `yearly` | `never`. */
 	reset?: string,
 	seq_padding?: number,
+	/**  How quote numbers read (v7), e.g. `QT-{{seq}}`; none = `Q-{{seq}}/{{year}}`, padded to 2. */
+	quote_pattern?: string,
 } & Extra | {
 	/**  With placeholders, e.g. `{{identity.prefix}}-{{seq}}/{{year}}`. */
 	pattern?: string,
@@ -2472,6 +2509,8 @@ export type Numbering_Serialize = {
 	/**  `yearly` | `never`. */
 	reset?: string,
 	seq_padding?: number,
+	/**  How quote numbers read (v7), e.g. `QT-{{seq}}`; none = `Q-{{seq}}/{{year}}`, padded to 2. */
+	quote_pattern?: string,
 };
 
 /**  The vault that is open now. */
@@ -2705,6 +2744,47 @@ export type Problem_Serialize = {
 
 /**  The user asked to quit or close the window while the UI has unsaved edits. */
 export type QuitRequested = null;
+
+/**  One row of the quote list. */
+export type QuoteCard = QuoteCard_Serialize | QuoteCard_Deserialize;
+
+/**  One row of the quote list. */
+export type QuoteCard_Deserialize = {
+	path: string,
+	number?: string | null,
+	/**  `draft`, `sent`, `accepted`, `declined` or `invoiced`. */
+	status: string,
+	/**  Sent, neither accepted nor declined, and past its Valid until date. */
+	expired: boolean,
+	client_name: string,
+	client?: string | null,
+	identity?: string | null,
+	issue_date?: string | null,
+	valid_until?: string | null,
+	total: number | null,
+	currency?: string | null,
+	/**  Why the file can't be used, if it can't. */
+	problem?: string | null,
+};
+
+/**  One row of the quote list. */
+export type QuoteCard_Serialize = {
+	path: string,
+	number: string | null,
+	/**  `draft`, `sent`, `accepted`, `declined` or `invoiced`. */
+	status: string,
+	/**  Sent, neither accepted nor declined, and past its Valid until date. */
+	expired: boolean,
+	client_name: string,
+	client: string | null,
+	identity: string | null,
+	issue_date: string | null,
+	valid_until: string | null,
+	total: number | null,
+	currency: string | null,
+	/**  Why the file can't be used, if it can't. */
+	problem: string | null,
+};
 
 /**  What arrived for a payment in another currency, as the app sends it. */
 export type Received = {

@@ -12,6 +12,7 @@
 	import Companies from "$lib/components/companies/Companies.svelte";
 	import Services from "$lib/components/services/Services.svelte";
 	import Invoices from "$lib/components/invoices/Invoices.svelte";
+	import Quotes from "$lib/components/quotes/Quotes.svelte";
 	import Schedules from "$lib/components/schedules/Schedules.svelte";
 	import Overview from "$lib/components/overview/Overview.svelte";
 	import Reports from "$lib/components/reports/Reports.svelte";
@@ -27,6 +28,7 @@
 	const titles: Record<Section, string> = {
 		overview: "Overview",
 		invoices: "Invoices",
+		quotes: "Quotes",
 		schedules: "Schedules",
 		clients: "Clients",
 		services: "Services",
@@ -118,6 +120,8 @@
 					<Services />
 				{:else if section === "invoices"}
 					<Invoices />
+				{:else if section === "quotes"}
+					<Quotes />
 				{:else if section === "reports"}
 					<Reports />
 				{:else}

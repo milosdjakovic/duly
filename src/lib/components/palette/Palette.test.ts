@@ -97,7 +97,7 @@ describe("Command palette", () => {
 		await type("tax");
 		await waitFor(() => expect(options()[0]).toBe("Tax Settings"));
 		await type("servi");
-		await waitFor(() => expect(options()).toContain("Services ⌘5"));
+		await waitFor(() => expect(options()).toContain("Services ⌘6"));
 		await enter();
 		await gone();
 		expect(await screen.findByText("Showing the services list")).toBeTruthy();

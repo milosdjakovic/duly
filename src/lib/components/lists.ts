@@ -9,6 +9,7 @@ import {
 	type Dashboard,
 	type Income,
 	type InvoiceCard,
+	type QuoteCard,
 	type NamedPeriod,
 	type ScheduleCard,
 	type ServiceCard,
@@ -24,6 +25,7 @@ type Lists = {
 	companies: CompanyCard[] | null;
 	services: ServiceCard[] | null;
 	invoices: InvoiceCard[] | null;
+	quotes: QuoteCard[] | null;
 	schedules: ScheduleCard[] | null;
 	dashboard: Dashboard | null;
 	/** Reports: its choices and each tab's last result, with the filter it was for. */
@@ -42,6 +44,7 @@ export const lastList: Lists = {
 	companies: null,
 	services: null,
 	invoices: null,
+	quotes: null,
 	schedules: null,
 	dashboard: null,
 	reports: null,

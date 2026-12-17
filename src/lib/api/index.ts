@@ -57,6 +57,8 @@ export type {
 	Invoice,
 	InvoiceBlock,
 	InvoiceCard,
+	QuoteCard,
+	Made as QuoteMade,
 	InvoiceFile,
 	InvoiceSave,
 	IssueResult,

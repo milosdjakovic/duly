@@ -20,6 +20,7 @@
 	export type Section =
 		| "overview"
 		| "invoices"
+		| "quotes"
 		| "schedules"
 		| "clients"
 		| "services"
@@ -40,6 +41,7 @@
 		Building2,
 		ChartColumn,
 		FilePlus,
+		FileSignature,
 		FileText,
 		Import,
 		LayoutDashboard,
@@ -75,6 +77,7 @@
 	const sections: NavItem[] = [
 		{ id: "overview", label: "Overview", icon: LayoutDashboard },
 		{ id: "invoices", label: "Invoices", icon: FileText },
+		{ id: "quotes", label: "Quotes", icon: FileSignature },
 		{ id: "schedules", label: "Schedules", icon: Repeat },
 		{ id: "clients", label: "Clients", icon: Users },
 		{ id: "services", label: "Services", icon: Package },
@@ -265,6 +268,13 @@
 			run: () => openTarget({ section: "invoices", record: NEW }),
 		},
 		{
+			id: "new-quote",
+			label: "New quote",
+			keywords: ["add", "estimate", "offer"],
+			icon: FileSignature,
+			run: () => openTarget({ section: "quotes", record: NEW }),
+		},
+		{
 			id: "import",
 			label: "Import invoices",
 			icon: Import,
@@ -391,10 +401,7 @@
 <div class="relative flex h-full flex-col bg-sidebar bg-(image:--sidebar-gradient)">
 	<!-- Top bar. Only the strip itself is a drag region; its buttons stay clickable. -->
 	<div data-tauri-drag-region class="relative h-13 shrink-0 select-none">
-		<div
-			class="absolute top-1/2 -translate-y-1/2"
-			style:left="{buttonLeft}px"
-		>
+		<div class="absolute top-1/2 -translate-y-1/2" style:left="{buttonLeft}px">
 			<Button
 				icon
 				variant="tertiary"
@@ -455,10 +462,7 @@
 		</div>
 		<!-- The section's actions. Extras fade in place (old and new share one grid cell, right-aligned);
 		     the main button stays and only its label morphs (New client into Save). -->
-		<div
-			data-tauri-drag-region
-			class="absolute inset-y-0 right-pane flex items-center gap-2"
-		>
+		<div data-tauri-drag-region class="absolute inset-y-0 right-pane flex items-center gap-2">
 			<div class="grid grid-cols-[100%] items-center justify-items-end">
 				{#key shell.actions}
 					<div

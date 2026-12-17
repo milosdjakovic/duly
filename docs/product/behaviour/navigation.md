@@ -114,8 +114,8 @@ Then the space above its first block (filters, a list, a section) is the same as
 between its blocks, and the same as the pane's padding on every side (32 px, `--content-space`)
 
 ### NAV-19 Switching sections is instant · auto
-Given a section I've seen before, or one whose list was fetched ahead once the vault opened
-(Invoices, Clients, Services, Schedules)
+Given a section I've seen before (Quotes among them), or one whose list was fetched ahead once the
+vault opened (Invoices, Clients, Services, Schedules)
 When I switch to it
 Then it draws what it showed last on the next frame, at its full size: no blank pane, no spinner
 and no jump; what changed since comes in underneath
@@ -139,3 +139,9 @@ back up into the bar
 Given an open dropdown: a Select, a ⋮ menu, a Combobox, the command palette
 When an item is highlighted, by the pointer or the arrow keys
 Then its fill is clearly darker (light) or lighter (dark) than the glass around it, in both themes
+
+### NAV-23 The sections, in their shortcuts' order · auto
+Given the sidebar
+When I press ⌘1 to ⌘8
+Then they open Overview, Invoices, Quotes, Schedules, Clients, Services, Companies and Reports, in
+that order; ⌘, opens Settings
