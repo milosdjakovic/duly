@@ -3,7 +3,7 @@
 One of the user's own companies (the FROM side). Logo and signature files sit next to it.
 
 ```toml
-format_version = 6
+format_version = 7
 name = "ACME STUDIO DOO"
 display_name = "Acme Studio"           # optional, for UI and emails
 country = "RS"
@@ -33,6 +33,8 @@ prefix = "AS"                          # used when counting per company
 scope = "client"                       # identity | client  (whose counter; decision 0022)
 reset = "yearly"                       # yearly | never
 seq_padding = 2                        # minimum digits: 01 … 99, 100
+quote_pattern = "Q-{{seq}}/{{year}}"   # optional, v7: how quote numbers read; none = this, padded
+                                       # to 2 (Q-01/2026). Its own series per company (and year)
 
 [terms]                                # optional override of vault terms
 type = "net"

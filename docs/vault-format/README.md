@@ -1,8 +1,7 @@
-# Vault format (v6)
+# Vault format (v7)
 
-Status: **v6** (#13: an email account can save a copy of what it sends to its Sent folder). Read
-and written by `crates/core/src/vault/`; samples: `fixtures/vaults/v6-sample/` (current),
-`v5-sample/`, `v4-sample/`, `v3-sample/`, `v2-sample/` and `v1-sample/` (migrated in tests).
+Status: **v7** (#7: quotes, turned into invoices). Read and written by `crates/core/src/vault/`;
+samples: `fixtures/vaults/v7-sample/` (current), `v6-sample/`, `v5-sample/`, `v4-sample/`, `v3-sample/`, `v2-sample/` and `v1-sample/` (migrated in tests).
 Record types beyond `vault.toml` are still drafts until their feature lands (F005+). Every change to
 an implemented record needs a `format_version` bump, a migration and a new fixture vault.
 
@@ -20,13 +19,15 @@ templates/pdf/<name>.typ
 templates/email/<name>.md                    email templates; reminder-1.md and reminder-2.md for reminders (F016)
 drafts/<id>.toml                             invoices not issued yet: no number, follow the records
 invoices/<identity-slug>/<year>/<number-slug>.toml   issued: numbered snapshots
-output/…                                     PDFs saved when invoices are sent (pattern: defaults.pdf_output)
+quotes/<id>.toml                             quotes (v7, #7): draft or sent, the file stays where it is
+output/…                                     PDFs saved when invoices are sent (pattern: defaults.pdf_output);
+                                             a quote's in output/<identity>/quotes/<year>/
 attachments/<invoice-number-slug>/…          optional files linked from invoices
 .duly/                                       app-managed: trash/, locks, caches safe to delete
 ```
 
 ## General rules for every file
-- TOML, UTF-8, `format_version = 6` at the top. A file without it is read as version 1.
+- TOML, UTF-8, `format_version = 7` at the top. A file without it is read as version 1.
 - Any key Duly doesn't know stays attached to the record or list item it's in, and is written back
   with it, also when the item is renamed, moved or edited (decision 0013). Deleting an item in Duly
   deletes its unknown keys too. Comments are kept by the merge rules in `architecture/storage.md`.
@@ -39,7 +40,7 @@ attachments/<invoice-number-slug>/…          optional files linked from invoic
 
 ## vault.toml
 ```toml
-format_version = 6
+format_version = 7
 name = "My invoices"
 default_identity = "acme-studio"
 date_format = "DD/MM/YYYY"          # default for placeholders; clients can override
@@ -97,3 +98,7 @@ sent_folder = "Sent"                # optional, v6; none = the folder the server
   `sent_folder`. A v5 account reads unchanged and saves no copies; a hand-typed one of these keys
   of another type is kept as `<key>_v5`. The copy uses the account's user name and keychain
   password.
+- **v7** (#7): quotes, invoice files with `kind = "quote"` in `quotes/<id>.toml`, which may have
+  `valid_until`; an invoice made from one names it in `quote`; a company's `[numbering]` may have
+  `quote_pattern`. A v6 vault reads unchanged, with no quotes; a hand-typed one of these keys that
+  isn't text is kept as `<key>_v6`.
