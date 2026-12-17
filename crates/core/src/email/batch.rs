@@ -160,8 +160,8 @@ pub fn compose_together(
 }
 
 /// Sends the email: the account's server in the app, a test server in tests.
-pub type Sender<'a> = &'a (dyn Fn(&EmailAccount, &Outgoing) -> std::result::Result<super::Delivered, String>
-         + Sync);
+pub type Sender<'a> =
+    &'a (dyn Fn(&EmailAccount, &Outgoing) -> std::result::Result<super::Delivered, String> + Sync);
 
 const NOT_REACHED: &str =
     "Not sent: the ones before it stopped the email. Send it from the invoice.";

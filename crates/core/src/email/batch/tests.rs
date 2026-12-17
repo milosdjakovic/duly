@@ -57,9 +57,8 @@ fn week(vault: &Vault, client: &str, start: &str, end: &str) -> InvoiceFile {
 /// The mailer, as the app sends.
 fn mail(
     mailbox: &Mailbox,
-) -> impl Fn(&EmailAccount, &Outgoing) -> std::result::Result<crate::email::Delivered, String>
-+ Sync
-+ '_ {
+) -> impl Fn(&EmailAccount, &Outgoing) -> std::result::Result<crate::email::Delivered, String> + Sync + '_
+{
     move |a, e| crate::email::deliver(mailbox, a, e).map_err(|e| e.to_string())
 }
 

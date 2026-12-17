@@ -108,9 +108,7 @@ impl Mailer for SmtpMailer {
     }
 
     fn save_copy(&self, account: &EmailAccount, message: &[u8]) -> Result<()> {
-        let password = self
-            .secrets
-            .get(&duly_core::email::secrets::key(account))?;
+        let password = self.secrets.get(&duly_core::email::secrets::key(account))?;
         crate::imap::save_copy(account, password.as_deref(), message)
     }
 }

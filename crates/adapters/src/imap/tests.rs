@@ -22,18 +22,26 @@ fn local(port: u16) -> EmailAccount {
 // scenario: MAIL-17
 #[test]
 fn the_copy_goes_to_the_folder_the_server_marks_as_sent_read() {
-    let server = start_imap(&[("INBOX", false), ("Poslato", true), ("Sent", false)], false);
+    let server = start_imap(
+        &[("INBOX", false), ("Poslato", true), ("Sent", false)],
+        false,
+    );
     save_copy(&local(server.port), Some("se\"cret"), MESSAGE).unwrap();
     let got = server.appended.lock().unwrap().clone();
     assert_eq!(got.len(), 1);
-    assert_eq!(got[0].folder, "Poslato", "the \\Sent folder wins over a name");
+    assert_eq!(
+        got[0].folder, "Poslato",
+        "the \\Sent folder wins over a name"
+    );
     assert_eq!(got[0].flags, "\\Seen");
     assert_eq!(
         got[0].message,
         b"Subject: Invoice AS-1\r\nMessage-ID: <x@example.com>\r\n\r\nHello\r\n"
     );
     assert!(
-        got[0].login.ends_with("LOGIN \"billing@example.com\" \"se\\\"cret\""),
+        got[0]
+            .login
+            .ends_with("LOGIN \"billing@example.com\" \"se\\\"cret\""),
         "{}",
         got[0].login
     );
@@ -42,7 +50,10 @@ fn the_copy_goes_to_the_folder_the_server_marks_as_sent_read() {
 // scenario: MAIL-17
 #[test]
 fn without_a_marked_folder_a_usual_name_and_a_named_folder_wins() {
-    let server = start_imap(&[("INBOX", false), ("Sent Items", false), ("Mine", false)], false);
+    let server = start_imap(
+        &[("INBOX", false), ("Sent Items", false), ("Mine", false)],
+        false,
+    );
     let account = local(server.port);
     save_copy(&account, Some("p"), MESSAGE).unwrap();
     let named = EmailAccount {
@@ -64,14 +75,19 @@ fn without_a_marked_folder_a_usual_name_and_a_named_folder_wins() {
 #[test]
 fn a_copy_that_cant_be_saved_says_why_without_the_password() {
     let none = start_imap(&[("INBOX", false)], false);
-    let e = save_copy(&local(none.port), Some("p"), MESSAGE).unwrap_err().to_string();
+    let e = save_copy(&local(none.port), Some("p"), MESSAGE)
+        .unwrap_err()
+        .to_string();
     assert!(e.contains("no Sent folder"), "{e}");
 
     let refusing = start_imap(&[("Sent", true)], true);
     let e = save_copy(&local(refusing.port), Some("hunter2"), MESSAGE)
         .unwrap_err()
         .to_string();
-    assert!(e.contains("didn't accept the user name and password"), "{e}");
+    assert!(
+        e.contains("didn't accept the user name and password"),
+        "{e}"
+    );
     assert!(e.contains("Invalid credentials"), "the server's words: {e}");
     assert!(!e.contains("hunter2"), "{e}");
 
@@ -79,7 +95,9 @@ fn a_copy_that_cant_be_saved_says_why_without_the_password() {
         sent_folder: Some("Gone".into()),
         ..local(none.port)
     };
-    let e = save_copy(&missing, Some("p"), MESSAGE).unwrap_err().to_string();
+    let e = save_copy(&missing, Some("p"), MESSAGE)
+        .unwrap_err()
+        .to_string();
     assert!(e.contains("Gone") && e.contains("No such folder"), "{e}");
     assert!(none.appended.lock().unwrap().is_empty());
 }

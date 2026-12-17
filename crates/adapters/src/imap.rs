@@ -46,15 +46,15 @@ impl Session {
         let _ = tcp.set_write_timeout(Some(TIMEOUT));
         // Plain only to a server on this computer with an account that sends unencrypted too.
         let plain = account.security == "none" && LOCAL_HOSTS.contains(&host.as_str());
-        let io: Box<dyn Stream> = if plain {
-            Box::new(tcp)
-        } else {
-            let tls = native_tls::TlsConnector::new().map_err(|e| fail(e.to_string()))?;
-            Box::new(
-                tls.connect(&host, tcp)
-                    .map_err(|e| fail(format!("Couldn't open a secure connection to {host}: {e}")))?,
-            )
-        };
+        let io: Box<dyn Stream> =
+            if plain {
+                Box::new(tcp)
+            } else {
+                let tls = native_tls::TlsConnector::new().map_err(|e| fail(e.to_string()))?;
+                Box::new(tls.connect(&host, tcp).map_err(|e| {
+                    fail(format!("Couldn't open a secure connection to {host}: {e}"))
+                })?)
+            };
         let mut s = Session {
             io: BufReader::new(io),
             host,
@@ -62,12 +62,20 @@ impl Session {
         };
         let greeting = s.line()?;
         if !greeting.starts_with("* OK") && !greeting.starts_with("* PREAUTH") {
-            return Err(fail(format!("{} didn't greet as an IMAP server: {greeting}", s.host)));
+            return Err(fail(format!(
+                "{} didn't greet as an IMAP server: {greeting}",
+                s.host
+            )));
         }
         Ok(s)
     }
 
-    fn copy(&mut self, account: &EmailAccount, password: Option<&str>, message: &[u8]) -> Result<()> {
+    fn copy(
+        &mut self,
+        account: &EmailAccount,
+        password: Option<&str>,
+        message: &[u8],
+    ) -> Result<()> {
         let user = account.username();
         let password = password.unwrap_or("");
         let login = format!("LOGIN {} {}", quoted(user)?, quoted(password)?);
@@ -126,9 +134,12 @@ impl Session {
         }
         self.write(&message)?;
         self.write(b"\r\n")?;
-        self.finish(&tag)
-            .map(|_| ())
-            .map_err(|e| fail(format!("{} didn't save the copy in {folder}: {}", self.host, e.0)))
+        self.finish(&tag).map(|_| ()).map_err(|e| {
+            fail(format!(
+                "{} didn't save the copy in {folder}: {}",
+                self.host, e.0
+            ))
+        })
     }
 
     fn next_tag(&mut self) -> String {
@@ -196,7 +207,10 @@ fn quoted(text: &str) -> Result<String> {
             "The user name, password and folder for the Sent copy can only hold plain letters, digits and signs.",
         ));
     }
-    Ok(format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\"")))
+    Ok(format!(
+        "\"{}\"",
+        text.replace('\\', "\\\\").replace('"', "\\\"")
+    ))
 }
 
 /// `* LIST (\HasNoChildren \Sent) "/" "Sent Items"` → ("Sent Items", true).

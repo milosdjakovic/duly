@@ -447,7 +447,7 @@ describe("Invoices", () => {
 			},
 			owed: 30000,
 		};
-		api.commands.sendReminder.mockResolvedValue(reminded);
+		api.commands.sendReminder.mockResolvedValue({ file: reminded, copy_problem: null });
 		await fireEvent.click(screen.getByRole("button", { name: "Send a reminder" }));
 		const dialog = await screen.findByRole("dialog", { name: "Remind about EX-01/26" });
 		await vi.waitFor(() =>
@@ -464,6 +464,23 @@ describe("Invoices", () => {
 		);
 		expect(await screen.findByText("1 reminder sent")).toBeTruthy();
 		expect(screen.getByText(/Reminder sent to accounts@example.com/)).toBeTruthy();
+	});
+
+	// scenario: MAIL-18
+	it("says when a reminder went but its copy in Sent didn't save", async () => {
+		api.commands.reminderEmail.mockResolvedValue({ ...EMAIL, template: "reminder-1" });
+		const sent = await openSent({}, { owed: 30000 });
+		api.commands.sendReminder.mockResolvedValue({
+			file: sent,
+			copy_problem: "The email went, but its copy wasn't saved to Sent: no such folder",
+		});
+		await fireEvent.click(screen.getByRole("button", { name: "Send a reminder" }));
+		const dialog = await screen.findByRole("dialog", { name: "Remind about EX-01/26" });
+		await vi.waitFor(() =>
+			expect((within(dialog).getByLabelText("Subject") as HTMLInputElement).value).not.toBe(""),
+		);
+		await fireEvent.click(within(dialog).getByRole("button", { name: "Send reminder" }));
+		expect(await screen.findByText(/its copy wasn't saved to Sent: no such folder/)).toBeTruthy();
 	});
 
 	it("offers no reminder for a paid invoice or a draft", async () => {

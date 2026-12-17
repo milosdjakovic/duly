@@ -170,7 +170,10 @@ fn an_email_goes_to_everyone_with_this_computers_name_kept_private() {
     assert_eq!(mails[0].hello, "EHLO [127.0.0.1]");
     assert!(id.id.ends_with("@example.com>"), "{}", id.id);
     let raw = String::from_utf8(id.message).unwrap();
-    assert!(raw.contains(&format!("Message-ID: {}", id.id)), "the message as it went");
+    assert!(
+        raw.contains(&format!("Message-ID: {}", id.id)),
+        "the message as it went"
+    );
     assert!(
         mails[0].data.contains("@example.com>\r\n"),
         "the header too"

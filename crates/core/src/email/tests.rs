@@ -169,7 +169,12 @@ fn gmail_saves_its_own_copy_so_its_preset_says_so() {
         .map(|p| (p.id, p.saves_sent))
         .collect();
     assert!(saves.contains(&("gmail".into(), true)));
-    assert!(saves.iter().filter(|(id, _)| id != "gmail").all(|(_, s)| !s));
+    assert!(
+        saves
+            .iter()
+            .filter(|(id, _)| id != "gmail")
+            .all(|(_, s)| !s)
+    );
 }
 
 // scenario: MAIL-17
@@ -179,13 +184,19 @@ fn the_imap_server_is_the_smtp_one_unless_named() {
         host: "smtp.example.com".into(),
         ..EmailAccount::default()
     };
-    assert_eq!((a.imap_host(), a.imap_port()), ("imap.example.com".into(), 993));
+    assert_eq!(
+        (a.imap_host(), a.imap_port()),
+        ("imap.example.com".into(), 993)
+    );
     let own = EmailAccount {
         imap_host: Some(" mail.example.com ".into()),
         imap_port: Some(143),
         ..a.clone()
     };
-    assert_eq!((own.imap_host(), own.imap_port()), ("mail.example.com".into(), 143));
+    assert_eq!(
+        (own.imap_host(), own.imap_port()),
+        ("mail.example.com".into(), 143)
+    );
     let plain = EmailAccount {
         host: "127.0.0.1".into(),
         ..EmailAccount::default()

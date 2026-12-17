@@ -1768,7 +1768,8 @@ fn smtp_send(
     account: &crate::model::EmailAccount,
     email: &crate::email::outgoing::Outgoing,
 ) -> std::result::Result<crate::email::Delivered, String> {
-    crate::email::deliver(crate::wiring::mailer().as_ref(), account, email).map_err(|e| e.to_string())
+    crate::email::deliver(crate::wiring::mailer().as_ref(), account, email)
+        .map_err(|e| e.to_string())
 }
 
 /// Sends several drafts of one client in one email: each numbered (in the order of their

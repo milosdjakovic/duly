@@ -576,13 +576,22 @@ fn headings_line_up_and_read_alike_and_one_rule_sits_above_the_total() {
     // Every section's heading starts at the page's left edge, in the same style.
     let from = find("FROM");
     for h in [find("DESCRIPTION"), find("PAYMENT DETAILS")] {
-        assert!((h.x - from.x).abs() < 0.5, "{h:?} starts where {from:?} does");
-        assert!((h.size - from.size).abs() < 0.01, "{h:?} is as big as {from:?}");
+        assert!(
+            (h.x - from.x).abs() < 0.5,
+            "{h:?} starts where {from:?} does"
+        );
+        assert!(
+            (h.size - from.size).abs() < 0.01,
+            "{h:?} is as big as {from:?}"
+        );
     }
     // The payment details are as big as the lines, and say what to quote with the payment.
     let line = runs.iter().find(|r| r.text.starts_with("Website")).unwrap();
     let iban = find("XX00 0000 0000 0000 0000 00");
-    assert!((iban.size - line.size).abs() < 0.01, "{iban:?} reads like {line:?}");
+    assert!(
+        (iban.size - line.size).abs() < 0.01,
+        "{iban:?} reads like {line:?}"
+    );
     let reference = find("Reference");
     assert!(
         runs.iter()
@@ -607,7 +616,10 @@ fn the_pages_are_sharp_enough_to_fill_the_pane() {
     let pages = super::invoice::pages(&vault, &file.invoice, day("2026-12-08")).unwrap();
     // A PNG's width is the big-endian number at bytes 16..20.
     let width = u32::from_be_bytes(pages[0][16..20].try_into().unwrap());
-    assert!(width >= 1_700, "an A4 page {width} pixels wide is soft at the pane's width");
+    assert!(
+        width >= 1_700,
+        "an A4 page {width} pixels wide is soft at the pane's width"
+    );
 }
 
 /// Sets the sample company's paper, as the company form saves it.

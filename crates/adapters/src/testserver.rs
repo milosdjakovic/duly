@@ -134,13 +134,20 @@ pub fn start_imap(folders: &[(&str, bool)], refuse_login: bool) -> Imap {
                 if upper.starts_with("LOGIN") {
                     login = line.clone();
                     if refuse_login {
-                        say(&mut out, &format!("{tag} NO [AUTHENTICATIONFAILED] Invalid credentials\r\n"));
+                        say(
+                            &mut out,
+                            &format!("{tag} NO [AUTHENTICATIONFAILED] Invalid credentials\r\n"),
+                        );
                     } else {
                         say(&mut out, &format!("{tag} OK signed in\r\n"));
                     }
                 } else if upper.starts_with("LIST") {
                     for (name, sent) in &folders {
-                        let flags = if *sent { "\\HasNoChildren \\Sent" } else { "\\HasNoChildren" };
+                        let flags = if *sent {
+                            "\\HasNoChildren \\Sent"
+                        } else {
+                            "\\HasNoChildren"
+                        };
                         say(&mut out, &format!("* LIST ({flags}) \"/\" \"{name}\"\r\n"));
                     }
                     say(&mut out, &format!("{tag} OK listed\r\n"));
@@ -155,7 +162,10 @@ pub fn start_imap(folders: &[(&str, bool)], refuse_login: bool) -> Imap {
                         .and_then(|x| x.trim_end_matches('}').parse().ok())
                         .unwrap_or(0);
                     if !folders.iter().any(|(f, _)| *f == folder) {
-                        say(&mut out, &format!("{tag} NO [TRYCREATE] No such folder\r\n"));
+                        say(
+                            &mut out,
+                            &format!("{tag} NO [TRYCREATE] No such folder\r\n"),
+                        );
                         continue;
                     }
                     say(&mut out, "+ go ahead\r\n");

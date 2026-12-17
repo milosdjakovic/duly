@@ -86,8 +86,11 @@ impl crate::ports::Mailer for Mailbox {
         sent.push((account.clone(), email.clone()));
         let id = format!("<test-{}@example.com>", sent.len());
         Ok(crate::ports::Sent {
-            message: format!("Message-ID: {id}\r\nSubject: {}\r\n\r\n{}", email.subject, email.text)
-                .into_bytes(),
+            message: format!(
+                "Message-ID: {id}\r\nSubject: {}\r\n\r\n{}",
+                email.subject, email.text
+            )
+            .into_bytes(),
             id,
         })
     }

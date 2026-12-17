@@ -112,7 +112,12 @@ impl EmailAccount {
 
     /// The IMAP server copies go to: `imap_host`, else the SMTP host with `smtp.` → `imap.`.
     pub fn imap_host(&self) -> String {
-        if let Some(h) = self.imap_host.as_deref().map(str::trim).filter(|h| !h.is_empty()) {
+        if let Some(h) = self
+            .imap_host
+            .as_deref()
+            .map(str::trim)
+            .filter(|h| !h.is_empty())
+        {
             return h.to_owned();
         }
         let host = self.host.trim();
@@ -128,7 +133,10 @@ impl EmailAccount {
 
     /// The folder named for copies, if any.
     pub fn sent_folder(&self) -> Option<&str> {
-        self.sent_folder.as_deref().map(str::trim).filter(|f| !f.is_empty())
+        self.sent_folder
+            .as_deref()
+            .map(str::trim)
+            .filter(|f| !f.is_empty())
     }
 }
 
