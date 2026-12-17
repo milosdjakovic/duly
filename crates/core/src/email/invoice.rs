@@ -118,6 +118,7 @@ pub(crate) fn template_source(vault: &Vault, name: &str) -> Result<(String, Stri
         None if name == "default" => parse_template("default", DEFAULT_TEMPLATE),
         None if name == "reminder-1" => parse_template(name, include_str!("reminder-1.md")),
         None if name == "reminder-2" => parse_template(name, include_str!("reminder-2.md")),
+        None if name == "quote" => parse_template(name, include_str!("quote.md")),
         None => Err(invalid(
             path.as_str(),
             format!("There is no email template \"{name}\" in templates/email."),
@@ -185,7 +186,12 @@ pub fn compose_with(
     template: Option<&str>,
 ) -> Result<InvoiceEmail> {
     let loaded = Loaded::read(vault, inv)?;
-    let name = template.map_or_else(|| template_name(&loaded), str::to_owned);
+    // A quote has its own email: the client's and company's templates are for invoices.
+    let name = match template {
+        Some(t) => t.to_owned(),
+        None if inv.is_quote() => "quote".to_owned(),
+        None => template_name(&loaded),
+    };
     let source = template_source(vault, &name)?;
     compose_from(vault, secrets, inv, today, name, source)
 }

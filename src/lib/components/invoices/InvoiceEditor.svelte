@@ -23,16 +23,7 @@
 		type Need,
 		type NewPayment,
 	} from "$lib/api";
-	import {
-		Button,
-		ButtonGroup,
-		Combobox,
-		Dialog,
-		Input,
-		Loading,
-		Select,
-		Textarea,
-	} from "$lib/ui";
+	import { Button, ButtonGroup, Combobox, Dialog, Input, Loading, Select, Textarea } from "$lib/ui";
 	import { usePlaceholders } from "../placeholders.svelte";
 	import { currencyItems } from "$lib/data/countries";
 	import { formatMoney, moneyInput, parseMoney } from "$lib/money";
@@ -139,9 +130,45 @@
 
 	const shell = useShell();
 	const creditNote = $derived(inv?.kind === "credit_note");
-	const title = $derived(inv?.number ?? (creditNote ? "Draft credit note" : "Draft invoice"));
+	/** A quote (#7): the same form, valid until a day, never paid; answered, then invoiced. */
+	const quote = $derived(inv?.kind === "quote");
+	const noun = $derived(quote ? "quote" : creditNote ? "credit note" : "invoice");
+	const title = $derived(inv?.number ?? `Draft ${noun}`);
 	/** A sent invoice can get a credit note: paid or not, never a credit note itself. */
-	const creditable = $derived(!creditNote && ["sent", "partially_paid", "paid"].includes(status));
+	const creditable = $derived(
+		!creditNote && !quote && ["sent", "partially_paid", "paid"].includes(status),
+	);
+	/** Marks a sent quote accepted or declined. */
+	export async function answer(accepted: boolean) {
+		busy = true;
+		error = "";
+		try {
+			const r = await commands.answerQuote(path, revision, accepted);
+			if (r.kind === "saved") show(r.file as InvoiceFile);
+			else changed = true;
+		} catch (e) {
+			error = errorText(e);
+		} finally {
+			busy = false;
+		}
+	}
+	/** An invoice draft from this quote, opened in Invoices. */
+	export async function makeInvoice() {
+		if (dirty && !(await save())) return;
+		busy = true;
+		error = "";
+		try {
+			const r = await commands.invoiceFromQuote(path, revision);
+			if (r.kind === "made") {
+				show(r.quote as InvoiceFile);
+				shell?.openInvoice((r.draft as InvoiceFile).path);
+			} else changed = true;
+		} catch (e) {
+			error = errorText(e);
+		} finally {
+			busy = false;
+		}
+	}
 	async function makeCreditNote() {
 		busy = true;
 		error = "";
@@ -322,7 +349,7 @@
 	}
 
 	/** Can be cancelled or unlocked: sent (or numbered, for cancel), so nothing paid yet. */
-	const correctable = $derived(["sent", "issued"].includes(status) && credited === 0);
+	const correctable = $derived(!quote && ["sent", "issued"].includes(status) && credited === 0);
 	async function correct() {
 		const what = correcting;
 		if (!what) return;
@@ -727,8 +754,8 @@
 		if (!inv) return "";
 		const parts: string[] = [];
 		if (inv.issue_date) parts.push(`Issued ${formatDate(inv.issue_date)}`);
-		const due = inv.due_date ?? computed?.due_date;
-		if (due) parts.push(`Due ${formatDate(due)}`);
+		const due = (quote ? inv.valid_until : inv.due_date) ?? computed?.due_date;
+		if (due) parts.push(`${quote ? "Valid until" : "Due"} ${formatDate(due)}`);
 		if (inv.period?.start && inv.period?.end)
 			parts.push(rangeText(inv.period.start, inv.period.end));
 		if (inv.currency) parts.push(inv.currency);
@@ -788,7 +815,9 @@
 	}
 
 	// Optional text fields: empty means "not set".
-	const field = (key: "issue_date" | "supply_date" | "due_date" | "notes" | "currency") => ({
+	const field = (
+		key: "issue_date" | "supply_date" | "due_date" | "valid_until" | "notes" | "currency",
+	) => ({
 		get: () => (inv?.[key] as string | undefined) ?? "",
 		set: (v: string) => {
 			if (inv) inv[key] = v.trim() ? v : undefined;
@@ -797,6 +826,7 @@
 	const issueF = field("issue_date");
 	const supplyF = field("supply_date");
 	const dueF = field("due_date");
+	const validF = field("valid_until");
 	const notesF = field("notes");
 	const currencyF = field("currency");
 	const periodF = (end: "start" | "end") => ({
@@ -896,22 +926,28 @@
 					variant="tertiary"
 					aria-label="Zoom out"
 					disabled={zoom <= ZOOM_MIN}
-					onclick={() => (zoom = stepZoom(zoom, -1))}><Minus /></Button
+					onclick={() => (zoom = stepZoom(zoom, -1))}
 				>
+					<Minus />
+				</Button>
 				<Button
 					icon
 					variant="tertiary"
 					aria-label="Fit to width"
 					title="Fit to width"
-					onclick={() => (zoom = 1)}><MoveHorizontal /></Button
+					onclick={() => (zoom = 1)}
 				>
+					<MoveHorizontal />
+				</Button>
 				<Button
 					icon
 					variant="tertiary"
 					aria-label="Zoom in"
 					disabled={zoom >= ZOOM_MAX}
-					onclick={() => (zoom = stepZoom(zoom, 1))}><Plus /></Button
+					onclick={() => (zoom = stepZoom(zoom, 1))}
 				>
+					<Plus />
+				</Button>
 			</ButtonGroup>
 		</div>
 		{#if draft}
@@ -948,13 +984,16 @@
 		{#if creditNote && inv?.credits}
 			<p class="-mt-4 text-sm text-muted-foreground">Corrects {inv.credits}</p>
 		{/if}
+		{#if inv?.quote}
+			<p class="-mt-4 text-sm text-muted-foreground">From quote {inv.quote}</p>
+		{/if}
 
 		{#if changed}
 			<div
 				role="alert"
 				class="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted p-3 text-sm"
 			>
-				<p class="min-w-0 flex-1">This invoice changed outside the app. Your edits aren't saved.</p>
+				<p class="min-w-0 flex-1">This {noun} changed outside the app. Your edits aren't saved.</p>
 				<Button variant="secondary" onclick={() => (changed = false)}>Keep editing</Button>
 				<Button variant="secondary" onclick={open}>Load the new version</Button>
 			</div>
@@ -964,12 +1003,14 @@
 			<p role="status" class="text-sm text-muted-foreground">
 				{status === "cancelled"
 					? "Cancelled, so it can't be changed. It keeps its number."
-					: correctable
-						? "Sent, so it can't be changed. To fix it, unlock it at the bottom of the page."
-						: "Sent, so it can't be changed. Corrections come with credit notes."}
+					: quote
+						? "Sent, so it can't be changed. Make an invoice from it once it's accepted."
+						: correctable
+							? "Sent, so it can't be changed. To fix it, unlock it at the bottom of the page."
+							: "Sent, so it can't be changed. Corrections come with credit notes."}
 			</p>
 		{/if}
-		{#if inv && !creditNote && ["sent", "partially_paid", "paid"].includes(status)}
+		{#if inv && !creditNote && !quote && ["sent", "partially_paid", "paid"].includes(status)}
 			<Payments
 				bind:this={payments}
 				payments={inv.payments ?? []}
@@ -983,7 +1024,7 @@
 				onreceived={setReceived}
 			/>
 		{/if}
-		{#if inv && !creditNote && ["sent", "partially_paid"].includes(status) && owed > 0}
+		{#if inv && !creditNote && !quote && ["sent", "partially_paid"].includes(status) && owed > 0}
 			<div class="flex flex-wrap items-center gap-3">
 				<Button variant="secondary" disabled={busy} onclick={askRemind}>Send a reminder</Button>
 				{#if reminders > 0}
@@ -1235,18 +1276,33 @@
 									disabled={!draft}
 									placeholder="The day you send it"
 								/>
-								<Input
-									label="Due date"
-									type="date"
-									bind:value={dueF.get, dueF.set}
-									disabled={locked}
-									placeholder={computed?.due_date
-										? `${formatDate(computed.due_date)}, from the terms`
-										: "From the terms"}
-									description={draft && !inv.due_date
-										? "Empty: the payment terms, counted from the issue day."
-										: undefined}
-								/>
+								{#if quote}
+									<Input
+										label="Valid until"
+										type="date"
+										bind:value={validF.get, validF.set}
+										disabled={locked}
+										placeholder={computed?.due_date
+											? `${formatDate(computed.due_date)}, 30 days on`
+											: "30 days after the issue date"}
+										description={draft && !inv.valid_until
+											? "Empty: 30 days after the issue date."
+											: undefined}
+									/>
+								{:else}
+									<Input
+										label="Due date"
+										type="date"
+										bind:value={dueF.get, dueF.set}
+										disabled={locked}
+										placeholder={computed?.due_date
+											? `${formatDate(computed.due_date)}, from the terms`
+											: "From the terms"}
+										description={draft && !inv.due_date
+											? "Empty: the payment terms, counted from the issue day."
+											: undefined}
+									/>
+								{/if}
 								<Input
 									label="Period from"
 									type="date"
@@ -1377,6 +1433,19 @@
 				<div>
 					<Button variant="danger" onclick={() => (confirmDelete = true)}>Delete draft</Button>
 				</div>
+			{:else if quote}
+				<div class="flex flex-wrap gap-3">
+					{#if status === "sent" || status === "declined"}
+						<Button variant="secondary" disabled={busy} onclick={() => answer(true)}>
+							Mark accepted
+						</Button>
+					{/if}
+					{#if status === "sent" || status === "accepted"}
+						<Button variant="secondary" disabled={busy} onclick={() => answer(false)}>
+							Mark declined
+						</Button>
+					{/if}
+				</div>
 			{:else if correctable || creditable}
 				<div class="flex flex-wrap gap-3">
 					{#if status === "sent" && correctable}
@@ -1472,8 +1541,10 @@
 	bind:this={sendDialog}
 	bind:open={confirmSend}
 	invoice={inv}
-	title={expected ? `Send ${expected}` : "Send this invoice"}
-	description={`${draft ? "It gets its number and its" : "Its"} PDF is saved with your invoices, and it can't be changed after this; corrections come with credit notes.`}
+	title={expected ? `Send ${expected}` : `Send this ${noun}`}
+	description={quote
+		? `${draft ? "It gets its number and its" : "Its"} PDF is saved with your quotes, and it can't be changed after this.`
+		: `${draft ? "It gets its number and its" : "Its"} PDF is saved with your invoices, and it can't be changed after this; corrections come with credit notes.`}
 	{pages}
 	{pagesError}
 	{busy}

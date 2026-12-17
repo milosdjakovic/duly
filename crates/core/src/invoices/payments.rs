@@ -97,9 +97,11 @@ pub fn overdue(inv: &Invoice, credited: i64, today: NaiveDate) -> bool {
             .is_some_and(|due| due < today)
 }
 
-/// Sent, part paid or paid: money is expected for it (never for a credit note).
+/// Sent, part paid or paid: money is expected for it (never for a credit note or a quote).
 fn billed(inv: &Invoice) -> bool {
-    !inv.is_credit_note() && matches!(inv.state(), "sent" | "partially_paid" | "paid")
+    !inv.is_credit_note()
+        && !inv.is_quote()
+        && matches!(inv.state(), "sent" | "partially_paid" | "paid")
 }
 
 /// The status its payments and credit notes give it: paid once they cover the total.

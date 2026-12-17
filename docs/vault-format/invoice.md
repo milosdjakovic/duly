@@ -1,5 +1,7 @@
 # drafts/<id>.toml → invoices/<identity>/<year>/<number-slug>.toml
 
+A quote (v7, #7) is the same file in `quotes/<id>.toml`; see Quotes at the end.
+
 - **Draft** (`drafts/<day>-<client>.toml`): only what was typed (client, lines, notes, dates set by
   hand, blocks added or left out, text written for this invoice). It has no number and follows the
   current records: a fixed client address or tax code reaches it. It can be deleted.
@@ -31,9 +33,9 @@
   currency can't. Sending it marks it sent with the number it has.
 
 ```toml
-format_version = 6
+format_version = 7
 number = "EX-37/2026"              # issued only
-kind = "invoice"                   # invoice | credit_note
+kind = "invoice"                   # invoice | credit_note | quote (v7, in quotes/)
 credits = ""                       # for credit notes: number of the invoice being corrected
 status = "issued"                  # draft | issued | sent | partially_paid | paid | cancelled  (overdue is computed)
 identity = "acme-studio"
@@ -134,5 +136,24 @@ detail = "to accounts@example.co.uk"
 
 `pdf_saved` records where the PDF was saved when the invoice was sent (`detail`: inside the vault
 relative to it, else the full path), so it can be shown again.
+
+## Quotes (v7, #7)
+
+`quotes/<id>.toml`, `kind = "quote"`: an invoice file in every other key, which stays in place.
+
+- **Draft**: as an invoice draft; `valid_until` (a date) set by hand, none = 30 days after the issue
+  date. It can be deleted.
+- **Sending** numbers it in the company's quote series (`Q-01/2026`, or its `[numbering]
+  quote_pattern`; per company and year, never asking where it starts), writes what it prints as
+  an invoice's issue does, stores `valid_until` and no `due_date`, and marks it sent. Its PDF goes
+  to `output/<identity>/quotes/<year>/`. Locked from then on, and never deleted.
+- **Answers**: `status = "accepted"` or `"declined"` (history `accepted`, `declined`), either
+  changed to the other.
+- **Make invoice** (sent, accepted or invoiced): an invoice draft with its client, company,
+  currency, tax, lines (each line's tax code, its rate following the code), notes, blocks and
+  period, and `quote = "<the quote's number>"`; the quote becomes `status = "invoiced"`, history
+  `invoiced` with the draft's path.
+- Never owed: no payments, credit notes, reminders, reports, VAT limits or statements read
+  `quotes/`. Expired (sent, past `valid_until`) is worked out, never stored.
 
 Discounts (`discount` on a line or on the invoice) and extra columns (`[[columns]]`) are optional.

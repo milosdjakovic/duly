@@ -14,7 +14,7 @@ pub struct Invoice {
     /// Given at issue (decision 0022); none on a draft.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub number: Option<String>,
-    /// `invoice` | `credit_note`; none = invoice.
+    /// `invoice` | `credit_note` | `quote` (v7, in `quotes/`); none = invoice.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<String>,
     /// For a credit note: the number of the invoice it corrects.
@@ -47,6 +47,12 @@ pub struct Invoice {
     /// None on a draft = from the terms (client, company, vault) when issued.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub due_date: Option<String>,
+    /// A quote's last day (v7); none on a draft quote = 30 days after its issue date.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub valid_until: Option<String>,
+    /// On an invoice made from a quote (v7): the quote's number.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quote: Option<String>,
     /// What the whole invoice covers, when it covers a period.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub period: Option<Period>,
@@ -316,6 +322,18 @@ impl Record for Invoice {
 impl Invoice {
     pub const ROOT: &'static str = "invoices";
     pub const DRAFTS: &'static str = "drafts";
+    /// Quotes (v7): `quotes/<id>.toml`, draft or sent; the file stays where it is.
+    pub const QUOTES: &'static str = "quotes";
+
+    pub fn quote_path(id: &str) -> Result<VaultPath> {
+        crate::vault::validate_slug(id)?;
+        VaultPath::fixed(Self::QUOTES).join(&format!("{id}.toml"))
+    }
+
+    /// A quote: sent before the work, never owed (#7).
+    pub fn is_quote(&self) -> bool {
+        self.kind.as_deref() == Some("quote")
+    }
 
     pub fn draft_path(id: &str) -> Result<VaultPath> {
         crate::vault::validate_slug(id)?;

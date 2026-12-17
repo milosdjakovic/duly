@@ -50,6 +50,7 @@ export class ShellSlot {
 		section:
 			| "overview"
 			| "invoices"
+			| "quotes"
 			| "schedules"
 			| "clients"
 			| "services"

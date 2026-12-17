@@ -16,6 +16,10 @@ use crate::vault::{Result, Vault, VaultError, VaultPath};
 pub const DEFAULT_OUTPUT: &str =
     "{{vault}}/output/{{identity.slug}}/{{year}}/{{invoice.number_slug}}.pdf";
 
+/// Where a quote's PDF goes (#7): beside the company's invoices, in a folder of their own.
+pub const QUOTE_OUTPUT: &str =
+    "{{vault}}/output/{{identity.slug}}/quotes/{{year}}/{{invoice.number_slug}}.pdf";
+
 /// Everything one render needs.
 pub struct Prepared {
     /// The template's name, for messages.
@@ -209,20 +213,11 @@ pub fn file_name(inv: &Invoice, client_name: Option<&str>) -> String {
 /// [`DEFAULT_OUTPUT`]. Relative patterns are inside the vault; nothing climbs out of its folder.
 pub fn output_path(vault: &Vault, vault_dir: &Path, inv: &Invoice) -> Result<PathBuf> {
     let loaded = Loaded::read(vault, inv)?;
-    let pattern = loaded
-        .client
-        .as_ref()
-        .and_then(|(_, c)| c.pdf.as_ref())
-        .and_then(|p| p.output.as_deref())
-        .or(loaded
-            .settings
-            .defaults
-            .as_ref()
-            .and_then(|d| d.pdf_output.as_deref()))
-        .map(str::trim)
-        .filter(|p| !p.is_empty())
-        .unwrap_or(DEFAULT_OUTPUT)
-        .to_owned();
+    let pattern = if inv.is_quote() {
+        QUOTE_OUTPUT.to_owned()
+    } else {
+        invoice_output(&loaded)
+    };
     let numbering = inv.numbering.as_ref();
     let facts = InvoiceFacts {
         number: inv.number.clone(),
@@ -271,6 +266,24 @@ pub fn output_path(vault: &Vault, vault_dir: &Path, inv: &Invoice) -> Result<Pat
         return Ok(path.with_file_name(name));
     }
     Ok(path)
+}
+
+/// The invoice PDF pattern: the client's, else the vault's, else [`DEFAULT_OUTPUT`].
+fn invoice_output(loaded: &Loaded) -> String {
+    loaded
+        .client
+        .as_ref()
+        .and_then(|(_, c)| c.pdf.as_ref())
+        .and_then(|p| p.output.as_deref())
+        .or(loaded
+            .settings
+            .defaults
+            .as_ref()
+            .and_then(|d| d.pdf_output.as_deref()))
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .unwrap_or(DEFAULT_OUTPUT)
+        .to_owned()
 }
 
 /// Writes `bytes` to `path` atomically, making its folder. Refuses to replace a file unless

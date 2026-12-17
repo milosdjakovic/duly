@@ -212,6 +212,62 @@ pub fn plan(
     })
 }
 
+/// How a quote's number reads when the company doesn't say (#7).
+pub const QUOTE_PATTERN: &str = "Q-{{seq}}/{{year}}";
+
+/// A quote's number (#7): its own series per company, and per year unless the company's numbers
+/// never reset; `Q-01/2026`, or as the company's `quote_pattern` reads. Never asks: the series
+/// starts at 1, and a number already given is skipped.
+pub fn plan_quote(
+    settings: &VaultSettings,
+    identity: (&str, &Identity),
+    client: Option<(&str, &Client)>,
+    issue: NaiveDate,
+    quotes: &[Issued],
+) -> Planned {
+    let (slug, company) = identity;
+    let own = company.numbering.as_ref();
+    let (pattern, padding) = match own
+        .and_then(|n| n.quote_pattern.clone())
+        .filter(|p| !p.trim().is_empty())
+    {
+        Some(p) => (p, None),
+        None => (QUOTE_PATTERN.to_owned(), Some(2)),
+    };
+    let yearly = own.and_then(|n| n.reset.as_deref()) != Some("never");
+    let year = issue.year();
+    let prefix = series_prefix(company, client.map(|(_, c)| c))
+        .1
+        .unwrap_or_default();
+    let ours = || quotes.iter().filter(|q| q.identity == slug);
+    let mut seq = ours()
+        .filter_map(|q| q.numbering.as_ref())
+        .filter(|n| !yearly || n.year == year)
+        .map(|n| n.seq)
+        .max()
+        .unwrap_or(0)
+        + 1;
+    loop {
+        let number = render(
+            settings, identity, client, &prefix, seq, &pattern, padding, issue,
+        );
+        if !ours().any(|q| q.number.eq_ignore_ascii_case(&number)) {
+            return Planned {
+                number,
+                numbering: InvoiceNumbering {
+                    prefix,
+                    year,
+                    seq,
+                    pattern,
+                    seq_padding: padding,
+                    ..Default::default()
+                },
+            };
+        }
+        seq += 1;
+    }
+}
+
 /// Why a series can't keep `pattern` for good: it would give a number twice.
 fn pattern_problem(
     pattern: &str,

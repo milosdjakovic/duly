@@ -19,6 +19,8 @@ Format version: {version}
 - `drafts/<id>.toml`: invoices not issued yet. No number; they follow the current records.
 - `invoices/<identity>/<year>/<number>.toml`: issued invoices, one file each, with everything they
   print copied in.
+- `quotes/<id>.toml`: quotes, `kind = "quote"`, draft or sent. Never money owed; Make invoice in the
+  app turns one into an invoice draft.
 - `.duly/`: belongs to the app (trash, locks). Deleted files are kept in `.duly/trash/`.
 
 ## Rules for editing

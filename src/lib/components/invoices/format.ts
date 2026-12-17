@@ -8,6 +8,10 @@ export const STATUS: Record<string, string> = {
 	partially_paid: "Partially paid",
 	paid: "Paid",
 	cancelled: "Cancelled",
+	// A quote's answers (#7).
+	accepted: "Accepted",
+	declined: "Declined",
+	invoiced: "Invoiced",
 };
 
 /** "8 Dec 2026" from "2026-12-08"; anything else as it is. */

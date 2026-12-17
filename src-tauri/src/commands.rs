@@ -644,6 +644,50 @@ pub async fn record_payment(
     )
 }
 
+/// Every quote (#7): drafts first, then the latest sent.
+#[tauri::command]
+#[specta::specta]
+pub async fn list_quotes(state: AppState<'_>) -> Result<Vec<crate::quotes::QuoteCard>> {
+    crate::quotes::list(&lock(&state).records()?, today())
+}
+
+/// A new quote, for `client` if given. It opens, saves and sends through the invoice commands.
+#[tauri::command]
+#[specta::specta]
+pub async fn new_quote(state: AppState<'_>, client: Option<String>) -> Result<InvoiceFile> {
+    crate::quotes::new_draft(&lock(&state).records()?, client.as_deref(), &now(), today())
+}
+
+/// Marks a sent quote accepted, or declined.
+#[tauri::command]
+#[specta::specta]
+pub async fn answer_quote(
+    state: AppState<'_>,
+    path: String,
+    base: String,
+    accepted: bool,
+) -> Result<InvoiceSave> {
+    crate::quotes::answer(
+        &lock(&state).records()?,
+        &path,
+        &base,
+        accepted,
+        &now(),
+        today(),
+    )
+}
+
+/// An invoice draft from a sent quote; the quote becomes invoiced.
+#[tauri::command]
+#[specta::specta]
+pub async fn invoice_from_quote(
+    state: AppState<'_>,
+    path: String,
+    base: String,
+) -> Result<crate::quotes::Made> {
+    crate::quotes::make_invoice(&lock(&state).records()?, &path, &base, &now(), today())
+}
+
 /// A draft credit note correcting the sent invoice at `path` (F012).
 #[tauri::command]
 #[specta::specta]

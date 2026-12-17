@@ -134,6 +134,9 @@ pub struct Numbering {
     pub reset: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seq_padding: Option<u32>,
+    /// How quote numbers read (v7), e.g. `QT-{{seq}}`; none = `Q-{{seq}}/{{year}}`, padded to 2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quote_pattern: Option<String>,
     /// Keys the app doesn't know, kept with this table.
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
     pub extra: Extra,

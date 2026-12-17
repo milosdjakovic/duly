@@ -1,0 +1,50 @@
+format_version = 7
+number = "Q-01/2025"
+kind = "quote"
+status = "sent"
+identity = "acme-studio"
+client = "example-tech"
+currency = "EUR"
+issue_date = "2025-11-20"
+supply_date = "2025-11-20"
+valid_until = "2025-12-20"
+template = "default"
+mode = "simple"
+
+[numbering]
+prefix = "AS"
+year = 2025
+seq = 1
+pattern = "Q-{{seq}}/{{year}}"
+seq_padding = 2
+
+[snapshot]
+paper = "a4"
+
+[snapshot.from]
+name = "ACME STUDIO DOO"
+
+[snapshot.to]
+name = "EXAMPLE TECHNOLOGIES LTD"
+
+[[lines]]
+description = "Website redesign"
+amount = 150000
+
+[totals]
+subtotal = 150000
+tax = 0
+total = 150000
+
+[[history]]
+at = "2025-11-20T10:00:00+01:00"
+event = "created"
+
+[[history]]
+at = "2025-11-20T10:05:00+01:00"
+event = "issued"
+detail = "Q-01/2025"
+
+[[history]]
+at = "2025-11-20T10:05:00+01:00"
+event = "sent"
