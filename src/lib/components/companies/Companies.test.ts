@@ -15,7 +15,7 @@ const api = vi.hoisted(() => ({
 	},
 	commands: {
 		loadTax: vi.fn(async (): Promise<unknown> => ({ file: {}, revision: "none" })),
-		saveTax: vi.fn(async (..._: unknown[]): Promise<unknown> => ({
+		saveTax: vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => ({
 			result: "saved",
 			slug: "tax",
 			revision: "t2",
