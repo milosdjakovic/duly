@@ -28,5 +28,5 @@ it on after a restart, and the vault doesn't change
 ### NOTIFY-05 The menu bar icon keeps the app running · manual
 Given the menu bar icon is on
 When I close the window
-Then the app keeps running in the menu bar, its menu says what is due, and Open Duly shows the
+Then the app keeps running in the menu bar, its menu says what is due, and its Open item shows the
 window again

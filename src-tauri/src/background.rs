@@ -39,7 +39,8 @@ fn trial_log() -> Option<std::path::PathBuf> {
 fn log(line: &str) {
     if let Some(path) = trial_log() {
         use std::io::Write;
-        if let Ok(mut f) = std::fs::OpenOptions::new()
+        // allow-direct-write: the e2e log in the config folder, never a vault file.
+        if let Ok(mut f) = std::fs::OpenOptions::new() // allow-direct-write
             .create(true)
             .append(true)
             .open(path)
