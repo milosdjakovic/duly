@@ -56,6 +56,7 @@ class UI:
         self.vault = vault
         self.secrets = vault.parent / "secrets.json"
         self.smtp = smtp_sink.Sink()  # emails the app sends, for flows to check
+        self.imap = smtp_sink.ImapSink()  # copies the app saves to Sent
         self.steps = []  # (flow, step, light png, dark png)
         self.flow = ""
         self.no_shots = False

@@ -6,12 +6,12 @@
 - [x] IMAP adapter (append, find Sent) and its test server
 - [x] Core: send then copy; results carry a copy problem; all send paths
 - [x] Account form: the setting, server, folder; Gmail hint
-- [ ] e2e: IMAP sink, flow, screenshots
-- [ ] Update each living spec the proposal names
-- [ ] Add the changelog line, changelog.d/13-save-sent-mail-to-the-sent-folder-imap-a.md
+- [x] e2e: IMAP sink, flow, screenshots
+- [x] Update each living spec the proposal names
+- [x] Add the changelog line, changelog.d/13-save-sent-mail-to-the-sent-folder-imap-a.md
 
 ## Stopped at
 
-Last done: Rust (adapter, core, v6), the account form, their tests
-Next: e2e IMAP sink and flow; docs/architecture/email.md; changelog
+Last done: everything; e2e 43/43 with the sent copy flow
+Next: flow finish
 Open questions: none

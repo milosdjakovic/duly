@@ -1,5 +1,6 @@
-"""A tiny SMTP server for the e2e run: takes every email on 127.0.0.1 and keeps it, so flows can
-check what the app sent. `refuse = True` makes it answer 550 to every recipient."""
+"""Tiny mail servers for the e2e run, on 127.0.0.1. `Sink` (SMTP) takes every email and keeps it,
+so flows can check what the app sent; `refuse = True` makes it answer 550 to every recipient.
+`ImapSink` takes the copies the app appends to Sent (MAIL-17) into its folders and keeps them."""
 import socketserver
 import threading
 
@@ -50,6 +51,58 @@ class Sink:
                         return
                     else:
                         self.say("250 ok\r\n")
+
+        class Server(socketserver.ThreadingTCPServer):
+            daemon_threads = True
+            allow_reuse_address = True
+
+        self.server = Server(("127.0.0.1", 0), Handler)
+        self.port = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+
+class ImapSink:
+    """Folders `Archive` and `Sent` (marked \\Sent); keeps every APPEND as {"folder", "flags", "message"}."""
+
+    def __init__(self):
+        self.appended = []
+        sink = self
+
+        class Handler(socketserver.StreamRequestHandler):
+            def say(self, s):
+                self.wfile.write(s.encode())
+
+            def handle(self):
+                self.say("* OK e2e IMAP ready\r\n")
+                while True:
+                    line = self.rfile.readline().decode(errors="replace").rstrip("\r\n")
+                    if not line:
+                        return
+                    tag, _, rest = line.partition(" ")
+                    up = rest.upper()
+                    if up.startswith("LOGIN"):
+                        self.say(f"{tag} OK signed in\r\n")
+                    elif up.startswith("LIST"):
+                        self.say('* LIST (\\HasNoChildren) "/" "Archive"\r\n')
+                        self.say('* LIST (\\HasNoChildren \\Sent) "/" "Sent"\r\n')
+                        self.say(f"{tag} OK listed\r\n")
+                    elif up.startswith("APPEND"):
+                        folder = rest.split('"')[1]
+                        flags = rest.split("(")[1].split(")")[0]
+                        n = int(rest.rsplit("{", 1)[1].rstrip("}"))
+                        if folder not in ("Archive", "Sent"):
+                            self.say(f"{tag} NO [TRYCREATE] No such folder\r\n")
+                            continue
+                        self.say("+ go ahead\r\n")
+                        message = self.rfile.read(n)
+                        self.rfile.readline()
+                        sink.appended.append({"folder": folder, "flags": flags, "message": message.decode(errors="replace")})
+                        self.say(f"{tag} OK appended\r\n")
+                    elif up.startswith("LOGOUT"):
+                        self.say(f"* BYE\r\n{tag} OK bye\r\n")
+                        return
+                    else:
+                        self.say(f"{tag} BAD unknown\r\n")
 
         class Server(socketserver.ThreadingTCPServer):
             daemon_threads = True

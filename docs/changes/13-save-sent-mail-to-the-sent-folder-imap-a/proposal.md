@@ -1,7 +1,7 @@
 # Save sent mail to the Sent folder (IMAP APPEND)
 
 Issue: #13
-Outcome: open
+Outcome: Done. An account can save a copy of what it sends to Sent over IMAP; vault v6.
 Spec: docs/product/behaviour/email.md, docs/vault-format/README.md, docs/architecture/email.md
 
 ## Problem
