@@ -38,4 +38,5 @@ Then …
 - `clients.md`: the clients the user invoices: details, contacts, defaults that differ, delete.
 - `import.md`: past invoices from a spreadsheet, numbered and paid as they were.
 - `payments.md`: marking invoices paid, part payments, overdue, what is owed.
+- `notifications.md`: the menu bar icon, opening at login, and the daily notification of what's due.
 - `reports.md`: income, unpaid invoices by age, and tax for a period (F018, planned).

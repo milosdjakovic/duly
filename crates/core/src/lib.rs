@@ -16,6 +16,7 @@ pub mod identities;
 pub mod invoices;
 pub mod model;
 pub mod money;
+pub mod notify;
 pub mod numbering;
 pub mod pdf;
 mod periods;

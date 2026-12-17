@@ -279,6 +279,39 @@ fn the_appearance_is_system_until_chosen_and_kept_per_machine() {
     );
 }
 
+// scenario: NOTIFY-04
+#[test]
+fn the_background_switches_are_this_computers_and_off_at_first() {
+    let env = Env::new();
+    let mut s = env.session();
+    let b = s.background();
+    assert!(!b.tray && !b.at_login && !b.daily, "all off at first");
+    let config = env.dir.path().join("config/config.toml");
+    let before = fs::read_to_string(&config).unwrap_or_default();
+    assert!(
+        !before.contains("background"),
+        "off isn't written: {before}"
+    );
+    s.set_background(true, false, true);
+    let b = env.session().background().clone();
+    assert_eq!(
+        (b.tray, b.at_login, b.daily),
+        (true, false, true),
+        "saved at once"
+    );
+    s.notified_on(chrono::NaiveDate::from_ymd_opt(2026, 12, 8).unwrap());
+    let again = env.session();
+    let b = again.background();
+    assert_eq!(
+        (b.tray, b.at_login, b.daily),
+        (true, false, true),
+        "kept after a restart"
+    );
+    assert_eq!(b.notified_on.as_deref(), Some("2026-12-08"));
+    let text = fs::read_to_string(&config).unwrap();
+    assert!(text.contains("[background]"), "{text}");
+}
+
 // scenario: AGENT-09
 #[test]
 fn agents_changed_from_the_terminal_survive_the_apps_next_save() {

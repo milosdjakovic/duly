@@ -188,6 +188,10 @@ export const commands = {
 	remindByHand: (path: string, message: EmailMessage, prepare: boolean, options?: InvokeOptions) => __TAURI_INVOKE<InvoiceFile_Serialize>("remind_by_hand", { path, message, prepare }, options),
 	/**  Sets this machine's appearance and applies it to the window at once. */
 	setAppearance: (appearance: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_appearance", { appearance }, options),
+	/**  The menu bar icon, opening at login and the daily notification on this computer (#3). */
+	backgroundSettings: (options?: InvokeOptions) => __TAURI_INVOKE<BackgroundConfig_Serialize>("background_settings", undefined, options),
+	/**  Turns them on or off; applied at once, and the day's check runs. */
+	setBackground: (tray: boolean, atLogin: boolean, daily: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_background", { tray, atLogin, daily }, options),
 	/**
 	 *  Shows the main window, once the page has painted in its theme: the window starts hidden, so
 	 *  the first frame is never a blank white one (tauri.conf.json `visible: false`).
@@ -393,6 +397,42 @@ export type AgentsView_Serialize = {
 
 /**  The word `ask`, the only text a quantity may be. */
 export type AskWord = "ask";
+
+/**  What this computer does around the window (#3): each off until turned on. */
+export type BackgroundConfig = BackgroundConfig_Serialize | BackgroundConfig_Deserialize;
+
+/**  What this computer does around the window (#3): each off until turned on. */
+export type BackgroundConfig_Deserialize = {
+	/**  An icon in the menu bar (the tray on Windows and Linux); closing the window keeps the app there. */
+	tray?: boolean,
+	/**  The OS opens the app when the user signs in. */
+	at_login?: boolean,
+	/**  A notification of what's due, once a day. */
+	daily?: boolean,
+	/**  The day the last one showed, `YYYY-MM-DD`. */
+	notified_on?: string | null,
+} & Extra;
+
+/**  What this computer does around the window (#3): each off until turned on. */
+export type BackgroundConfig_Serialize = {
+	/**  An icon in the menu bar (the tray on Windows and Linux); closing the window keeps the app there. */
+	tray?: boolean,
+	/**  The OS opens the app when the user signs in. */
+	at_login?: boolean,
+	/**  A notification of what's due, once a day. */
+	daily?: boolean,
+	/**  The day the last one showed, `YYYY-MM-DD`. */
+	notified_on?: string,
+} & Extra | {
+	/**  An icon in the menu bar (the tray on Windows and Linux); closing the window keeps the app there. */
+	tray?: boolean,
+	/**  The OS opens the app when the user signs in. */
+	at_login?: boolean,
+	/**  A notification of what's due, once a day. */
+	daily?: boolean,
+	/**  The day the last one showed, `YYYY-MM-DD`. */
+	notified_on?: string,
+};
 
 /**
  *  Only `title` is required. Optional keys stay optional so a save writes only what the file had

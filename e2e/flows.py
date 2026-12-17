@@ -1776,3 +1776,44 @@ def reports(ui):
     rows = open(path, encoding="utf-8").read().splitlines()
     ui.check(rows[0] == "section,label,currency,billed,received,invoices" and any(r.startswith("total,Total,") for r in rows),
              f"the income CSV: {rows[:2]}")
+
+
+@flow
+def this_computer(ui):
+    """NOTIFY-01, NOTIFY-04: the menu bar icon, opening at login and the daily notification, each
+    off at first; the e2e app logs what it would do (background.log) and never touches the OS."""
+    log = ui.vault.parent / "config" / "background.log"
+    # Something due, whichever flows ran before: a draft to send.
+    (ui.vault / "drafts").mkdir(exist_ok=True)
+    (ui.vault / "drafts" / "e2e-notify.toml").write_text(
+        'format_version = 6\nkind = "invoice"\nstatus = "draft"\nidentity = "acme-studio"\n'
+        'client = "example-tech"\ncurrency = "EUR"\n\n[[lines]]\ndescription = "Work"\namount = 1000\n')
+    vault_before = ui.file("vault.toml")
+    go(ui, "Settings")
+    ui.js('await click("This computer"); await until(() => field("Open at login")); return true')
+    states = ui.js('return ["Show Duly in the menu bar", "Open at login", "Notify me once a day about what\'s due"]'
+                   '.map((n) => field(n)?.getAttribute("aria-checked"))')
+    ui.check(states == ["false", "false", "false"], f"all off at first: {states}")
+    ui.shot("this computer, all off")
+    ui.js('await click(field("Notify me once a day about what\'s due"));'
+          ' await until(() => field("Notify me once a day about what\'s due").getAttribute("aria-checked") === "true"); return true')
+    end = time.time() + 10
+    while time.time() < end and "notified:" not in (log.read_text() if log.exists() else ""):
+        time.sleep(0.2)
+    text = log.read_text() if log.exists() else ""
+    ui.check("tray off, at login off, daily on" in text, f"applied at once:\n{text}")
+    notified = [l for l in text.splitlines() if l.startswith("notified:")]
+    ui.check(len(notified) == 1 and "to send" in notified[0], f"one notification, saying what's due:\n{text}")
+    config = (ui.vault.parent / "config" / "config.toml").read_text()
+    ui.check("daily = true" in config and 'notified_on = "2026-12-12"' in config, config)
+    ui.check(ui.file("vault.toml") == vault_before, "the vault doesn't change")
+    ui.js('await click(field("Show Duly in the menu bar")); await wait(300); return true')
+    ui.shot("this computer, two on")
+    # Off again; once a day, so turning it on again the same day says nothing new.
+    ui.js('await click(field("Show Duly in the menu bar")); await wait(150);'
+          ' await click(field("Notify me once a day about what\'s due")); await wait(300);'
+          ' await click(field("Notify me once a day about what\'s due")); await wait(1000); return true')
+    again = [l for l in log.read_text().splitlines() if l.startswith("notified:")]
+    ui.check(len(again) == 1, f"still one today: {again}")
+    ui.js('await click(field("Notify me once a day about what\'s due")); await wait(300); return true')
+    (ui.vault / "drafts" / "e2e-notify.toml").unlink()

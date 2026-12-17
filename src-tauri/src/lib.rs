@@ -1,6 +1,7 @@
 //! The desktop app's shell: window, menu, Tauri commands and events. Everything else is the core
 //! (`duly-core`) and the `duly` command (`duly-cli`); see docs/architecture/platforms.md.
 
+mod background;
 mod commands;
 #[cfg(debug_assertions)]
 mod drive;
@@ -13,8 +14,8 @@ mod wiring;
 pub(crate) use duly_cli::agents;
 pub(crate) use duly_core::{
     blocks, clients, clock, config, conflicts, dashboard, email, export, history, identities,
-    invoices, model, numbering, pdf, placeholders, reports, schedules, services, session, setup,
-    tax, vault,
+    invoices, model, notify, numbering, pdf, placeholders, reports, schedules, services, session,
+    setup, tax, vault,
 };
 
 /// Path of the generated TypeScript bindings, relative to `src-tauri/`.
@@ -121,6 +122,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::send_reminder,
             commands::remind_by_hand,
             commands::set_appearance,
+            commands::background_settings,
+            commands::set_background,
             commands::show_window,
             commands::agents_settings,
             commands::set_agents_enabled,
@@ -186,6 +189,11 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![background::AT_LOGIN_ARG]),
+        ))
         .invoke_handler(builder.invoke_handler())
         .menu(menu::build)
         .on_menu_event(menu::on_event)
@@ -205,7 +213,10 @@ pub fn run() {
                 .map(|s| s.appearance().to_owned())
                 .unwrap_or_default();
             window::apply_appearance(app.handle(), &appearance);
-            window::show_later(app.handle());
+            background::start(app.handle());
+            if !background::starts_hidden(app.handle()) {
+                window::show_later(app.handle());
+            }
             #[cfg(target_os = "macos")]
             menu::guard_terminate(app.handle());
             #[cfg(debug_assertions)]
@@ -213,10 +224,14 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event
-                && events::hold_quit(window.app_handle())
-            {
-                api.prevent_close();
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if events::hold_quit(window.app_handle()) {
+                    api.prevent_close();
+                } else if background::keeps_running(window.app_handle()) {
+                    // The menu bar icon is on: the app stays there, Open Duly brings it back.
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
             }
         })
         .build(tauri::generate_context!())
