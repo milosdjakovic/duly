@@ -168,7 +168,9 @@ fn an_email_goes_to_everyone_with_this_computers_name_kept_private() {
     assert_eq!(mails[0].to.len(), 3, "to, cc and bcc");
     // This computer's name stays private: not in the greeting, not in the Message-ID.
     assert_eq!(mails[0].hello, "EHLO [127.0.0.1]");
-    assert!(id.ends_with("@example.com>"), "{id}");
+    assert!(id.id.ends_with("@example.com>"), "{}", id.id);
+    let raw = String::from_utf8(id.message).unwrap();
+    assert!(raw.contains(&format!("Message-ID: {}", id.id)), "the message as it went");
     assert!(
         mails[0].data.contains("@example.com>\r\n"),
         "the header too"

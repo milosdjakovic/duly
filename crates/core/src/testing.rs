@@ -24,7 +24,7 @@ fn copy(from: &Path, to: &Path) {
 pub fn sample() -> (tempfile::TempDir, Vault) {
     let dir = tempfile::tempdir().unwrap();
     copy(
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/vaults/v5-sample"),
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/vaults/v6-sample"),
         dir.path(),
     );
     // AS-37/2026 gets the series facts a sent invoice has, so the next number is AS-38/2026.
@@ -45,7 +45,11 @@ pub fn day(s: &str) -> chrono::NaiveDate {
 #[derive(Default)]
 pub struct Mailbox {
     pub refuse: bool,
+    /// Copies to Sent fail, like an IMAP server that refuses the sign-in.
+    pub refuse_copy: bool,
     pub sent: std::sync::Mutex<Vec<(crate::model::EmailAccount, crate::email::outgoing::Outgoing)>>,
+    /// Copies saved to Sent: the account's id and the message.
+    pub copies: std::sync::Mutex<Vec<(String, Vec<u8>)>>,
 }
 
 impl Mailbox {
@@ -71,7 +75,7 @@ impl crate::ports::Mailer for Mailbox {
         &self,
         account: &crate::model::EmailAccount,
         email: &crate::email::outgoing::Outgoing,
-    ) -> crate::vault::Result<String> {
+    ) -> crate::vault::Result<crate::ports::Sent> {
         if self.refuse {
             return Err(crate::email::fail(format!(
                 "{} refused the email: 550 no such user",
@@ -80,6 +84,29 @@ impl crate::ports::Mailer for Mailbox {
         }
         let mut sent = self.sent.lock().unwrap();
         sent.push((account.clone(), email.clone()));
-        Ok(format!("<test-{}@example.com>", sent.len()))
+        let id = format!("<test-{}@example.com>", sent.len());
+        Ok(crate::ports::Sent {
+            message: format!("Message-ID: {id}\r\nSubject: {}\r\n\r\n{}", email.subject, email.text)
+                .into_bytes(),
+            id,
+        })
+    }
+
+    fn save_copy(
+        &self,
+        account: &crate::model::EmailAccount,
+        message: &[u8],
+    ) -> crate::vault::Result<()> {
+        if self.refuse_copy {
+            return Err(crate::email::fail(format!(
+                "{} didn't accept the user name and password for the Sent copy: NO Invalid credentials",
+                account.imap_host()
+            )));
+        }
+        self.copies
+            .lock()
+            .unwrap()
+            .push((account.id.clone(), message.to_vec()));
+        Ok(())
     }
 }

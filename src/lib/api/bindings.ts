@@ -183,7 +183,7 @@ export const commands = {
 	 *  Sends the reminder with the invoice's PDF and adds it to the history. The vault isn't held while
 	 *  the email goes.
 	 */
-	sendReminder: (path: string, message: EmailMessage, options?: InvokeOptions) => __TAURI_INVOKE<InvoiceFile_Serialize>("send_reminder", { path, message }, options),
+	sendReminder: (path: string, message: EmailMessage, options?: InvokeOptions) => __TAURI_INVOKE<ReminderSent_Serialize>("send_reminder", { path, message }, options),
 	/**  A reminder sent another way: `prepare` opens the mail app with it first. Kept in the history. */
 	remindByHand: (path: string, message: EmailMessage, prepare: boolean, options?: InvokeOptions) => __TAURI_INVOKE<InvoiceFile_Serialize>("remind_by_hand", { path, message, prepare }, options),
 	/**  Sets this machine's appearance and applies it to the window at once. */
@@ -1236,6 +1236,14 @@ export type EmailAccount_Deserialize = {
 	username?: string | null,
 	/**  Bcc every invoice email to `email`, as SMTP keeps no Sent copy. */
 	bcc_self?: boolean,
+	/**  v6: append each email the app sends to the account's Sent folder over IMAP (MAIL-17). */
+	save_to_sent?: boolean,
+	/**  v6: the IMAP server; none = `host` with `smtp.` changed to `imap.`. */
+	imap_host?: string | null,
+	/**  v6: none = 993 (IMAP over TLS). */
+	imap_port?: number | null,
+	/**  v6: the folder copies go to; none = the one the server marks as Sent, else "Sent". */
+	sent_folder?: string | null,
 } & Extra;
 
 /**  An SMTP account. Everything but the password, which only the OS keychain holds. */
@@ -1256,6 +1264,14 @@ export type EmailAccount_Serialize = {
 	username?: string,
 	/**  Bcc every invoice email to `email`, as SMTP keeps no Sent copy. */
 	bcc_self?: boolean,
+	/**  v6: append each email the app sends to the account's Sent folder over IMAP (MAIL-17). */
+	save_to_sent?: boolean,
+	/**  v6: the IMAP server; none = `host` with `smtp.` changed to `imap.`. */
+	imap_host?: string,
+	/**  v6: none = 993 (IMAP over TLS). */
+	imap_port?: number,
+	/**  v6: the folder copies go to; none = the one the server marks as Sent, else "Sent". */
+	sent_folder?: string,
 } & Extra | {
 	/**  Companies and clients name it; lowercase letters, digits and dashes. */
 	id: string,
@@ -1273,6 +1289,14 @@ export type EmailAccount_Serialize = {
 	username?: string,
 	/**  Bcc every invoice email to `email`, as SMTP keeps no Sent copy. */
 	bcc_self?: boolean,
+	/**  v6: append each email the app sends to the account's Sent folder over IMAP (MAIL-17). */
+	save_to_sent?: boolean,
+	/**  v6: the IMAP server; none = `host` with `smtp.` changed to `imap.`. */
+	imap_host?: string,
+	/**  v6: none = 993 (IMAP over TLS). */
+	imap_port?: number,
+	/**  v6: the folder copies go to; none = the one the server marks as Sent, else "Sent". */
+	sent_folder?: string,
 };
 
 /**  Which account and email template: a company's `[sending]`, a client's `[email]`. */
@@ -2097,6 +2121,11 @@ export type IssueResult_Deserialize = { kind: "issued"; file: InvoiceFile_Deseri
 /**  The draft can't be issued as it is (no client, no lines…). */
 { kind: "problem"; message: string } | 
 /**
+ *  Sent and recorded, but its copy in the account's Sent folder didn't save (MAIL-18):
+ *  `message` says why.
+ */
+{ kind: "sent_no_copy"; file: InvoiceFile_Deserialize; message: string } | 
+/**
  *  Numbered, but not marked sent: its PDF couldn't be saved. `file` is where it is now, so
  *  Send can be pressed again (decision 0024).
  */
@@ -2112,6 +2141,11 @@ export type IssueResult_Serialize = { kind: "issued"; file: InvoiceFile_Serializ
 { kind: "needs"; need: Need_Serialize } | 
 /**  The draft can't be issued as it is (no client, no lines…). */
 { kind: "problem"; message: string } | 
+/**
+ *  Sent and recorded, but its copy in the account's Sent folder didn't save (MAIL-18):
+ *  `message` says why.
+ */
+{ kind: "sent_no_copy"; file: InvoiceFile_Serialize; message: string } | 
 /**
  *  Numbered, but not marked sent: its PDF couldn't be saved. `file` is where it is now, so
  *  Send can be pressed again (decision 0024).
@@ -2602,6 +2636,8 @@ export type Preset = {
 	security: string,
 	/**  Where the password comes from. */
 	help: string,
+	/**  The provider puts what goes through its SMTP in Sent itself: a copy would be a second one. */
+	saves_sent: boolean,
 };
 
 /**  A file in the vault that can't be read. */
@@ -2639,6 +2675,30 @@ export type RecentEntry = {
 	last_opened: string,
 	/**  The folder isn't there now (moved, drive not connected). */
 	missing: boolean,
+};
+
+/**
+ *  A reminder that went: the invoice with it in its history, and why its copy in Sent didn't
+ *  save, if it didn't (MAIL-18).
+ */
+export type ReminderSent = ReminderSent_Serialize | ReminderSent_Deserialize;
+
+/**
+ *  A reminder that went: the invoice with it in its history, and why its copy in Sent didn't
+ *  save, if it didn't (MAIL-18).
+ */
+export type ReminderSent_Deserialize = {
+	file: InvoiceFile_Deserialize,
+	copy_problem?: string | null,
+};
+
+/**
+ *  A reminder that went: the invoice with it in its history, and why its copy in Sent didn't
+ *  save, if it didn't (MAIL-18).
+ */
+export type ReminderSent_Serialize = {
+	file: InvoiceFile_Serialize,
+	copy_problem: string | null,
 };
 
 /**  What a report counts: a period (both days included), and one company or client, or all. */
@@ -2877,6 +2937,8 @@ export type SentOne_Deserialize = {
 	number?: string | null,
 	/**  Why it wasn't sent; none when it was. */
 	problem?: string | null,
+	/**  Sent, but something to know: its copy in Sent didn't save (MAIL-18). */
+	note?: string | null,
 };
 
 /**  How one invoice of a batch went. */
@@ -2885,6 +2947,8 @@ export type SentOne_Serialize = {
 	number: string | null,
 	/**  Why it wasn't sent; none when it was. */
 	problem: string | null,
+	/**  Sent, but something to know: its copy in Sent didn't save (MAIL-18). */
+	note?: string,
 };
 
 /**

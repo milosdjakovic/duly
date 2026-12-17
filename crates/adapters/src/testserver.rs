@@ -1,4 +1,5 @@
-//! A tiny SMTP server for tests: takes every email (or refuses recipients) and keeps it.
+//! Tiny mail servers for tests: SMTP takes every email (or refuses recipients) and keeps it; IMAP
+//! takes APPENDs into its folders and keeps them.
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
@@ -88,4 +89,96 @@ pub fn start(refuse: bool) -> Server {
         }
     });
     Server { port, mails }
+}
+
+/// One message an IMAP client appended.
+#[derive(Debug, Clone, Default)]
+pub struct Appended {
+    pub folder: String,
+    pub flags: String,
+    pub message: Vec<u8>,
+    /// The LOGIN line, as the client sent it.
+    pub login: String,
+}
+
+pub struct Imap {
+    pub port: u16,
+    pub appended: Arc<Mutex<Vec<Appended>>>,
+}
+
+/// An IMAP server on 127.0.0.1 with these folders (`(name, marked \Sent)`); `refuse_login`:
+/// every LOGIN gets NO.
+pub fn start_imap(folders: &[(&str, bool)], refuse_login: bool) -> Imap {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let appended = Arc::new(Mutex::new(Vec::new()));
+    let kept = appended.clone();
+    let folders: Vec<(String, bool)> = folders.iter().map(|(n, s)| ((*n).to_owned(), *s)).collect();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut out) = stream else { return };
+            let mut input = BufReader::new(out.try_clone().unwrap());
+            let say = |out: &mut std::net::TcpStream, s: &str| {
+                let _ = out.write_all(s.as_bytes());
+            };
+            say(&mut out, "* OK test IMAP ready\r\n");
+            let mut login = String::new();
+            loop {
+                let mut line = String::new();
+                if input.read_line(&mut line).unwrap_or(0) == 0 {
+                    break;
+                }
+                let line = line.trim_end().to_owned();
+                let (tag, rest) = line.split_once(' ').unwrap_or((&line, ""));
+                let upper = rest.to_uppercase();
+                if upper.starts_with("LOGIN") {
+                    login = line.clone();
+                    if refuse_login {
+                        say(&mut out, &format!("{tag} NO [AUTHENTICATIONFAILED] Invalid credentials\r\n"));
+                    } else {
+                        say(&mut out, &format!("{tag} OK signed in\r\n"));
+                    }
+                } else if upper.starts_with("LIST") {
+                    for (name, sent) in &folders {
+                        let flags = if *sent { "\\HasNoChildren \\Sent" } else { "\\HasNoChildren" };
+                        say(&mut out, &format!("* LIST ({flags}) \"/\" \"{name}\"\r\n"));
+                    }
+                    say(&mut out, &format!("{tag} OK listed\r\n"));
+                } else if upper.starts_with("APPEND") {
+                    // APPEND "folder" (flags) {n}
+                    let args = &rest["APPEND ".len()..];
+                    let folder = args.split('"').nth(1).unwrap_or("").to_owned();
+                    let flags = args.split(['(', ')']).nth(1).unwrap_or("").to_owned();
+                    let n: usize = args
+                        .rsplit('{')
+                        .next()
+                        .and_then(|x| x.trim_end_matches('}').parse().ok())
+                        .unwrap_or(0);
+                    if !folders.iter().any(|(f, _)| *f == folder) {
+                        say(&mut out, &format!("{tag} NO [TRYCREATE] No such folder\r\n"));
+                        continue;
+                    }
+                    say(&mut out, "+ go ahead\r\n");
+                    let mut message = vec![0u8; n];
+                    std::io::Read::read_exact(&mut input, &mut message).unwrap();
+                    let mut end = String::new();
+                    let _ = input.read_line(&mut end);
+                    kept.lock().unwrap().push(Appended {
+                        folder,
+                        flags,
+                        message,
+                        login: login.clone(),
+                    });
+                    say(&mut out, &format!("{tag} OK appended\r\n"));
+                } else if upper.starts_with("LOGOUT") {
+                    say(&mut out, "* BYE\r\n");
+                    say(&mut out, &format!("{tag} OK bye\r\n"));
+                    break;
+                } else {
+                    say(&mut out, &format!("{tag} BAD unknown\r\n"));
+                }
+            }
+        }
+    });
+    Imap { port, appended }
 }

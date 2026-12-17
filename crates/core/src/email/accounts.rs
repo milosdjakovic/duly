@@ -44,6 +44,8 @@ pub struct Preset {
     pub security: String,
     /// Where the password comes from.
     pub help: String,
+    /// The provider puts what goes through its SMTP in Sent itself: a copy would be a second one.
+    pub saves_sent: bool,
 }
 
 pub fn presets() -> Vec<Preset> {
@@ -54,6 +56,7 @@ pub fn presets() -> Vec<Preset> {
         port,
         security: security.into(),
         help: help.into(),
+        saves_sent: id == "gmail",
     };
     vec![
         p(

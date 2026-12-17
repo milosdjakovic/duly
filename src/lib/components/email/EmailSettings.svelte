@@ -35,6 +35,10 @@
 		username: string;
 		password: string;
 		bccSelf: boolean;
+		saveToSent: boolean;
+		imapHost: string;
+		imapPort: string;
+		sentFolder: string;
 		hasPassword: boolean;
 		extra: EmailAccount;
 	};
@@ -69,9 +73,15 @@
 			f.username,
 			f.password,
 			f.bccSelf,
+			f.saveToSent,
+			f.imapHost,
+			f.imapPort,
+			f.sentFolder,
 		]);
 	const dirty = $derived(editing !== null && snap(editing) !== snapshot);
 	const help = $derived(presets.find((p) => p.id === editing?.preset)?.help ?? "");
+	/** The provider files what goes through its SMTP in Sent itself (MAIL-19). */
+	const savesSent = $derived(presets.find((p) => p.id === editing?.preset)?.saves_sent ?? false);
 
 	async function refresh() {
 		try {
@@ -119,6 +129,10 @@
 			username: a?.username ?? "",
 			password: "",
 			bccSelf: a?.bcc_self ?? false,
+			saveToSent: a?.save_to_sent ?? false,
+			imapHost: a?.imap_host ?? "",
+			imapPort: a?.imap_port ? String(a.imap_port) : "",
+			sentFolder: a?.sent_folder ?? "",
 			hasPassword: view?.has_password ?? false,
 			extra: a ?? ({} as EmailAccount),
 		};
@@ -173,6 +187,10 @@
 			security: f.security,
 			username: f.username.trim() || null,
 			bcc_self: f.bccSelf,
+			save_to_sent: f.saveToSent,
+			imap_host: f.imapHost.trim() || null,
+			imap_port: Number(f.imapPort) || null,
+			sent_folder: f.sentFolder.trim() || null,
 		};
 		saving = true;
 		error = "";
@@ -210,7 +228,9 @@
 		error = "";
 		try {
 			await commands.sendTestEmail(id);
-			notice = `A test email went to ${editing?.email}. Check that it arrived.`;
+			notice = editing?.saveToSent
+				? `A test email went to ${editing?.email}, and its copy is in your Sent folder. Check that both arrived.`
+				: `A test email went to ${editing?.email}. Check that it arrived.`;
 		} catch (e) {
 			error = errorText(e);
 		} finally {
@@ -339,6 +359,37 @@
 					bind:checked={editing.bccSelf}
 				/>
 			</div>
+			<div class="flex flex-col gap-1 sm:col-span-2">
+				<Checkbox label="Save a copy in my Sent folder" bind:checked={editing.saveToSent} />
+				<p class="text-sm text-muted-foreground">
+					{savesSent
+						? "Gmail already puts what it sends in Sent: leave this off, or you'd have two."
+						: "Every email the app sends, as it went, over IMAP with the same user name and password."}
+				</p>
+			</div>
+			{#if editing.saveToSent}
+				<Input
+					label="IMAP server"
+					bind:value={editing.imapHost}
+					placeholder="imap.example.com"
+					description="Left empty, the server above with imap. for smtp."
+				/>
+				<Input
+					label="IMAP port"
+					type="number"
+					bind:value={editing.imapPort}
+					placeholder="993"
+					description="Over TLS."
+				/>
+				<div class="sm:col-span-2">
+					<Input
+						label="Sent folder"
+						bind:value={editing.sentFolder}
+						placeholder="Sent"
+						description="Left empty, the folder your server marks as Sent."
+					/>
+				</div>
+			{/if}
 		</div>
 		{#if editing.old}
 			<section class="flex flex-wrap items-start gap-2 border-t border-border pt-6">

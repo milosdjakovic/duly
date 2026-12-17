@@ -94,6 +94,12 @@ pub enum IssueResult {
     Problem {
         message: String,
     },
+    /// Sent and recorded, but its copy in the account's Sent folder didn't save (MAIL-18):
+    /// `message` says why.
+    SentNoCopy {
+        file: Box<InvoiceFile>,
+        message: String,
+    },
     /// Numbered, but not marked sent: its PDF couldn't be saved. `file` is where it is now, so
     /// Send can be pressed again (decision 0024).
     NotSent {

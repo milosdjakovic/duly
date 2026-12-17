@@ -3,7 +3,7 @@
 One of the user's own companies (the FROM side). Logo and signature files sit next to it.
 
 ```toml
-format_version = 5
+format_version = 6
 name = "ACME STUDIO DOO"
 display_name = "Acme Studio"           # optional, for UI and emails
 country = "RS"

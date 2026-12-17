@@ -180,6 +180,14 @@ pub(crate) fn detail(email: &Outgoing, id: &str) -> String {
 
 /// After the server took the email: marks the invoice sent. The email can't be taken back, so a
 /// change on disk meanwhile is read again and the record written anyway.
+/// `r` as the screen gets it once the copy to Sent was tried: sent without a copy when it failed.
+pub fn with_copy(r: IssueResult, copy_problem: Option<String>) -> IssueResult {
+    match (r, copy_problem) {
+        (IssueResult::Issued { file }, Some(message)) => IssueResult::SentNoCopy { file, message },
+        (r, _) => r,
+    }
+}
+
 pub fn record(
     vault: &Vault,
     ready: &Ready,

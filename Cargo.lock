@@ -1184,6 +1184,7 @@ dependencies = [
  "git2",
  "keyring",
  "lettre",
+ "native-tls",
  "notify",
  "serde_json",
  "tempfile",

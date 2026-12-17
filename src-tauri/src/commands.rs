@@ -1333,7 +1333,12 @@ pub async fn send_test_email(state: AppState<'_>, id: String) -> Result<()> {
     let account = crate::email::accounts::find(&lock(&state).records()?, &id)?;
     tauri::async_runtime::spawn_blocking(move || {
         let email = crate::email::accounts::test_email(&account);
-        crate::wiring::mailer().send(&account, &email).map(|_| ())
+        let sent = crate::email::deliver(crate::wiring::mailer().as_ref(), &account, &email)?;
+        // The setting can be tried here: a copy that didn't save is this test's answer (MAIL-18).
+        match sent.copy_problem {
+            Some(problem) => Err(crate::email::fail(problem)),
+            None => Ok(()),
+        }
     })
     .await
     .map_err(|e| crate::email::fail(e.to_string()))?
@@ -1464,14 +1469,15 @@ pub async fn send_invoice_email(
     };
     let (account, email) = (ready.account.clone(), ready.email.clone());
     let sent = tauri::async_runtime::spawn_blocking(move || {
-        crate::wiring::mailer().send(&account, &email)
+        crate::email::deliver(crate::wiring::mailer().as_ref(), &account, &email)
     })
     .await
     .map_err(|e| crate::email::fail(e.to_string()))?;
     let session = lock(&state);
     let vault = session.records()?;
     match sent {
-        Ok(id) => send::record(&vault, &ready, &id, &now(), today()),
+        Ok(d) => send::record(&vault, &ready, &d.id, &now(), today())
+            .map(|r| send::with_copy(r, d.copy_problem)),
         Err(e) => send::not_sent(
             &vault,
             &ready.path,
@@ -1504,7 +1510,7 @@ pub async fn send_reminder(
     state: AppState<'_>,
     path: String,
     message: crate::email::invoice::EmailMessage,
-) -> Result<InvoiceFile> {
+) -> Result<crate::email::reminder::ReminderSent> {
     use crate::email::reminder;
     let ready = {
         let vault = lock(&state).records()?;
@@ -1512,14 +1518,17 @@ pub async fn send_reminder(
         reminder::prepare(&vault, secrets.as_ref(), &path, &message, today())?
     };
     let (account, email) = (ready.account.clone(), ready.email.clone());
-    let id = tauri::async_runtime::spawn_blocking(move || {
-        crate::wiring::mailer().send(&account, &email)
+    let sent = tauri::async_runtime::spawn_blocking(move || {
+        crate::email::deliver(crate::wiring::mailer().as_ref(), &account, &email)
     })
     .await
     .map_err(|e| crate::email::fail(e.to_string()))??;
     let vault = lock(&state).records()?;
-    reminder::record(&vault, &path, &ready.email, &id, &now())?;
-    invoices::load(&vault, &path, today())
+    reminder::record(&vault, &path, &ready.email, &sent.id, &now())?;
+    Ok(reminder::ReminderSent {
+        file: invoices::load(&vault, &path, today())?,
+        copy_problem: sent.copy_problem,
+    })
 }
 
 /// A reminder sent another way: `prepare` opens the mail app with it first. Kept in the history.
@@ -1758,10 +1767,8 @@ pub async fn batch_email(
 fn smtp_send(
     account: &crate::model::EmailAccount,
     email: &crate::email::outgoing::Outgoing,
-) -> std::result::Result<String, String> {
-    crate::wiring::mailer()
-        .send(account, email)
-        .map_err(|e| e.to_string())
+) -> std::result::Result<crate::email::Delivered, String> {
+    crate::email::deliver(crate::wiring::mailer().as_ref(), account, email).map_err(|e| e.to_string())
 }
 
 /// Sends several drafts of one client in one email: each numbered (in the order of their

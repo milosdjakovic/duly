@@ -26,7 +26,7 @@ impl Fixture {
     fn sample(&self) {
         let text = fs::read_to_string(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../fixtures/vaults/v5-sample/tax.toml"),
+                .join("../../fixtures/vaults/v6-sample/tax.toml"),
         )
         .unwrap();
         self.put("tax.toml", &text);

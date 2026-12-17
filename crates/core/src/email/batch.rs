@@ -24,6 +24,9 @@ pub struct SentOne {
     pub number: Option<String>,
     /// Why it wasn't sent; none when it was.
     pub problem: Option<String>,
+    /// Sent, but something to know: its copy in Sent didn't save (MAIL-18).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
 /// One email for several invoices, ready to go: their paths and saved PDFs.
@@ -66,7 +69,9 @@ pub fn why(stop: &IssueResult) -> String {
         IssueResult::ChangedOnDisk => {
             "It changed on disk meanwhile: open it and send it again.".into()
         }
-        IssueResult::Issued { .. } | IssueResult::Prepared { .. } => String::new(),
+        IssueResult::Issued { .. }
+        | IssueResult::SentNoCopy { .. }
+        | IssueResult::Prepared { .. } => String::new(),
     }
 }
 
@@ -155,8 +160,8 @@ pub fn compose_together(
 }
 
 /// Sends the email: the account's server in the app, a test server in tests.
-pub type Sender<'a> =
-    &'a (dyn Fn(&EmailAccount, &Outgoing) -> std::result::Result<String, String> + Sync);
+pub type Sender<'a> = &'a (dyn Fn(&EmailAccount, &Outgoing) -> std::result::Result<super::Delivered, String>
+         + Sync);
 
 const NOT_REACHED: &str =
     "Not sent: the ones before it stopped the email. Send it from the invoice.";
@@ -194,17 +199,20 @@ pub fn prepare_together(
                         "Numbered, not sent: {} stopped the email. Send it from the invoice.",
                         number.clone().unwrap_or_else(|| "another invoice".into())
                     )),
+                    note: None,
                 })
                 .collect();
             rows.push(SentOne {
                 path: path.to_owned(),
                 number,
                 problem: Some(why),
+                note: None,
             });
             rows.extend(list[at + 1..].iter().map(|(p, _)| SentOne {
                 path: p.clone(),
                 number: None,
                 problem: Some(NOT_REACHED.into()),
+                note: None,
             }));
             rows
         };
@@ -257,6 +265,7 @@ pub fn prepare_together(
                 problem: Some(format!(
                     "Numbered, not sent: the email couldn't be built: {e}"
                 )),
+                note: None,
             })
             .collect())),
     }
@@ -267,21 +276,23 @@ pub fn prepare_together(
 pub fn record_together(
     vault: &Vault,
     t: &Together,
-    message_id: &str,
+    sent: &super::Delivered,
     now: &str,
     today: NaiveDate,
 ) -> Vec<SentOne> {
+    let message_id = sent.id.as_str();
     t.items
         .iter()
         .map(|(path, pdf)| {
             match send::record_one(vault, path, pdf, &t.email, message_id, now, today) {
-                Ok(r) => row(path, &r),
+                Ok(r) => row(path, &send::with_copy(r, sent.copy_problem.clone())),
                 Err(e) => SentOne {
                     path: path.clone(),
                     number: number_of(vault, path),
                     problem: Some(format!(
                         "The email went, but it couldn't be marked sent: {e}. Use I sent it myself."
                     )),
+                    note: None,
                 },
             }
         })
@@ -298,6 +309,7 @@ pub fn not_sent_together(vault: &Vault, t: &Together, error: &str) -> Vec<SentOn
             problem: Some(format!(
                 "It has its number and its PDF is saved, but the email didn't go: {error}"
             )),
+            note: None,
         })
         .collect()
 }
@@ -319,7 +331,7 @@ pub fn send_together(
         Err(rows) => return Ok(rows),
     };
     Ok(match sender(&t.account, &t.email) {
-        Ok(id) => record_together(vault, &t, &id, now, today),
+        Ok(d) => record_together(vault, &t, &d, now, today),
         Err(e) => not_sent_together(vault, &t, &e),
     })
 }
@@ -374,6 +386,7 @@ pub fn send_each(
             path: path.clone(),
             number: number_of(vault, &path),
             problem: Some(problem),
+            note: None,
         };
         let ready = match prepare_each(vault, vault_dir, secrets, &path, now, today) {
             Ok(Prepared::Go(r)) => r,
@@ -387,11 +400,13 @@ pub fn send_each(
             }
         };
         let r = match sender(&ready.account, &ready.email) {
-            Ok(id) => send::record(vault, &ready, &id, now, today).map_err(|e| {
-                format!(
-                    "The email went, but it couldn't be marked sent: {e}. Use I sent it myself."
-                )
-            }),
+            Ok(d) => send::record(vault, &ready, &d.id, now, today)
+                .map(|r| send::with_copy(r, d.copy_problem))
+                .map_err(|e| {
+                    format!(
+                        "The email went, but it couldn't be marked sent: {e}. Use I sent it myself."
+                    )
+                }),
             Err(e) => send::not_sent(
                 vault,
                 &ready.path,
@@ -406,6 +421,7 @@ pub fn send_each(
                 path: ready.path.clone(),
                 number: number_of(vault, &ready.path),
                 problem: Some(problem),
+                note: None,
             },
         });
     }
@@ -419,16 +435,25 @@ pub fn row(path: &str, r: &IssueResult) -> SentOne {
             path: file.path.clone(),
             number: file.invoice.number.clone(),
             problem: None,
+            note: None,
+        },
+        IssueResult::SentNoCopy { file, message } => SentOne {
+            path: file.path.clone(),
+            number: file.invoice.number.clone(),
+            problem: None,
+            note: Some(message.clone()),
         },
         IssueResult::NotSent { file, message } => SentOne {
             path: file.path.clone(),
             number: file.invoice.number.clone(),
             problem: Some(message.clone()),
+            note: None,
         },
         other => SentOne {
             path: path.to_owned(),
             number: None,
             problem: Some(why(other)),
+            note: None,
         },
     }
 }

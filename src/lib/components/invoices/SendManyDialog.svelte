@@ -11,7 +11,7 @@
 	import { Button, Checkbox, Dialog, Input, Select, TagInput, Textarea } from "$lib/ui";
 	import { rangeText } from "./format";
 
-	type Row = { path: string; number: string | null; problem: string | null };
+	type Row = { path: string; number: string | null; problem: string | null; note?: string | null };
 
 	let {
 		open = $bindable(false),
@@ -149,7 +149,7 @@
 				<li>
 					<span class="font-medium">{r.number ?? "Not numbered"}</span>
 					<span class={r.problem ? "text-destructive" : "text-muted-foreground"}>
-						{r.problem ?? "Sent"}
+						{r.problem ?? (r.note ? `Sent. ${r.note}` : "Sent")}
 					</span>
 				</li>
 			{/each}
