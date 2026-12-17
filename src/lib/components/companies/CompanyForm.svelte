@@ -15,8 +15,9 @@
 		type CompanyFile,
 		type DeleteResult,
 		type ImageChange,
+		type VatSwitch,
 	} from "$lib/api";
-	import { Button, Chip, Combobox, Dialog, Input, Loading, Select, Textarea } from "$lib/ui";
+	import { Button, Chip, Combobox, Dialog, Input, Loading, Select, Switch, Textarea } from "$lib/ui";
 	import { usePlaceholders } from "../placeholders.svelte";
 	import { formatMoney, parseMoney } from "$lib/money";
 	import { countryItems, countryName, currencyItems } from "$lib/data/countries";
@@ -93,6 +94,7 @@
 	const formats = $derived(numberFormats(draft.prefix, year));
 	const dirty = $derived(
 		JSON.stringify(fromDraft(draft)) !== snapshot ||
+		notesChanged() ||
 			images.logo.action !== "keep" ||
 			images.signature.action !== "keep",
 	);
@@ -213,11 +215,11 @@
 				? "Clients elsewhere"
 				: "Every client";
 	/** Copies a preset into tax.toml now (shared by all companies), so it can be picked here. */
-	async function addPreset(code: TaxCode) {
+	async function addPreset(...add: TaxCode[]) {
 		if (!taxFile) return;
 		error = "";
 		try {
-			const codes = [...(taxFile.file.codes ?? []), code];
+			const codes = [...(taxFile.file.codes ?? []), ...add];
 			const result = await commands.saveTax({ ...taxFile.file, codes } as never, taxFile.revision);
 			if (result.result === "changed_on_disk")
 				error = "tax.toml changed outside the app. Try again.";
@@ -233,10 +235,12 @@
 			.then((p) => {
 				countryLimits = country ? ((p.thresholds ?? []) as Threshold[]) : [];
 				taxPresetCodes = p.codes.map((c) => c.code as TaxCode);
+				vatSwitch = country ? (p.vat_switch ?? null) : null;
 			})
 			.catch(() => {
 				countryLimits = [];
 				taxPresetCodes = [];
+				vatSwitch = null;
 			});
 	});
 	/** "Clients in Serbia", or "Clients at home" while the company has no country. */
@@ -263,6 +267,66 @@
 		}
 		return items;
 	});
+	// "In the VAT system" (TAX-20, decision 2026-12-17-1249): a shortcut that sets the two codes
+	// above from the country's presets. It's on when clients at home get a standard-rate code.
+	let vatSwitch = $state<VatSwitch | null>(null);
+	const codeById = (id: string | null | undefined) =>
+		id ? taxFile?.file.codes?.find((c) => c.id === id) : undefined;
+	const homeRow = $derived(
+		taxRows.find((r) => r.country === draft.country) ?? taxRows.find((r) => r.country === null),
+	);
+	const abroadRow = $derived(
+		taxRows.find((r) => r.country === null) ?? homeRow,
+	);
+	const vatOn = $derived(codeById(homeRow?.code)?.category === "S");
+	async function setVat(on: boolean) {
+		const sw = vatSwitch;
+		if (!sw) return;
+		const ids = on ? [sw.home, sw.abroad] : [sw.off];
+		const missing = ids
+			.filter((id) => !codeById(id))
+			.map((id) => taxPresetCodes.find((c) => c.id === id))
+			.filter((c): c is TaxCode => !!c);
+		if (missing.length) await addPreset(...missing);
+		draft.tax = on ? sw.home : sw.off;
+		draft.taxAbroad = on ? sw.abroad : "";
+	}
+	// The note that says why there's no VAT (TAX-21): the code every client gets when off, the one
+	// clients abroad get when on. Edited here, written to tax.toml with the company's Save.
+	const noteCode = $derived(codeById(vatOn ? abroadRow?.code : homeRow?.code));
+	let notes = $state<Record<string, string>>({});
+	const noteText = $derived(noteCode ? (notes[noteCode.id] ?? noteCode.note ?? "") : "");
+	function notesChanged() {
+		return Object.entries(notes).some(([id, text]) => text !== (codeById(id)?.note ?? ""));
+	}
+	/** Writes edited notes into tax.toml; false (with the error shown) when it couldn't. */
+	async function saveNotes(): Promise<boolean> {
+		if (!notesChanged()) return true;
+		try {
+			const state = await commands.loadTax();
+			const file = state.file as TaxFile;
+			const codes = (file.codes ?? []).map((c) => {
+				if (!(c.id in notes)) return c;
+				const out = { ...c };
+				const text = notes[c.id].replace(/\s+$/, "");
+				if (text) out.note = text;
+				else delete out.note;
+				return out;
+			});
+			const result = await commands.saveTax({ ...file, codes } as never, state.revision);
+			if (result.result === "changed_on_disk") {
+				error = "tax.toml changed outside the app. Try again.";
+				return false;
+			}
+			notes = {};
+			await loadTax();
+			return true;
+		} catch (e) {
+			error = errorText(e);
+			return false;
+		}
+	}
+
 	// VAT limits (F043): what each counts and over which days.
 	const WINDOWS = [
 		{ value: "rolling", label: "Last months, up to today" },
@@ -322,6 +386,7 @@
 		saving = true;
 		error = "";
 		try {
+			if (!(await saveNotes())) return false;
 			const result = await commands.saveCompany(
 				slug,
 				fromDraft(draft) as never,
@@ -730,6 +795,25 @@
 				"Tax",
 				"Which tax code this company's invoices get, and the VAT registration limits to watch.",
 			)}
+			{#if vatSwitch}
+				<Switch
+					label="In the VAT system"
+					description={vatOn
+						? `Clients in ${countryName(draft.country)} get VAT; clients abroad get none, with the note below.`
+						: "No VAT on any invoice. The note below is printed on each; leave it empty to print nothing."}
+					checked={vatOn}
+					onchange={setVat}
+				/>
+				{#if noteCode}
+					<Textarea
+						label={vatOn ? "Note for clients abroad" : "Note on invoices"}
+						value={noteText}
+						oninput={(e: Event) =>
+							(notes[noteCode.id] = (e.currentTarget as HTMLTextAreaElement).value)}
+						description="Saved with the company, in the tax code {noteCode.label}, which every company using it shares."
+					/>
+				{/if}
+			{/if}
 			<div class="grid gap-4 sm:grid-cols-2">
 				<Select
 					label={homeLabel}

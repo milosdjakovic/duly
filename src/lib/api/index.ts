@@ -66,6 +66,7 @@ export type {
 	TaxSummary,
 	TaxCheck,
 	TaxPresets,
+	VatSwitch,
 	TaxState,
 	FolderState,
 	Found,

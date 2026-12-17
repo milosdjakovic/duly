@@ -511,6 +511,64 @@ def paper_size(ui):
     ui.check("paper" not in text, f"no paper in the company:\n{text}")
 
 
+def acme_tax(ui):
+    """Opens ACME's form at its Tax section."""
+    go(ui, "Companies")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); return true')
+    ui.js('await click("Edit ACME STUDIO DOO"); await until(() => field("Name").value === "ACME STUDIO DOO");'
+          ' await until(() => field("In the VAT system")); document.getElementById("c-tax").scrollIntoView(); await wait(400); return true')
+
+
+def save_company(ui):
+    ui.js('await click("Save"); await until(() => button("Save").disabled); await wait(300); return true')
+
+
+def tax_code(ui, code):
+    """The [[codes]] table of `code` in the vault's tax.toml, as text."""
+    text = ui.file("tax.toml")
+    start = text.index(f'id = "{code}"')
+    end = text.find("[[codes]]", start)
+    return text[start:end if end > 0 else None]
+
+
+@flow
+def vat_switch(ui):
+    """TAX-20, TAX-21: In the VAT system on a Serbian company, its note edited in place."""
+    acme_tax(ui)
+    # The sample: home clients get Serbian VAT by the rules, clients abroad the services-abroad code.
+    on = lambda: ui.js('return field("In the VAT system").getAttribute("aria-checked")') == "true"
+    ui.check(on(), "the sample company is in the VAT system")
+    ui.see("Note for clients abroad")
+    ui.check("Article 12" in ui.js('return field("Note for clients abroad").value'), "the services-abroad note")
+    ui.shot("vat on")
+
+    # TAX-21: the reason, edited on the company, lands in the code.
+    ui.js('await fill("Note for clients abroad", "VAT not charged: place of supply outside Serbia (Article 12(4)).");'
+          ' await wait(200); return true')
+    save_company(ui)
+    ui.check("Article 12(4))." in tax_code(ui, "rs-services-abroad"), tax_code(ui, "rs-services-abroad"))
+
+    # TAX-20: off, every client gets the not-in-VAT code; its note shows instead.
+    acme_tax(ui)
+    ui.js('field("In the VAT system").click(); await until(() => field("Note on invoices")); await wait(300); return true')
+    ui.check(not on(), "switched off")
+    ui.check(ui.js('return field("Note on invoices").value') == "Obveznik nije u sistemu PDV-a.",
+             "the not-in-VAT code's note, from the vault as it was")
+    ui.shot("vat off")
+    ui.js('await fill("Note on invoices", ""); await wait(200); return true')
+    save_company(ui)
+    identity = ui.file("identities/acme-studio/identity.toml")
+    ui.check('tax = "rs-not-vat-registered"' in identity and "tax_abroad" not in identity, identity)
+    ui.check("note" not in tax_code(ui, "rs-not-vat-registered"), tax_code(ui, "rs-not-vat-registered"))
+
+    # On again: VAT at home, none abroad.
+    acme_tax(ui)
+    ui.js('field("In the VAT system").click(); await until(() => field("Note for clients abroad")); await wait(300); return true')
+    save_company(ui)
+    identity = ui.file("identities/acme-studio/identity.toml")
+    ui.check('tax = "rs-standard"' in identity and 'tax_abroad = "rs-services-abroad"' in identity, identity)
+
+
 @flow
 def client_new_invoice(ui):
     go(ui, "Clients")

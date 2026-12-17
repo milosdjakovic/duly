@@ -1,0 +1,1 @@
+Added: a Serbian company has an "In the VAT system" switch in its Tax section that sets its tax codes, with the note explaining no VAT editable beside it. The Serbian preset notes are in English only and cite Article 12(4).

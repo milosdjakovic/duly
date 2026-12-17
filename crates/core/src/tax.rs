@@ -48,6 +48,18 @@ pub struct TaxPresets {
     pub codes: Vec<TaxPreset>,
     /// The country's VAT registration limits, if the app knows them: starting points to check.
     pub thresholds: Vec<TaxThreshold>,
+    /// The codes behind the company form's "In the VAT system" switch, where the country has them.
+    pub vat_switch: Option<VatSwitch>,
+}
+
+/// "In the VAT system" on a company (decision 2026-12-17-1249): ids of presets in the same
+/// [`TaxPresets`]. Off: `off` for every client. On: `home` for clients in the company's country,
+/// `abroad` for the rest.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+pub struct VatSwitch {
+    pub off: String,
+    pub home: String,
+    pub abroad: String,
 }
 
 /// What deleting a code did.
@@ -381,7 +393,19 @@ pub fn presets(country: Option<&str>) -> TaxPresets {
         ],
         _ => Vec::new(),
     };
-    TaxPresets { codes, thresholds }
+    let vat_switch = match country.as_deref() {
+        Some("RS") => Some(VatSwitch {
+            off: "rs-not-vat-registered".into(),
+            home: "rs-standard".into(),
+            abroad: "rs-services-abroad".into(),
+        }),
+        _ => None,
+    };
+    TaxPresets {
+        codes,
+        thresholds,
+        vat_switch,
+    }
 }
 
 fn all_presets() -> Vec<TaxPreset> {
@@ -405,7 +429,7 @@ fn all_presets() -> Vec<TaxPreset> {
                 "Not in the VAT system",
                 "O",
                 0,
-                "Obveznik nije u sistemu PDV-a.\nThe supplier is not registered for VAT.",
+                "Not registered for VAT.",
             ),
         },
         TaxPreset {
@@ -421,7 +445,7 @@ fn all_presets() -> Vec<TaxPreset> {
                     "No Serbian VAT: services to a foreign client",
                     "O",
                     0,
-                    "VAT not charged: the place of supply is outside the Republic of Serbia (Article 12, Law on VAT).\nPDV nije obračunat u skladu sa članom 12. Zakona o PDV-u.",
+                    "VAT not charged: place of supply outside Serbia (Article 12(4), Serbian VAT Law).",
                 )
             },
         },
