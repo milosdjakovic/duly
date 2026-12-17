@@ -1,7 +1,7 @@
 # Quotes and estimates that convert to invoices
 
 Issue: #7
-Outcome: open
+Outcome: Done. A Quotes section: quotes numbered, emailed, accepted or declined, and made into invoice drafts; vault format 7.
 Spec: docs/product/behaviour/quotes.md, docs/vault-format/invoice.md, docs/product/behaviour/navigation.md
 
 ## Problem

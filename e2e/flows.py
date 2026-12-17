@@ -929,6 +929,75 @@ def credit_note(ui):
 
 
 @flow
+def quotes(ui):
+    """QUOTE-02, QUOTE-04 to QUOTE-07: a quote is made, emailed with its own template and number,
+    accepted, and turned into an invoice draft that opens in Invoices."""
+    before = len(ui.smtp.mails)
+    go(ui, "Quotes")
+    ui.see("No quotes yet.")
+    ui.shot("no quotes")
+    ui.js('await click("New quote"); await until(() => text().includes("Draft quote")); return true')
+    ui.js('await pick("Client", "EXAMPLE TECHNOLOGIES LTD"); await wait(300);'
+          ' await click("Add line"); await fill("Description of line 1", "Website redesign");'
+          ' await fill("Amount of line 1", "1500");'
+          ' await until(() => document.querySelector("[aria-label=Total]").textContent === "1,500.00 EUR"); return true')
+    ui.js('const more = document.querySelector("[aria-controls=inv-more]");'
+          ' if (more.getAttribute("aria-expanded") !== "true") more.click();'
+          ' await until(() => field("Valid until")); return true')
+    valid = TODAY + datetime.timedelta(days=30)
+    ui.see("Draft quote", f"{valid.day} {valid:%b %Y}, 30 days on")
+    ui.not_see("Due date")
+    ui.shot("draft quote")
+    ui.js('await click("Save"); await until(() => button("Save").disabled); return true')
+    ui.js('await click("Send"); await until(() => field("Subject")?.value, 15000); return true')
+    ui.see("Send Q-01/2026", "saved with your quotes")
+    ui.check(ui.js('return field("Subject").value') == "Quote Q-01/2026 from ACME STUDIO DOO",
+             ui.js('return field("Subject").value'))
+    ui.shot("send quote")
+    ui.js(in_dialog("Send email") + ' await until(() => text().includes("Emailed to"), 15000); return true')
+    mail = ui.smtp.mails[-1] if len(ui.smtp.mails) > before else {}
+    data = mail.get("data", "")
+    ui.check('filename="q-01-2026.pdf"' in data and "valid until" in data, f"the quote and its PDF:\n{data[:1500]}")
+    files = list((ui.vault / "quotes").glob("*.toml"))
+    listing = sorted(str(f.relative_to(ui.vault)) for f in ui.vault.rglob("*.toml"))
+    ui.check(len(files) == 1, f"one quote file: {files}; the vault has {listing}")
+    text = files[0].read_text()
+    for want in ('kind = "quote"', 'number = "Q-01/2026"', 'status = "sent"', f'valid_until = "{valid}"'):
+        ui.check(want in text, f"{want} in the quote:\n{text}")
+    pdf = ui.vault / "output/acme-studio/quotes/2026/q-01-2026.pdf"
+    ui.check(pdf.is_file() and pdf.read_bytes().startswith(b"%PDF-"), f"the PDF at {pdf}")
+    ui.see("Q-01/2026", "Sent, so it can't be changed", "Mark accepted", "Mark declined")
+    ui.not_see("Mark as paid", "Send a reminder", "Make a credit note")
+    ui.shot("sent quote")
+    ui.js('await click("PDF"); await until(() => document.querySelector("section[aria-label^=PDF] img"), 15000); return true')
+    ui.shot("quote pdf")
+    ui.js('await click("Back"); await until(() => !document.querySelector("section[aria-label^=PDF]")); await wait(300); return true')
+    ui.js('await click("Mark accepted"); await until(() => document.querySelector("[aria-label=Status]").textContent.includes("Accepted")); return true')
+    ui.check('status = "accepted"' in files[0].read_text(), "accepted in the file")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(400); return true')
+    ui.see("Q-01/2026", "EXAMPLE TECHNOLOGIES LTD", "1,500.00 EUR", "Accepted", f"Until {valid.day} {valid:%b %Y}")
+    ui.shot("quotes list")
+    # QUOTE-06: Make invoice opens the invoice draft in Invoices.
+    ui.js('if (!text().includes("Mark declined")) {'
+          '  const t = button("More for Q-01/2026 for EXAMPLE TECHNOLOGIES LTD");'
+          '  t.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerType: "mouse" }));'
+          '  t.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerType: "mouse" }));'
+          '  const item = await until(() => [...document.querySelectorAll("[role=menuitem]")].find((m) => m.textContent.includes("Details")));'
+          '  await click(item); }'
+          ' await until(() => text().includes("Mark declined")); return true')
+    ui.js('await click("Make invoice"); await until(() => text().includes("From quote Q-01/2026"), 15000); return true')
+    ui.see("Draft invoice", "From quote Q-01/2026", "1,500.00 EUR")
+    ui.shot("invoice from quote")
+    drafts = [p for p in (ui.vault / "drafts").glob("*.toml") if 'quote = "Q-01/2026"' in p.read_text()]
+    ui.check(len(drafts) == 1, "the draft names its quote")
+    quote = files[0].read_text()
+    ui.check('status = "invoiced"' in quote and 'event = "invoiced"' in quote, quote)
+    # Leave the vault as the flows after this expect it: no extra draft.
+    ui.js('return await window.__TAURI_INTERNALS__.invoke("delete_invoice_draft",'
+          f' {{ path: "drafts/{drafts[0].name}" }})')
+    go(ui, "Overview")
+
+@flow
 def vat_limit(ui):
     """TAX-08, TAX-16, TAX-18, TAX-19: Serbia's limit from the company (payments received, last 12 months),
     then on Overview, with an EUR payment's RSD added from the invoice."""
@@ -1840,3 +1909,4 @@ def this_computer(ui):
     ui.check(len(again) == 1, f"still one today: {again}")
     ui.js('await click(field("Notify me once a day about what\'s due")); await wait(300); return true')
     (ui.vault / "drafts" / "e2e-notify.toml").unlink()
+

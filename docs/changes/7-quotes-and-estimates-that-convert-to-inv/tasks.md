@@ -8,12 +8,12 @@
 - [x] Core: leave quotes out of every invoice scan (tests)
 - [x] Commands and bindings
 - [x] UI: Quotes section, list, editor in quote mode, Make invoice
-- [ ] e2e flow and screenshots, light and dark
-- [ ] Update each living spec the proposal names
-- [ ] Add the changelog line, changelog.d/7-quotes-and-estimates-that-convert-to-inv.md
+- [x] e2e flow and screenshots, light and dark
+- [x] Update each living spec the proposal names
+- [x] Add the changelog line, changelog.d/7-quotes-and-estimates-that-convert-to-inv.md
 
 ## Stopped at
 
-Last done: core, commands, Quotes section and editor quote mode, UI tests
-Next: vault-format docs (invoice.md, README v7, identity.md quote_pattern), then the e2e flow
+Last done: e2e flow passes (46/46) with screenshots checked in light and dark
+Next: flow finish
 Open questions: none
