@@ -84,6 +84,18 @@ pub struct EmailAccount {
     /// Bcc every invoice email to `email`, as SMTP keeps no Sent copy.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub bcc_self: bool,
+    /// v6: append each email the app sends to the account's Sent folder over IMAP (MAIL-17).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub save_to_sent: bool,
+    /// v6: the IMAP server; none = `host` with `smtp.` changed to `imap.`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub imap_host: Option<String>,
+    /// v6: none = 993 (IMAP over TLS).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub imap_port: Option<u16>,
+    /// v6: the folder copies go to; none = the one the server marks as Sent, else "Sent".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sent_folder: Option<String>,
     /// Keys the app doesn't know, kept with this item.
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
     pub extra: Extra,
@@ -96,6 +108,35 @@ impl EmailAccount {
             .map(str::trim)
             .filter(|u| !u.is_empty())
             .unwrap_or(self.email.trim())
+    }
+
+    /// The IMAP server copies go to: `imap_host`, else the SMTP host with `smtp.` → `imap.`.
+    pub fn imap_host(&self) -> String {
+        if let Some(h) = self
+            .imap_host
+            .as_deref()
+            .map(str::trim)
+            .filter(|h| !h.is_empty())
+        {
+            return h.to_owned();
+        }
+        let host = self.host.trim();
+        match host.strip_prefix("smtp.") {
+            Some(rest) => format!("imap.{rest}"),
+            None => host.to_owned(),
+        }
+    }
+
+    pub fn imap_port(&self) -> u16 {
+        self.imap_port.filter(|p| *p > 0).unwrap_or(993)
+    }
+
+    /// The folder named for copies, if any.
+    pub fn sent_folder(&self) -> Option<&str> {
+        self.sent_folder
+            .as_deref()
+            .map(str::trim)
+            .filter(|f| !f.is_empty())
     }
 }
 

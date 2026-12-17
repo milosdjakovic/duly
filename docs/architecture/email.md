@@ -16,6 +16,13 @@
   Templates (`EmailTemplates.svelte`). An open editor fills the tab and alone owns the shell's guard,
   Save and ⌘S; the palette's "Email templates" opens the tab at Templates (`settingsAnchor`).
 - Accounts: add, change, delete; "Send a test email" to the account's own address.
+- A copy in Sent (MAIL-17, #13): an account with `save_to_sent` gets each email the app sends
+  appended to its Sent folder over IMAP (`crates/adapters/src/imap.rs`, no IMAP library: LOGIN,
+  LIST for the `\Sent` folder, APPEND marked `\Seen`, LOGOUT), the same bytes that went
+  (`Mailer::send` returns them). `email::deliver` sends, then copies; a copy that fails never
+  undoes the send: `IssueResult::SentNoCopy`, a batch row's `note`, the reminder's
+  `copy_problem`, and the test email's error say why. TLS always, but plain to a server on this
+  computer for an account with `security = "none"` (tests, e2e's `ImapSink`).
 - Privacy: the SMTP greeting is `[127.0.0.1]` and the Message-ID is random at the sender's domain,
   so the computer's name never leaves it. Passwords are stored exactly as typed.
 - A sent invoice, or one changed on disk since it was read, is refused before anything is sent.

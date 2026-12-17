@@ -129,3 +129,11 @@ fn load(vault: &Vault, path: &str) -> Result<Invoice> {
             path: path.to_owned(),
         })
 }
+
+/// A reminder that went: the invoice with it in its history, and why its copy in Sent didn't
+/// save, if it didn't (MAIL-18).
+#[derive(Debug, Clone, serde::Serialize, specta::Type)]
+pub struct ReminderSent {
+    pub file: crate::invoices::InvoiceFile,
+    pub copy_problem: Option<String>,
+}

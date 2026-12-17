@@ -255,6 +255,40 @@ def email_account(ui):
     ui.shot("accounts")
 
 
+@flow
+def sent_copy(ui):
+    """MAIL-17, MAIL-18: the account saves a copy of what it sends to Sent, over IMAP."""
+    go(ui, "Settings")
+    ui.js('await click("Email"); await until(() => button("Edit Work")); await click("Edit Work");'
+          ' await until(() => field("Save a copy in my Sent folder")); return true')
+    ui.js('await click(field("Save a copy in my Sent folder")); await until(() => field("IMAP server"));'
+          f' await fill("IMAP server", "127.0.0.1"); await fill("IMAP port", "{ui.imap.port}"); return true')
+    ui.shot("save a copy to sent")
+    ui.js('await click("Save"); await until(() => text().includes("Saved.")); return true')
+    settings = ui.file("vault.toml")
+    ui.check("save_to_sent = true" in settings and f"imap_port = {ui.imap.port}" in settings, settings)
+    ui.js('await click("Send a test email"); await until(() => text().includes("its copy is in your Sent folder"), 15000); return true')
+    copy = ui.imap.appended[-1] if ui.imap.appended else {}
+    mail = ui.smtp.mails[-1] if ui.smtp.mails else {}
+    msg_id = next((l for l in mail.get("data", "").splitlines() if l.lower().startswith("message-id:")), "?")
+    ui.check(copy.get("folder") == "Sent" and copy.get("flags") == "\\Seen", f"the copy in Sent, read: {copy.get('folder')} {copy.get('flags')}")
+    ui.check(msg_id in copy.get("message", ""), f"the same email as went: {msg_id}")
+    ui.shot("test email and its copy")
+
+    # MAIL-18: a folder the server hasn't: the email still goes, the copy says why it didn't.
+    ui.js('await fill("Sent folder", "Gone"); await click("Save"); await until(() => text().includes("Saved.")); return true')
+    before = len(ui.smtp.mails)
+    ui.js('await click("Send a test email"); await until(() => document.querySelector("[role=alert]"), 15000); return true')
+    ui.check(len(ui.smtp.mails) == before + 1, "the test email went")
+    ui.see("its copy wasn't saved to Sent", "No such folder")
+    ui.shot("copy not saved")
+
+    # Off again: the flows after this send without copies.
+    ui.js('await fill("Sent folder", ""); await click(field("Save a copy in my Sent folder")); await wait(150);'
+          ' await click("Save"); await until(() => text().includes("Saved.")); return true')
+    ui.check("save_to_sent" not in ui.file("vault.toml"), "off again")
+
+
 def in_dialog(button):
     """JS: clicks a button inside the open dialog (the top bar may have one with the same name),
     once it's enabled (Send waits for the PDF preview)."""
@@ -381,6 +415,7 @@ def invoice_pdf(ui):
 @flow
 def invoice_send(ui):
     # MAIL-03, MAIL-05: the email from the template, sent through the e2e mail server.
+    before = len(ui.smtp.mails)
     ui.js('await click("Send"); await until(() => field("Subject")?.value, 15000); return true')
     ui.see("Send this invoice", "It gets its number", "From Work, billing@example.com", "Send email", "I sent it myself")
     ui.shot("send email")
@@ -396,10 +431,10 @@ def invoice_send(ui):
     ui.js('await fill("Its number in the series", "38"); await wait(150);' + in_dialog("Send")
           + ' await until(() => text().includes("which the email didn\'t have yet")); await click("Email");'
           ' await until(() => field("Subject")?.value.includes("AS-38/2026")); return true')
-    ui.check(not ui.smtp.mails[1:], "no invoice email went before it had its number")
+    ui.check(len(ui.smtp.mails) == before, "no invoice email went before it had its number")
     ui.shot("number given, email filled in")
     ui.js(in_dialog("Send email") + ' await until(() => text().includes("Emailed to"), 15000); return true')
-    mail = ui.smtp.mails[-1] if len(ui.smtp.mails) > 1 else {}
+    mail = ui.smtp.mails[-1] if len(ui.smtp.mails) > before else {}
     data = mail.get("data", "")
     ui.check("accounts@example.co.uk" in " ".join(mail.get("to", [])), f"emailed to the client's contact: {mail.get('to')}")
     ui.check("AS-38/2026" in data and 'filename="as-38-2026.pdf"' in data, f"subject and the PDF in the email:\n{data[:1500]}")

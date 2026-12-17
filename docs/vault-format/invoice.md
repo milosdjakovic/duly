@@ -31,7 +31,7 @@
   currency can't. Sending it marks it sent with the number it has.
 
 ```toml
-format_version = 5
+format_version = 6
 number = "EX-37/2026"              # issued only
 kind = "invoice"                   # invoice | credit_note
 credits = ""                       # for credit notes: number of the invoice being corrected

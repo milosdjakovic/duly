@@ -6,7 +6,6 @@ use crate::email::secrets::Memory;
 use crate::invoices::{InvoiceFile, InvoiceSave};
 use crate::model::{Line, Period};
 use crate::pdf::tests::{NOW, day, sample};
-use crate::ports::Mailer;
 use crate::testing::Mailbox;
 
 const TODAY: &str = "2026-12-08";
@@ -58,8 +57,9 @@ fn week(vault: &Vault, client: &str, start: &str, end: &str) -> InvoiceFile {
 /// The mailer, as the app sends.
 fn mail(
     mailbox: &Mailbox,
-) -> impl Fn(&EmailAccount, &Outgoing) -> std::result::Result<String, String> + Sync + '_ {
-    move |a, e| mailbox.send(a, e).map_err(|e| e.to_string())
+) -> impl Fn(&EmailAccount, &Outgoing) -> std::result::Result<crate::email::Delivered, String> + Sync + '_
+{
+    move |a, e| crate::email::deliver(mailbox, a, e).map_err(|e| e.to_string())
 }
 
 fn message() -> EmailMessage {

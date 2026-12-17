@@ -161,7 +161,11 @@ pub fn check(code: &TaxCode) -> TaxCheck {
         ));
     }
     // Outside the scope of VAT (O) needs no stated reason: whether to print one is the company's call.
-    if rate == 0 && !matches!(category.as_str(), "S" | "O") && !said(&code.note) && !said(&code.exemption_code) {
+    if rate == 0
+        && !matches!(category.as_str(), "S" | "O")
+        && !said(&code.note)
+        && !said(&code.exemption_code)
+    {
         warnings.push(
             "Add the note printed on the invoice, or a reason code, so the invoice says why no VAT is charged."
                 .to_owned(),

@@ -3,6 +3,7 @@
 //! never depends on this crate.
 
 pub mod git;
+pub mod imap;
 pub mod keychain;
 pub mod smtp;
 #[cfg(test)]

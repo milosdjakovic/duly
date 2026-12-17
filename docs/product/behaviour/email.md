@@ -87,6 +87,23 @@ Then I see my sending accounts and my email templates, each in its own section; 
 the tab and Back brings both again; unsaved changes are asked about before I leave; there is no
 separate Email templates tab, and the palette's "Email templates" opens Email at its templates
 
+### MAIL-17 A copy in my Sent folder · auto
+Given an email account with "Save a copy to Sent" on
+When the app sends an invoice, several together, a reminder or a test email through it
+Then the same email is in the account's Sent folder, read; the folder is the one the server marks as
+Sent, else "Sent", or the one I named; the server is the SMTP one with imap. for smtp., port 993
+
+### MAIL-18 A copy that didn't save never undoes the send · auto
+Given the copy can't be saved (wrong server, no such folder, a refused sign-in)
+When an email goes
+Then the invoice is sent and recorded, and I'm told the copy didn't save and why; the test email
+says so too
+
+### MAIL-19 Gmail keeps its own copy · auto
+Given the Gmail preset
+When I add the account
+Then "Save a copy to Sent" stays off and says Gmail already saves one
+
 ### REMIND-01 What a reminder says · auto
 Given a sent invoice that isn't paid in full
 When I press "Send a reminder" on it

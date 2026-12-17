@@ -391,15 +391,18 @@
 		remindError = "";
 		const m = message ?? { to: [], cc: [], bcc: [], subject: "", body: "" };
 		try {
-			const file =
-				how === "email"
-					? await commands.sendReminder(path, m)
-					: await commands.remindByHand(path, m, how === "prepare");
-			show(file as InvoiceFile);
+			let copyProblem: string | null = null;
+			if (how === "email") {
+				const sent = await commands.sendReminder(path, m);
+				show(sent.file as InvoiceFile);
+				copyProblem = sent.copy_problem ?? null;
+			} else {
+				show((await commands.remindByHand(path, m, how === "prepare")) as InvoiceFile);
+			}
 			remindOpen = false;
 			notice =
 				how === "email"
-					? `Reminder sent to ${m.to.join(", ")}.`
+					? `Reminder sent to ${m.to.join(", ")}.${copyProblem ? ` ${copyProblem}` : ""}`
 					: "The reminder is kept in the invoice's history.";
 		} catch (e) {
 			remindError = errorText(e);
@@ -437,12 +440,14 @@
 		sendError = "";
 		try {
 			const r = await commands.sendInvoiceEmail(path, revision, first, expected, message);
-			if (r.kind === "issued") {
+			if (r.kind === "issued" || r.kind === "sent_no_copy") {
 				need = null;
 				confirmSend = false;
 				show(r.file as InvoiceFile);
 				onmoved(path);
 				notice = `Emailed to ${message.to.join(", ")}. Its PDF is saved in ${savedPdf ?? "the vault"}`;
+				// MAIL-18: sent; only its copy in Sent didn't save.
+				if (r.kind === "sent_no_copy") notice += `. ${r.message}`;
 			} else if (r.kind === "needs") {
 				ask(r.need as Need, (f) => sendEmail(message, f));
 			} else if (r.kind === "not_sent") {

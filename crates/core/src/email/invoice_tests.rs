@@ -291,14 +291,15 @@ fn send_email(
         Prepared::Go(r) => r,
         Prepared::Stop(s) => return s,
     };
-    match mailer.send(&ready.account, &ready.email) {
-        Ok(id) => send::record(
+    match super::deliver(mailer, &ready.account, &ready.email) {
+        Ok(d) => send::record(
             vault,
             &ready,
-            &id,
+            &d.id,
             crate::pdf::tests::NOW,
             day("2026-12-08"),
         )
+        .map(|r| send::with_copy(r, d.copy_problem))
         .unwrap(),
         Err(e) => send::not_sent(vault, &ready.path, day("2026-12-08"), e.to_string()).unwrap(),
     }
@@ -389,6 +390,102 @@ fn send_email_numbers_saves_the_pdf_emails_it_and_records_it() {
         mails[0].html.is_some() && !mails[0].text.is_empty(),
         "HTML and plain text"
     );
+}
+
+/// The local account, saving copies to Sent.
+fn saving_copies(dir: &std::path::Path) {
+    local_account(dir, 2525);
+    let p = dir.join("vault.toml");
+    let text = fs::read_to_string(&p).unwrap() + "save_to_sent = true\n";
+    fs::write(p, text).unwrap(); // allow-direct-write
+}
+
+// scenario: MAIL-17
+#[test]
+fn an_account_that_saves_copies_puts_the_email_as_it_went_in_sent() {
+    let server = Mailbox::default();
+    let (dir, vault) = sample();
+    saving_copies(dir.path());
+    let file = draft(&vault);
+    let crate::invoices::IssueResult::Issued { file: sent } = send_email(
+        &server,
+        &vault,
+        dir.path(),
+        &file,
+        Some("AS-38/2026"),
+        &message(),
+    ) else {
+        panic!("not sent");
+    };
+    let copies = server.copies.lock().unwrap().clone();
+    assert_eq!(copies.len(), 1);
+    assert_eq!(copies[0].0, "work");
+    let copy = String::from_utf8(copies[0].1.clone()).unwrap();
+    let emailed = sent
+        .invoice
+        .history
+        .iter()
+        .find(|h| h.event == "emailed")
+        .unwrap();
+    let id = emailed
+        .detail
+        .as_deref()
+        .unwrap()
+        .rsplit("Message-ID ")
+        .next()
+        .unwrap();
+    assert!(
+        copy.contains(&format!("Message-ID: {id}")),
+        "the same email: {copy}"
+    );
+
+    // Without the setting, no copy.
+    let quiet = Mailbox::default();
+    let (dir, vault) = sample();
+    local_account(dir.path(), 2525);
+    let file = draft(&vault);
+    send_email(
+        &quiet,
+        &vault,
+        dir.path(),
+        &file,
+        Some("AS-38/2026"),
+        &message(),
+    );
+    assert_eq!(quiet.emails().len(), 1);
+    assert!(quiet.copies.lock().unwrap().is_empty());
+}
+
+// scenario: MAIL-18
+#[test]
+fn a_copy_that_didnt_save_leaves_the_invoice_sent_and_says_why() {
+    let server = Mailbox {
+        refuse_copy: true,
+        ..Mailbox::default()
+    };
+    let (dir, vault) = sample();
+    saving_copies(dir.path());
+    let file = draft(&vault);
+    let crate::invoices::IssueResult::SentNoCopy {
+        file: sent,
+        message: why,
+    } = send_email(
+        &server,
+        &vault,
+        dir.path(),
+        &file,
+        Some("AS-38/2026"),
+        &message(),
+    )
+    else {
+        panic!("expected sent without a copy");
+    };
+    assert_eq!(sent.invoice.status, "sent");
+    assert!(
+        why.starts_with("The email went, but its copy wasn't saved to Sent:"),
+        "{why}"
+    );
+    assert!(why.contains("Invalid credentials"), "{why}");
 }
 
 // scenario: MAIL-06
@@ -700,7 +797,7 @@ fn remind(
 ) -> crate::vault::Result<String> {
     let secrets = Memory::default();
     let ready = super::reminder::prepare(vault, &secrets, path, message, day("2026-12-30"))?;
-    let id = mailer.send(&ready.account, &ready.email)?;
+    let id = super::deliver(mailer, &ready.account, &ready.email)?.id;
     super::reminder::record(vault, path, &ready.email, &id, "2026-12-30T10:00:00+01:00")?;
     Ok(id)
 }

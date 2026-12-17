@@ -1,8 +1,8 @@
-# Vault format (v5)
+# Vault format (v6)
 
-Status: **v5** (#14: a company's PDF paper, and the paper an issued invoice was printed on). Read
-and written by `crates/core/src/vault/`; samples: `fixtures/vaults/v5-sample/` (current),
-`v4-sample/`, `v3-sample/`, `v2-sample/` and `v1-sample/` (migrated in tests).
+Status: **v6** (#13: an email account can save a copy of what it sends to its Sent folder). Read
+and written by `crates/core/src/vault/`; samples: `fixtures/vaults/v6-sample/` (current),
+`v5-sample/`, `v4-sample/`, `v3-sample/`, `v2-sample/` and `v1-sample/` (migrated in tests).
 Record types beyond `vault.toml` are still drafts until their feature lands (F005+). Every change to
 an implemented record needs a `format_version` bump, a migration and a new fixture vault.
 
@@ -26,7 +26,7 @@ attachments/<invoice-number-slug>/…          optional files linked from invoic
 ```
 
 ## General rules for every file
-- TOML, UTF-8, `format_version = 5` at the top. A file without it is read as version 1.
+- TOML, UTF-8, `format_version = 6` at the top. A file without it is read as version 1.
 - Any key Duly doesn't know stays attached to the record or list item it's in, and is written back
   with it, also when the item is renamed, moved or edited (decision 0013). Deleting an item in Duly
   deletes its unknown keys too. Comments are kept by the merge rules in `architecture/storage.md`.
@@ -39,7 +39,7 @@ attachments/<invoice-number-slug>/…          optional files linked from invoic
 
 ## vault.toml
 ```toml
-format_version = 5
+format_version = 6
 name = "My invoices"
 default_identity = "acme-studio"
 date_format = "DD/MM/YYYY"          # default for placeholders; clients can override
@@ -70,6 +70,10 @@ port = 587
 security = "starttls"               # starttls | tls | none (only for a server on this computer)
 username = "billing@example.com"    # optional; none = email
 bcc_self = true                     # optional: a copy of every invoice email to `email`
+save_to_sent = true                 # optional, v6: append each email sent to the Sent folder (IMAP)
+imap_host = "imap.gmail.com"        # optional, v6; none = `host` with smtp. changed to imap.
+imap_port = 993                     # optional, v6; none = 993, always over TLS
+sent_folder = "Sent"                # optional, v6; none = the folder the server marks as Sent, else "Sent"
 # The password is never here: it's in the OS keychain (service "Duly SMTP", user <username>@<host>).
 ```
 
@@ -89,3 +93,7 @@ bcc_self = true                     # optional: a copy of every invoice email to
 - **v5** (#14): a company may have `paper` (`a4`, `us-letter`), and an issued invoice's snapshot
   records the `paper` it was issued on. A v4 file reads unchanged, on A4, as every PDF before v5
   was; a hand-typed company `paper` that isn't text is kept as `paper_v4`.
+- **v6** (#13): an email account may have `save_to_sent`, `imap_host`, `imap_port` and
+  `sent_folder`. A v5 account reads unchanged and saves no copies; a hand-typed one of these keys
+  of another type is kept as `<key>_v5`. The copy uses the account's user name and keychain
+  password.

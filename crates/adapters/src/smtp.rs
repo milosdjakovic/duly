@@ -13,7 +13,7 @@ use lettre::{Message, SmtpTransport, Transport};
 use duly_core::email::fail;
 use duly_core::email::outgoing::{LOCAL_HOSTS, Outgoing};
 use duly_core::model::EmailAccount;
-use duly_core::ports::{Mailer, Secrets};
+use duly_core::ports::{Mailer, Secrets, Sent};
 use duly_core::vault::Result;
 
 /// `"Name <a@b.c>"` or `"a@b.c"`; a newline can never get in.
@@ -103,13 +103,19 @@ pub struct SmtpMailer {
 }
 
 impl Mailer for SmtpMailer {
-    fn send(&self, account: &EmailAccount, email: &Outgoing) -> Result<String> {
+    fn send(&self, account: &EmailAccount, email: &Outgoing) -> Result<Sent> {
         deliver(account, self.secrets.as_ref(), email)
+    }
+
+    fn save_copy(&self, account: &EmailAccount, message: &[u8]) -> Result<()> {
+        let password = self.secrets.get(&duly_core::email::secrets::key(account))?;
+        crate::imap::save_copy(account, password.as_deref(), message)
     }
 }
 
-/// Builds `email` and sends it through `account` with its saved password; returns its Message-ID.
-pub fn deliver(account: &EmailAccount, secrets: &dyn Secrets, email: &Outgoing) -> Result<String> {
+/// Builds `email` and sends it through `account` with its saved password: its Message-ID, and
+/// the message as it went.
+pub fn deliver(account: &EmailAccount, secrets: &dyn Secrets, email: &Outgoing) -> Result<Sent> {
     let password = secrets.get(&duly_core::email::secrets::key(account))?;
     if password.is_none() && account.security != "none" {
         return Err(fail(format!(
@@ -119,7 +125,10 @@ pub fn deliver(account: &EmailAccount, secrets: &dyn Secrets, email: &Outgoing) 
     }
     let (message, id) = build(email)?;
     send(account, password.as_deref(), &message)?;
-    Ok(id)
+    Ok(Sent {
+        id,
+        message: message.formatted(),
+    })
 }
 
 /// Sends `message` through `account`. Blocks until the server answers (30 s at most per step).

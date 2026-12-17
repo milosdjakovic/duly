@@ -160,3 +160,47 @@ fn a_senders_name_never_breaks_the_from_address() {
         super::outgoing::check_mailbox(&accounts::from(&local(1), Some("Back\\slash\\"))).is_ok()
     );
 }
+
+// scenario: MAIL-19
+#[test]
+fn gmail_saves_its_own_copy_so_its_preset_says_so() {
+    let saves: Vec<(String, bool)> = crate::email::accounts::presets()
+        .into_iter()
+        .map(|p| (p.id, p.saves_sent))
+        .collect();
+    assert!(saves.contains(&("gmail".into(), true)));
+    assert!(
+        saves
+            .iter()
+            .filter(|(id, _)| id != "gmail")
+            .all(|(_, s)| !s)
+    );
+}
+
+// scenario: MAIL-17
+#[test]
+fn the_imap_server_is_the_smtp_one_unless_named() {
+    let a = EmailAccount {
+        host: "smtp.example.com".into(),
+        ..EmailAccount::default()
+    };
+    assert_eq!(
+        (a.imap_host(), a.imap_port()),
+        ("imap.example.com".into(), 993)
+    );
+    let own = EmailAccount {
+        imap_host: Some(" mail.example.com ".into()),
+        imap_port: Some(143),
+        ..a.clone()
+    };
+    assert_eq!(
+        (own.imap_host(), own.imap_port()),
+        ("mail.example.com".into(), 143)
+    );
+    let plain = EmailAccount {
+        host: "127.0.0.1".into(),
+        ..EmailAccount::default()
+    };
+    assert_eq!(plain.imap_host(), "127.0.0.1");
+    assert_eq!(a.sent_folder(), None);
+}

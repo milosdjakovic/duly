@@ -26,7 +26,7 @@ impl Fixture {
     fn sample(&self) {
         let text = fs::read_to_string(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../fixtures/vaults/v5-sample/tax.toml"),
+                .join("../../fixtures/vaults/v6-sample/tax.toml"),
         )
         .unwrap();
         self.put("tax.toml", &text);
@@ -496,12 +496,18 @@ fn limits_come_preset_by_the_company_s_country() {
 // scenario: TAX-20
 #[test]
 fn the_vat_switch_names_its_codes_for_a_serbian_company() {
-    let switch = presets(Some("rs")).vat_switch.expect("Serbia has a VAT switch");
+    let switch = presets(Some("rs"))
+        .vat_switch
+        .expect("Serbia has a VAT switch");
     assert_eq!(switch.off, "rs-not-vat-registered");
     assert_eq!(switch.home, "rs-standard");
     assert_eq!(switch.abroad, "rs-services-abroad");
     // Each names a preset offered with it, so the form can copy a missing one.
-    let ids: Vec<String> = presets(Some("RS")).codes.into_iter().map(|p| p.code.id).collect();
+    let ids: Vec<String> = presets(Some("RS"))
+        .codes
+        .into_iter()
+        .map(|p| p.code.id)
+        .collect();
     for id in [&switch.off, &switch.home, &switch.abroad] {
         assert!(ids.contains(id), "{id}");
     }
@@ -516,7 +522,9 @@ fn the_vat_switch_names_its_codes_for_a_serbian_company() {
 fn off_gives_every_client_the_off_code_and_on_splits_home_and_abroad() {
     let switch = presets(Some("RS")).vat_switch.unwrap();
     let file = TaxFile {
-        codes: [&switch.off, &switch.home, &switch.abroad].map(|id| preset(id)).to_vec(),
+        codes: [&switch.off, &switch.home, &switch.abroad]
+            .map(|id| preset(id))
+            .to_vec(),
         ..Default::default()
     };
     let rows = |tax: &str, abroad: Option<&str>| -> Vec<(Option<String>, Option<String>)> {
