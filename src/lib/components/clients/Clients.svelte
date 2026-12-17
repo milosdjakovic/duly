@@ -4,7 +4,15 @@
 -->
 <script lang="ts">
 	import { onMount } from "svelte";
-	import { commands, errorText, onVaultChanged, touches, type ClientCard } from "$lib/api";
+	import {
+		commands,
+		errorText,
+		onVaultChanged,
+		pickFolder,
+		touches,
+		type ClientCard,
+		type StatementFrom,
+	} from "$lib/api";
 	import { Button, Dialog, Loading } from "$lib/ui";
 	import { NEW } from "../history.svelte";
 	import { useShell } from "../shell.svelte";
@@ -88,6 +96,36 @@
 		}
 	}
 
+	let saved = $state("");
+	/** A client owing to two of my companies: which one the statement is from. */
+	let choosing = $state<{ slug: string; name: string; from: StatementFrom[] } | null>(null);
+
+	/** A client's statement (#9): what they still owe, as a PDF in a folder I pick. */
+	async function statement(slug: string) {
+		error = "";
+		saved = "";
+		const name = cards?.find((c) => c.slug === slug)?.name ?? slug;
+		try {
+			const from = await commands.statementCompanies(slug);
+			if (from.length === 0) saved = `${name} owes nothing: there's no statement to make.`;
+			else if (from.length === 1) await saveStatement(slug, from[0].identity);
+			else choosing = { slug, name, from };
+		} catch (e) {
+			error = errorText(e);
+		}
+	}
+
+	async function saveStatement(slug: string, identity: string) {
+		choosing = null;
+		try {
+			const folder = await pickFolder("Save the statement in");
+			if (!folder) return;
+			saved = `Saved ${await commands.saveStatement(slug, identity, folder)}`;
+		} catch (e) {
+			error = errorText(e);
+		}
+	}
+
 	async function reveal(slug: string) {
 		try {
 			await commands.revealClient(slug);
@@ -162,6 +200,9 @@
 			{error}
 		</p>
 	{/if}
+	{#if saved && view.kind === "list"}
+		<p role="status" class="rounded-md border border-border bg-muted p-3 text-sm">{saved}</p>
+	{/if}
 	{#if view.kind === "edit"}
 		{#key view.key}
 			<ClientForm
@@ -185,6 +226,7 @@
 				onadd={() => edit(null)}
 				onreveal={reveal}
 				onnewinvoice={newInvoice}
+				onstatement={statement}
 			/>
 		{:else if !error}
 			<Loading />
@@ -202,4 +244,22 @@
 		<Button variant="secondary" onclick={() => reply(true)}>Don't save</Button>
 		<Button onclick={saveAndLeave}>Save</Button>
 	{/snippet}
+</Dialog>
+
+<Dialog
+	open={choosing !== null}
+	title={`Statement for ${choosing?.name ?? ""}`}
+	description="They owe to more than one of your companies: a statement is from one."
+	onclose={() => (choosing = null)}
+>
+	<div class="flex flex-col items-start gap-2">
+		{#each choosing?.from ?? [] as f (f.identity)}
+			<Button
+				variant="secondary"
+				onclick={() => choosing && saveStatement(choosing.slug, f.identity)}
+			>
+				From {f.name}
+			</Button>
+		{/each}
+	</div>
 </Dialog>

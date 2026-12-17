@@ -832,6 +832,37 @@ pub async fn export_invoices_csv(
     save_new(&folder, &format!("invoices {from} to {to}"), &csv)
 }
 
+/// The companies a client still owes to: one statement each (#9).
+#[tauri::command]
+#[specta::specta]
+pub async fn statement_companies(
+    state: AppState<'_>,
+    client: String,
+) -> Result<Vec<crate::pdf::statement::StatementFrom>> {
+    crate::pdf::statement::companies(&lock(&state).records()?, &client, today())
+}
+
+/// A client's statement from one company as a PDF in `folder` (#9). Returns its path.
+#[tauri::command]
+#[specta::specta]
+pub async fn save_statement(
+    state: AppState<'_>,
+    client: String,
+    identity: String,
+    folder: String,
+) -> Result<String> {
+    let vault = lock(&state).records()?;
+    let today = today();
+    let bytes = tauri::async_runtime::spawn_blocking(move || {
+        crate::pdf::statement::pdf(&vault, &client, &identity, today).map(|b| (b, client))
+    })
+    .await
+    .map_err(|e| crate::email::fail(e.to_string()))?;
+    let (bytes, client) = bytes?;
+    let name = crate::pdf::statement::file_name(&client, today);
+    save_new_file(&folder, name.trim_end_matches(".pdf"), "pdf", &bytes)
+}
+
 /// The PDFs of sent invoices issued from `from` to `to`, into `folder` (F017).
 #[tauri::command]
 #[specta::specta]
@@ -1688,14 +1719,19 @@ pub async fn export_report_csv(
 
 /// Writes `text` as `<stem>.csv` in `folder`, numbering the name when one is there.
 fn save_new(folder: &str, stem: &str, text: &str) -> Result<String> {
+    save_new_file(folder, stem, "csv", text.as_bytes())
+}
+
+/// `bytes` as `<stem>.<ext>` in `folder`, or `<stem> (2).<ext>` and on when that exists.
+fn save_new_file(folder: &str, stem: &str, ext: &str, bytes: &[u8]) -> Result<String> {
     let dir = std::path::Path::new(folder);
-    let mut target = dir.join(format!("{stem}.csv"));
+    let mut target = dir.join(format!("{stem}.{ext}"));
     let mut n = 2;
     while target.exists() {
-        target = dir.join(format!("{stem} ({n}).csv"));
+        target = dir.join(format!("{stem} ({n}).{ext}"));
         n += 1;
     }
-    crate::vault::atomic_write(&target, text.as_bytes()).map_err(|e| VaultError::Io {
+    crate::vault::atomic_write(&target, bytes).map_err(|e| VaultError::Io {
         path: target.display().to_string(),
         message: e.to_string(),
     })?;

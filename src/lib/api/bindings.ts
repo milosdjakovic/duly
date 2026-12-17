@@ -169,6 +169,10 @@ export const commands = {
 	exportInvoicesCsv: (from: string, to: string, folder: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("export_invoices_csv", { from, to, folder }, options),
 	/**  The PDFs of sent invoices issued from `from` to `to`, into `folder` (F017). */
 	exportPdfs: (from: string, to: string, folder: string, options?: InvokeOptions) => __TAURI_INVOKE<PdfsExported>("export_pdfs", { from, to, folder }, options),
+	/**  The companies a client still owes to: one statement each (#9). */
+	statementCompanies: (client: string, options?: InvokeOptions) => __TAURI_INVOKE<StatementFrom[]>("statement_companies", { client }, options),
+	/**  A client's statement from one company as a PDF in `folder` (#9). Returns its path. */
+	saveStatement: (client: string, identity: string, folder: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("save_statement", { client, identity, folder }, options),
 	/**  The open vault as a zip in `folder` (F017). Returns the zip's path. */
 	backupVault: (folder: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("backup_vault", { folder }, options),
 	/**  Unpacks a backup into an empty `folder` and opens it as the vault (F017). */
@@ -3139,6 +3143,12 @@ export type Snapshot_Serialize = {
 	to: Party_Serialize,
 	/**  The paper it was issued on (v5); none = A4, as every invoice before v5 was. */
 	paper?: string,
+};
+
+/**  A company a client owes to: one statement each. */
+export type StatementFrom = {
+	identity: string,
+	name: string,
 };
 
 /**  Everything the welcome and settings screens show. */

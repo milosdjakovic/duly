@@ -40,19 +40,31 @@
 		label="Show Duly in the menu bar"
 		description="Its menu says what's due. Closing the window keeps Duly running there."
 		checked={tray}
-		onchange={(on) => save(() => (tray = on), () => (tray = !on))}
+		onchange={(on) =>
+			save(
+				() => (tray = on),
+				() => (tray = !on),
+			)}
 	/>
 	<Switch
 		label="Open at login"
 		description="With the menu bar icon on, Duly opens there, without a window."
 		checked={atLogin}
-		onchange={(on) => save(() => (atLogin = on), () => (atLogin = !on))}
+		onchange={(on) =>
+			save(
+				() => (atLogin = on),
+				() => (atLogin = !on),
+			)}
 	/>
 	<Switch
 		label="Notify me once a day about what's due"
 		description="From 9:00, while Duly is running: invoices late or due this week, periods to bill, drafts to send. It only tells you; nothing is sent by itself."
 		checked={daily}
-		onchange={(on) => save(() => (daily = on), () => (daily = !on))}
+		onchange={(on) =>
+			save(
+				() => (daily = on),
+				() => (daily = !on),
+			)}
 	/>
 	{#if error}
 		<p role="alert" class="text-sm text-destructive">{error}</p>

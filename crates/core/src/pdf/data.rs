@@ -233,7 +233,7 @@ fn block(b: &InvoiceBlock) -> Block {
 }
 
 /// The client's date format and language, else the vault's (as placeholders do).
-fn date_style(settings: &VaultSettings, client: Option<&Client>) -> (String, String) {
+pub(super) fn date_style(settings: &VaultSettings, client: Option<&Client>) -> (String, String) {
     let pick = |own: Option<&Option<String>>, vault: &Option<String>, fallback: &str| {
         own.and_then(|v| v.as_deref())
             .or(vault.as_deref())

@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
 	import type { ClientCard } from "$lib/api";
-	import { FilePlus, FolderOpen, Pencil } from "@lucide/svelte";
+	import { FilePlus, FileText, FolderOpen, Pencil } from "@lucide/svelte";
 	import { Button } from "$lib/ui";
 	import PaneHelp from "../record/PaneHelp.svelte";
 	import { countryName } from "$lib/data/countries";
@@ -19,6 +19,7 @@
 		onadd,
 		onreveal,
 		onnewinvoice,
+		onstatement,
 	}: {
 		cards: ClientCard[];
 		onopen: (slug: string) => void;
@@ -26,15 +27,18 @@
 		onreveal: (slug: string) => void;
 		/** Makes a draft invoice for this client and opens it. */
 		onnewinvoice: (slug: string) => void;
+		/** Saves what this client still owes as a PDF (#9). */
+		onstatement: (slug: string) => void;
 	} = $props();
-
 
 	const place = (c: ClientCard) =>
 		[c.country ? countryName(c.country) : "", c.currency ?? ""].filter(Boolean).join(" · ");
-
 </script>
 
-<PaneHelp about="About clients" text="A client is someone you invoice. It holds their name, address and tax numbers, who gets the invoice email, and anything that differs from your usual invoices." />
+<PaneHelp
+	about="About clients"
+	text="A client is someone you invoice. It holds their name, address and tax numbers, who gets the invoice email, and anything that differs from your usual invoices."
+/>
 {#if cards.length === 0}
 	<div class="flex flex-col items-start gap-4">
 		<p class="text-sm text-muted-foreground">No clients yet.</p>
@@ -63,6 +67,7 @@
 					main={{ label: "Edit", icon: Pencil, onclick: () => onopen(card.slug) }}
 					more={[
 						{ label: "New invoice", icon: FilePlus, onselect: () => onnewinvoice(card.slug) },
+						{ label: "Statement PDF", icon: FileText, onselect: () => onstatement(card.slug) },
 						{ label: revealLabel, icon: FolderOpen, onselect: () => onreveal(card.slug) },
 					]}
 				>

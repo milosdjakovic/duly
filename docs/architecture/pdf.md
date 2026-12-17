@@ -71,6 +71,17 @@ upgrade is a template-compatibility change.
 - The default template sets its page from `paper`. A template copied into the vault before it had
   `paper` keeps the size it names.
 
+## Client statement (#9)
+- `pdf/statement.rs`: a client's sent invoices with something still owed (not drafts, not credit
+  notes), from one of the user's companies, the earliest due first. `companies` lists the companies a
+  client owes to, one statement each.
+- Template: `templates/pdf/statement.typ` in the vault, else the app's `pdf/statement.typ`.
+- Data (`version` 1): `paper`, `date`, `from`, `to`, `logo` and `payment` as the latest open
+  invoice printed them; `rows` [{number, issue_date, due_date, total, owed, currency, late ("64
+  days" or none)}]; `totals` [{currency, owed, late (or none)}]. Dates in the client's date format.
+- Saved by the Clients list's Statement PDF into a folder the user picks, as
+  `statement <client> <date>.pdf`, never replacing a file there.
+
 ## Testing
 `crates/core/src/pdf/tests.rs` renders fixture invoices and checks the page text and page count.
 `DULY_PDF_OUT=<folder> cargo test pdf::` also writes the PDFs and PNG pages there to look at;
