@@ -22,7 +22,7 @@ source = "preset; confirm with accountant"   # who confirmed the wording; not pr
 id = "rs-services-abroad"
 label = "No Serbian VAT: services to a foreign client"
 category = "O"
-note = "VAT not charged: place of supply outside Serbia (Article 12(4), Serbian VAT Law)."
+note = "VAT not charged: place of supply outside Serbia (Article 12(4), Serbian VAT Law)."   # yours to write; the preset has none
 counts_toward_threshold = false        # default true; see "Registration threshold" below
 [codes.when]                           # optional: use this code automatically
 not_countries = ["RS"]                 # client country not in the list, or unknown
@@ -51,7 +51,8 @@ countries = ["RS"]
 | `L`, `M` | Canary Islands, Ceuta and Melilla | any |
 
 Validation (warnings in the editor, never silent changes): `S` needs a rate above 0; every other
-category except `L`/`M` needs rate 0 and should have a `note` or `exemption_code`.
+category except `L`/`M` needs rate 0, and should have a `note` or `exemption_code` except `O`
+(outside the scope), where printing a reason is the company's choice.
 
 ## Which code a line gets
 Most specific wins (decision 0020):
@@ -90,7 +91,8 @@ The PDF prints the summary in detailed mode and the notes of the codes used in b
 ## Presets (shipped with the app; starting points, not legal advice)
 By the company's country, plus ones for any country. Serbia: `rs-not-vat-registered`,
 `rs-services-abroad` (not counted toward the threshold), `rs-standard` (20 %), `rs-reduced` (10 %),
-and the 8,000,000 RSD threshold over any 12 months. Their notes are in English only. The company
+and the 8,000,000 RSD threshold over any 12 months. Their notes are in English only;
+`rs-services-abroad` has none, for the company to write in its own words. The company
 form's "In the VAT system" switch uses three of them (decision 2026-12-17-1249): off,
 `rs-not-vat-registered` for every client; on, `rs-standard` at home and `rs-services-abroad` abroad.
 It writes only the company's `tax` and `tax_abroad`, copying a missing code here first; the note

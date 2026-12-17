@@ -182,6 +182,12 @@ fn category_rate_and_note_that_disagree_are_warned_about() {
         ..Default::default()
     };
     assert!(check(&no_reason).warnings[0].contains("why no VAT"));
+    // Outside the scope of VAT (O): the note is optional, so none is no warning.
+    let outside_without_note = TaxCode {
+        category: "O".into(),
+        ..no_reason.clone()
+    };
+    assert!(check(&outside_without_note).warnings.is_empty());
     let with_code = TaxCode {
         exemption_code: Some("VATEX-EU-132".into()),
         ..no_reason
@@ -536,8 +542,6 @@ fn the_serbian_presets_speak_english_only() {
         preset("rs-not-vat-registered").note.as_deref(),
         Some("Not registered for VAT.")
     );
-    assert_eq!(
-        preset("rs-services-abroad").note.as_deref(),
-        Some("VAT not charged: place of supply outside Serbia (Article 12(4), Serbian VAT Law).")
-    );
+    // In the VAT system, the reason for no VAT abroad is the company's to write (TAX-21).
+    assert_eq!(preset("rs-services-abroad").note, None);
 }

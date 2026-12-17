@@ -131,6 +131,6 @@ prints nothing
 ### TAX-22 Serbian presets in English · auto
 Given the Serbian presets
 When I add "Not in the VAT system" or "services to a foreign client"
-Then their notes are English only, "Not registered for VAT." and "VAT not charged: place of supply
-outside Serbia (Article 12(4), Serbian VAT Law)."
+Then "Not in the VAT system" says "Not registered for VAT.", in English only; "services to a foreign
+client" has no note: in the VAT system, I write the reason my accountant gives, or leave it empty
 

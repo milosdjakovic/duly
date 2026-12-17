@@ -160,7 +160,8 @@ pub fn check(code: &TaxCode) -> TaxCheck {
             "Category {category} charges no VAT, so the rate should be 0 %."
         ));
     }
-    if rate == 0 && category != "S" && !said(&code.note) && !said(&code.exemption_code) {
+    // Outside the scope of VAT (O) needs no stated reason: whether to print one is the company's call.
+    if rate == 0 && !matches!(category.as_str(), "S" | "O") && !said(&code.note) && !said(&code.exemption_code) {
         warnings.push(
             "Add the note printed on the invoice, or a reason code, so the invoice says why no VAT is charged."
                 .to_owned(),
@@ -445,7 +446,7 @@ fn all_presets() -> Vec<TaxPreset> {
                     "No Serbian VAT: services to a foreign client",
                     "O",
                     0,
-                    "VAT not charged: place of supply outside Serbia (Article 12(4), Serbian VAT Law).",
+                    "",
                 )
             },
         },

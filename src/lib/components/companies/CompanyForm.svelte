@@ -810,7 +810,9 @@
 						value={noteText}
 						oninput={(e: Event) =>
 							(notes[noteCode.id] = (e.currentTarget as HTMLTextAreaElement).value)}
-						description="Saved with the company, in the tax code {noteCode.label}, which every company using it shares."
+						description={vatOn
+							? `Optional: why no VAT is charged abroad, as your accountant words it. Saved in the tax code ${noteCode.label}, which every company using it shares.`
+							: `Optional. Saved in the tax code ${noteCode.label}, which every company using it shares.`}
 					/>
 				{/if}
 			{/if}
