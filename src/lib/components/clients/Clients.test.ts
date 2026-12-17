@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
+	pickFolder: vi.fn(),
 	changed: null as ((paths: string[]) => void) | null,
 	onVaultChanged: (fn: (paths: string[]) => void) => {
 		api.changed = fn;
@@ -26,6 +27,8 @@ const api = vi.hoisted(() => ({
 		deleteClient: vi.fn(),
 		clientOptions: vi.fn(),
 		revealClient: vi.fn(),
+		statementCompanies: vi.fn(),
+		saveStatement: vi.fn(),
 	},
 }));
 vi.mock("$lib/api", async (importOriginal) => ({ ...(await importOriginal<object>()), ...api }));
@@ -72,7 +75,6 @@ async function saveWhenReady(call: { mock: { calls: unknown[] } }) {
 	await fireEvent.click(save());
 	await waitFor(() => expect(call.mock.calls.length).toBeGreaterThan(0));
 }
-
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -524,5 +526,63 @@ describe("Leaving and outside changes", () => {
 	it("opens a file with the same tag twice", async () => {
 		await openExample({ name: "Example", tags: ["eu", "eu"] });
 		expect(screen.getAllByText("eu")).toHaveLength(2);
+	});
+});
+
+describe("A client's statement", () => {
+	async function statement(name: string) {
+		render(Harness);
+		const trigger = await screen.findByRole("button", { name: `More for ${name}` });
+		await fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
+		await fireEvent.pointerUp(trigger, { button: 0, pointerType: "mouse" });
+		await fireEvent.click(await screen.findByRole("menuitem", { name: "Statement PDF" }));
+	}
+
+	// scenario: PAY-16
+	it("saves the statement into the folder I pick and says where", async () => {
+		api.commands.listClients.mockResolvedValue([card("example", "Example Ltd")]);
+		api.commands.statementCompanies.mockResolvedValue([{ identity: "acme", name: "ACME DOO" }]);
+		api.pickFolder.mockResolvedValue("/Users/me/Statements");
+		api.commands.saveStatement.mockResolvedValue(
+			"/Users/me/Statements/statement example 2026-12-08.pdf",
+		);
+		await statement("Example Ltd");
+		await waitFor(() =>
+			expect(api.commands.saveStatement).toHaveBeenCalledWith(
+				"example",
+				"acme",
+				"/Users/me/Statements",
+			),
+		);
+		expect(
+			await screen.findByText("Saved /Users/me/Statements/statement example 2026-12-08.pdf"),
+		).toBeTruthy();
+	});
+
+	it("asks which company when the client owes to two", async () => {
+		api.commands.listClients.mockResolvedValue([card("example", "Example Ltd")]);
+		api.commands.statementCompanies.mockResolvedValue([
+			{ identity: "acme", name: "ACME DOO" },
+			{ identity: "beta", name: "BETA LLC" },
+		]);
+		api.pickFolder.mockResolvedValue("/tmp/out");
+		api.commands.saveStatement.mockResolvedValue("/tmp/out/s.pdf");
+		await statement("Example Ltd");
+		const dialog = await screen.findByRole("dialog", { name: "Statement for Example Ltd" });
+		await fireEvent.click(within(dialog).getByRole("button", { name: "From BETA LLC" }));
+		await waitFor(() =>
+			expect(api.commands.saveStatement).toHaveBeenCalledWith("example", "beta", "/tmp/out"),
+		);
+	});
+
+	it("says when the client owes nothing, with no PDF", async () => {
+		api.commands.listClients.mockResolvedValue([card("example", "Example Ltd")]);
+		api.commands.statementCompanies.mockResolvedValue([]);
+		await statement("Example Ltd");
+		expect(
+			await screen.findByText("Example Ltd owes nothing: there's no statement to make."),
+		).toBeTruthy();
+		expect(api.pickFolder).not.toHaveBeenCalled();
+		expect(api.commands.saveStatement).not.toHaveBeenCalled();
 	});
 });

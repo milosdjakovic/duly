@@ -68,3 +68,27 @@ makes it Paid; cancelling or unlocking the credit note makes it owed again
 Given a credit note correcting XT-12/2026
 When its PDF is made
 Then it's titled Credit note, names XT-12/2026 as the invoice it corrects, and has no due date
+
+### PAY-13 A client's statement lists what they still owe · auto
+Given a client with an invoice late, one paid in part, one paid, a draft and a credit note
+When I make their statement on 8 December
+Then the PDF lists the late and the part-paid invoices, the earliest due first, each with its
+issue and due date, total, what is still owed and how many days late; then what is owed in all and
+of that what is late; not the paid one, the draft or the credit note
+
+### PAY-14 A statement is from one company · auto
+Given a client with open invoices from two of my companies
+When I ask which statements there are
+Then there is one per company, each listing only that company's invoices with its details
+
+### PAY-15 My own statement template is used when the vault has one · auto
+Given `templates/pdf/statement.typ` in the vault
+When I make a statement
+Then the PDF is made from it, not from the app's
+
+### PAY-16 Statement PDF from a client's menu · auto
+Given a client with open invoices
+When I choose Statement PDF in the client's menu and pick a folder
+Then the statement is saved there and the app says where; a client with nothing open says so
+instead of an empty PDF
+

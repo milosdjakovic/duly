@@ -1,0 +1,1 @@
+Added: a client statement PDF, from a client's menu on Clients: every sent invoice they still owe on, with due dates, days late and the total, from one of your companies. templates/pdf/statement.typ in the vault replaces its template.

@@ -482,6 +482,29 @@ def invoice_sent_pdf(ui):
     ui.check(again.get("kind") == "exists", f"a file there is not replaced: {again}")
 
 
+@flow
+def client_statement(ui):
+    # PAY-16: a client's ⋮ menu has Statement PDF. The native folder picker can't be driven, so
+    # the save command is called as the picker's answer would.
+    go(ui, "Clients")
+    ui.js('const t = button("More for EXAMPLE TECHNOLOGIES LTD");'
+          ' t.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerType: "mouse" }));'
+          ' t.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerType: "mouse" }));'
+          ' await until(() => [...document.querySelectorAll("[role=menuitem]")].some((m) => m.textContent.includes("Statement PDF")));'
+          ' return true')
+    ui.shot("client menu with statement")
+    ui.js('press("Escape"); await until(() => !document.querySelector("[role=menuitem]")); return true')
+    owes = ui.js('return await window.__TAURI_INTERNALS__.invoke("statement_companies", { client: "example-tech" })')
+    ui.check([f["identity"] for f in owes] == ["acme-studio"], f"owes to ACME: {owes}")
+    folder = ui.vault.parent / "statements"
+    folder.mkdir(exist_ok=True)
+    path = ui.js('return await window.__TAURI_INTERNALS__.invoke("save_statement",'
+                 f' {{ client: "example-tech", identity: "acme-studio", folder: {str(folder)!r} }})')
+    out = Path(path)
+    ui.check(out.parent == folder and out.name.startswith("statement example-tech ") and out.read_bytes().startswith(b"%PDF-"),
+             f"the statement at {path}")
+
+
 def page_ratio(ui):
     """The first PDF page's width over its height, as the preview shows it."""
     return ui.js("""await until(() => document.querySelector("section[aria-label^=PDF] img"), 15000);

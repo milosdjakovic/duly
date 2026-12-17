@@ -114,6 +114,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::appearance,
             commands::export_invoices_csv,
             commands::export_pdfs,
+            commands::statement_companies,
+            commands::save_statement,
             commands::backup_vault,
             commands::restore_backup,
             commands::conflict_texts,

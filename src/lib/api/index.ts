@@ -67,6 +67,7 @@ export type {
 	TaxCheck,
 	TaxPresets,
 	VatSwitch,
+	StatementFrom,
 	TaxState,
 	FolderState,
 	Found,
