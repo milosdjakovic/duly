@@ -53,6 +53,9 @@ pub struct Computed {
 /// Categories (UNCL 5305) under which no VAT is charged; their notes say so.
 const NOT_CHARGED: [&str; 5] = ["E", "AE", "K", "G", "O"];
 
+/// How long a new quote is valid for, in days after its issue date (#7).
+pub const QUOTE_DAYS: u64 = 30;
+
 pub fn compute(inv: &Invoice, r: &Records, today: NaiveDate) -> Computed {
     let issued = !inv.is_draft();
     let mut warnings = Vec::new();
@@ -65,6 +68,13 @@ pub fn compute(inv: &Invoice, r: &Records, today: NaiveDate) -> Computed {
         .or_else(|| inv.period.as_ref().and_then(|p| date(&p.end)))
         .unwrap_or(issue);
     let due = match inv.due_date.as_deref() {
+        // A quote has no due date: it is valid until a day, 30 days on to start with (#7).
+        _ if inv.is_quote() => Some(
+            inv.valid_until
+                .clone()
+                .filter(|d| !d.trim().is_empty())
+                .unwrap_or_else(|| iso(issue + chrono::Days::new(QUOTE_DAYS))),
+        ),
         Some(d) => Some(d.to_owned()),
         // A numbered invoice keeps what it was given, even no due date.
         None if issued => None,

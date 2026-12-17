@@ -64,7 +64,7 @@ fn the_documented_example_is_fully_understood() {
 
 #[test]
 fn the_sample_company_saves_back_unchanged() {
-    let text = repo("fixtures/vaults/v6-sample/identities/acme-studio/identity.toml");
+    let text = repo("fixtures/vaults/v7-sample/identities/acme-studio/identity.toml");
     let (_d, vault) = vault_with(&text);
     let identity: Identity = vault.load(&path()).unwrap().unwrap();
     assert_eq!(identity.name, "ACME STUDIO DOO");
@@ -74,7 +74,7 @@ fn the_sample_company_saves_back_unchanged() {
 #[test]
 fn hand_edits_survive_an_edit_in_the_app() {
     let (d, vault) = vault_with(
-        r#"format_version = 6
+        r#"format_version = 7
 name = "Acme Studio"
 email = "old@example.com"   # billing inbox
 favourite_colour = "teal"
@@ -93,7 +93,7 @@ bank_note = "the old branch"
     let text = fs::read_to_string(d.path().join("identities/acme-studio/identity.toml")).unwrap();
     assert_eq!(
         text,
-        r#"format_version = 6
+        r#"format_version = 7
 name = "Acme Studio"
 email = "billing@example.com"   # billing inbox
 favourite_colour = "teal"

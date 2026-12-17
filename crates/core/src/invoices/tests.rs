@@ -13,11 +13,11 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// A copy of v6-sample: Acme Studio (RS) bills Example Technologies (GB, EUR, net 21 days).
+    /// A copy of v7-sample: Acme Studio (RS) bills Example Technologies (GB, EUR, net 21 days).
     fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
         copy(
-            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/vaults/v6-sample"),
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/vaults/v7-sample"),
             dir.path(),
         );
         let vault = Vault::new(FileVault::open(dir.path()).unwrap());
@@ -177,7 +177,7 @@ fn a_one_off_invoice_with_a_week_and_a_piece_of_work_saves_and_reads_back() {
     assert_eq!(file.path, "drafts/2026-12-08-example-tech.toml");
     assert_eq!(
         f.read("drafts/2026-12-08-example-tech.toml"),
-        r#"format_version = 6
+        r#"format_version = 7
 status = "draft"
 client = "example-tech"
 
@@ -983,8 +983,8 @@ fn a_sent_invoice_keeps_no_tax_and_no_due_date_when_rules_are_added_later() {
     // Later a 20 % default and terms of 14 days.
     f.edit(
         "tax.toml",
-        "format_version = 6\n",
-        "format_version = 6\ndefault = \"rs-standard\"\n",
+        "format_version = 7\n",
+        "format_version = 7\ndefault = \"rs-standard\"\n",
     );
     f.edit("vault.toml", "[old_terms]", "[terms]");
     let later = load(&f.vault, &sent.path, day("2026-12-20")).unwrap();

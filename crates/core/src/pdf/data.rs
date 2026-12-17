@@ -296,6 +296,13 @@ pub fn build(s: &Source) -> Data {
         labels.invoice = "CREDIT NOTE".into();
         labels.number = "Credit note no.".into();
     }
+    // A quote asks for nothing yet: valid until a day, and no bank details (#7).
+    let quote = s.invoice.is_quote();
+    if quote {
+        labels.invoice = "QUOTE".into();
+        labels.number = "Quote no.".into();
+        labels.due_date = "Valid until".into();
+    }
     let mut tax_notes: Vec<String> = Vec::new();
     let tax_summary = c
         .tax_summary
@@ -363,8 +370,8 @@ pub fn build(s: &Source) -> Data {
         subtotal: money(c.totals.subtotal, &currency),
         tax: money(c.totals.tax, &currency),
         total: money(c.totals.total, &currency),
-        // Nothing is paid on a credit note: no bank details.
-        payment: if credit_note {
+        // Nothing is paid on a credit note or a quote: no bank details.
+        payment: if credit_note || quote {
             Vec::new()
         } else {
             fields(&c.from.payment)

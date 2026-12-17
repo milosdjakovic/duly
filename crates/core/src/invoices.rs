@@ -200,6 +200,15 @@ impl Loaded {
     }
 }
 
+/// An invoice file's path, or a quote's (#7): what opening, saving and sending take.
+pub(crate) fn parse_doc(path: &str) -> Result<VaultPath> {
+    match path.split('/').next() {
+        Some(Invoice::QUOTES) if path.ends_with(".toml") => VaultPath::new(path),
+        _ => parse_path(path),
+    }
+}
+
+/// An invoice file's path: payments and corrections take only these, never a quote's.
 fn parse_path(path: &str) -> Result<VaultPath> {
     let p = VaultPath::new(path)?;
     let first = p.segments().next().unwrap_or_default();
@@ -356,7 +365,7 @@ pub fn new_draft(
 }
 
 pub fn load(vault: &Vault, path: &str, today: NaiveDate) -> Result<InvoiceFile> {
-    let p = parse_path(path)?;
+    let p = parse_doc(path)?;
     let (inv, text) = vault
         .load_with_text::<Invoice>(&p)?
         .ok_or_else(|| VaultError::NotFound {
@@ -400,6 +409,20 @@ fn computed(vault: &Vault, inv: &Invoice, today: NaiveDate) -> Result<Computed> 
     let mut c = loaded.compute(inv, today);
     c.number = if !inv.is_draft() {
         inv.number.clone()
+    } else if inv.is_quote() {
+        match (loaded.identity.as_ref(), compute::date(&c.issue_date)) {
+            (Some(company), Some(day)) => Some(
+                numbering::plan_quote(
+                    &loaded.settings,
+                    (&company.0, &company.1),
+                    loaded.client.as_ref().map(|(s, c)| (s.as_str(), c)),
+                    day,
+                    &crate::quotes::numbered(vault).unwrap_or_default(),
+                )
+                .number,
+            ),
+            _ => None,
+        }
     } else if let (Some(client), Some(company), Some(day), Ok(numbered)) = (
         loaded.client.as_ref(),
         loaded.identity.as_ref(),
@@ -442,7 +465,7 @@ pub fn save(
     now: &str,
     today: NaiveDate,
 ) -> Result<InvoiceSave> {
-    let p = parse_path(path)?;
+    let p = parse_doc(path)?;
     let current = vault.load_with_text::<Invoice>(&p)?;
     let text = current.as_ref().map(|(_, t)| t.as_str());
     if revision_of(text) != base {
@@ -470,7 +493,14 @@ pub fn save(
         }
     } else {
         if stored.state() != "issued" {
-            return Err(locked(path));
+            return Err(if stored.is_quote() {
+                VaultError::Invalid {
+                    path: path.to_owned(),
+                    message: "This quote was sent, so it can't be changed.".into(),
+                }
+            } else {
+                locked(path)
+            });
         }
         inv.status = "issued".into();
         inv.number = stored.number.clone();
@@ -500,13 +530,24 @@ pub fn save(
 
 /// Moves a draft to the trash. Issued invoices are never deleted (they are cancelled, F012).
 pub fn delete_draft(vault: &Vault, path: &str) -> Result<()> {
-    let p = parse_path(path)?;
+    let p = parse_doc(path)?;
     let inv = vault
         .load::<Invoice>(&p)?
         .ok_or_else(|| VaultError::NotFound {
             path: path.to_owned(),
         })?;
-    if !inv.is_draft() || !path.starts_with(Invoice::DRAFTS) {
+    if inv.is_quote() && !inv.is_draft() {
+        return Err(VaultError::Invalid {
+            path: path.to_owned(),
+            message: "A sent quote stays, with its number. Mark it declined instead.".into(),
+        });
+    }
+    let folder = if inv.is_quote() {
+        Invoice::QUOTES
+    } else {
+        Invoice::DRAFTS
+    };
+    if !inv.is_draft() || !path.starts_with(folder) {
         return Err(VaultError::Invalid {
             path: path.to_owned(),
             message:
@@ -551,7 +592,7 @@ pub fn issue(
     today: NaiveDate,
 ) -> Result<IssueResult> {
     let _guard = ISSUING.lock().unwrap_or_else(|e| e.into_inner());
-    let p = parse_path(path)?;
+    let p = parse_doc(path)?;
     let Some((draft, text)) = vault.load_with_text::<Invoice>(&p)? else {
         return Err(VaultError::NotFound {
             path: path.to_owned(),
@@ -585,6 +626,23 @@ pub fn issue(
     let Some(issue_date) = compute::date(&c.issue_date) else {
         return problem("The issue date isn't a date.");
     };
+    if draft.is_quote() {
+        // A quote has its own series and stays in its file (#7).
+        let planned = numbering::plan_quote(
+            &loaded.settings,
+            (company_slug, company),
+            Some((client_slug, client)),
+            issue_date,
+            &crate::quotes::numbered(vault)?,
+        );
+        let mut inv = stamp(&draft, &loaded, &c, planned, now);
+        inv.valid_until = c.due_date.clone();
+        inv.due_date = None;
+        vault.save(&p, &inv)?;
+        return Ok(IssueResult::Issued {
+            file: Box::new(load(vault, p.as_str(), today)?),
+        });
+    }
     let planned = match numbering::plan(
         &loaded.settings,
         (company_slug, company),
@@ -604,13 +662,29 @@ pub fn issue(
             },
         });
     }
+    let inv = stamp(&draft, &loaded, &c, planned, now);
+    vault.save(&target, &inv)?;
+    // Written before the draft goes: a failure here leaves both, never neither.
+    vault.delete(&p)?;
+    Ok(IssueResult::Issued {
+        file: Box::new(load(vault, target.as_str(), today)?),
+    })
+}
 
+/// `draft` with its number and everything it prints written into it: issued.
+fn stamp(
+    draft: &Invoice,
+    loaded: &Loaded,
+    c: &Computed,
+    planned: numbering::Planned,
+    now: &str,
+) -> Invoice {
     let mut inv = draft.clone();
     inv.status = "issued".into();
     inv.number = Some(planned.number.clone());
     inv.numbering = Some(planned.numbering);
-    inv.identity = Some(company_slug.clone());
-    inv.client = Some(client_slug.clone());
+    inv.identity = loaded.identity.as_ref().map(|(s, _)| s.clone());
+    inv.client = loaded.client.as_ref().map(|(s, _)| s.clone());
     inv.currency = c.currency.clone();
     inv.issue_date = Some(c.issue_date.clone());
     inv.supply_date = Some(c.supply_date.clone());
@@ -622,19 +696,14 @@ pub fn issue(
         ..Default::default()
     });
     // How it prints is fixed with it, so a later client or vault change doesn't alter its PDF.
-    inv.template = Some(crate::pdf::invoice::template_name(&draft, &loaded));
-    inv.mode = Some(crate::pdf::invoice::mode(&draft, &loaded));
+    inv.template = Some(crate::pdf::invoice::template_name(draft, loaded));
+    inv.mode = Some(crate::pdf::invoice::mode(draft, loaded));
     inv.lines = c.lines.clone();
     inv.blocks = c.blocks.clone();
     inv.tax_summary = c.tax_summary.clone();
     inv.totals = Some(c.totals.clone());
     inv.history.push(event(now, "issued", Some(planned.number)));
-    vault.save(&target, &inv)?;
-    // Written before the draft goes: a failure here leaves both, never neither.
-    vault.delete(&p)?;
-    Ok(IssueResult::Issued {
-        file: Box::new(load(vault, target.as_str(), today)?),
-    })
+    inv
 }
 
 /// Sends an invoice (decision 0023): a draft gets its number (asking where a new series starts),
@@ -650,7 +719,7 @@ pub fn numbered_for_send(
     now: &str,
     today: NaiveDate,
 ) -> Result<std::result::Result<(String, String), IssueResult>> {
-    let p = parse_path(path)?;
+    let p = parse_doc(path)?;
     let Some((inv, text)) = vault.load_with_text::<Invoice>(&p)? else {
         return Err(VaultError::NotFound {
             path: path.to_owned(),
@@ -739,7 +808,7 @@ pub fn send(
     // The PDF is saved before the invoice is marked sent: if it can't be, the invoice keeps its
     // number, isn't sent, and the editor gets where it is now to send again (decision 0024).
     let numbered = vault
-        .load::<Invoice>(&parse_path(&path)?)?
+        .load::<Invoice>(&parse_doc(&path)?)?
         .ok_or_else(|| VaultError::NotFound { path: path.clone() })?;
     let pdf = match save_pdf(&numbered) {
         Ok(pdf) => pdf,
@@ -779,7 +848,7 @@ pub fn note(
     what: &str,
     detail: Option<String>,
 ) -> Result<()> {
-    let p = parse_path(path)?;
+    let p = parse_doc(path)?;
     let Some(mut inv) = vault.load::<Invoice>(&p)? else {
         return Err(VaultError::NotFound {
             path: path.to_owned(),
@@ -799,7 +868,7 @@ pub fn mark_sent_with(
     pdf: Option<String>,
     emailed: Option<String>,
 ) -> Result<InvoiceSave> {
-    let p = parse_path(path)?;
+    let p = parse_doc(path)?;
     let Some((mut inv, text)) = vault.load_with_text::<Invoice>(&p)? else {
         return Err(VaultError::NotFound {
             path: path.to_owned(),
@@ -915,7 +984,7 @@ fn tidy(inv: &mut Invoice) {
         .retain(|b| !b.slug.is_empty() || b.text.as_deref().is_some_and(|t| !t.trim().is_empty()));
 }
 
-fn event(now: &str, what: &str, detail: Option<String>) -> HistoryEntry {
+pub(crate) fn event(now: &str, what: &str, detail: Option<String>) -> HistoryEntry {
     HistoryEntry {
         at: now.to_owned(),
         event: what.to_owned(),
