@@ -15,7 +15,7 @@ const api = vi.hoisted(() => ({
 	},
 	commands: {
 		loadTax: vi.fn(async (): Promise<unknown> => ({ file: {}, revision: "none" })),
-		saveTax: vi.fn(async (): Promise<unknown> => ({
+		saveTax: vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => ({
 			result: "saved",
 			slug: "tax",
 			revision: "t2",
@@ -504,6 +504,96 @@ describe("Editing a company", () => {
 		const identity = api.commands.saveCompany.mock.calls[0][1];
 		expect(identity.tax).toBe("rs-not-vat-registered");
 		expect(identity.tax_abroad).toBe("rs-services-abroad");
+	});
+
+	describe("In the VAT system", () => {
+		const OFF = { id: "rs-not-vat-registered", label: "Not in the VAT system", category: "O", note: "Not registered for VAT." };
+		const HOME = { id: "rs-standard", label: "Serbian VAT 20 %", category: "S", rate_bp: 2000 };
+		const ABROAD = { id: "rs-services-abroad", label: "Services abroad", category: "O", note: "VAT not charged." };
+		let codes: object[] = [];
+		beforeEach(() => {
+			codes = [OFF];
+			api.commands.loadTax.mockImplementation(async () => ({ file: { codes }, revision: "t" }));
+			api.commands.saveTax.mockImplementation(async (...a: unknown[]) => {
+				codes = (a[0] as { codes: object[] }).codes;
+				return { result: "saved", slug: "tax", revision: "t2" };
+			});
+			api.commands.taxPresets.mockImplementation(async () => ({
+				codes: [OFF, HOME, ABROAD].map((code) => ({ country: "RS", code })),
+				thresholds: [],
+				vat_switch: { off: OFF.id, home: HOME.id, abroad: ABROAD.id },
+			}));
+			api.commands.taxForCompany.mockImplementation(async (...a: unknown[]) => {
+				const [tax, abroad] = a as [string | null, string | null];
+				return abroad
+					? [{ country: "RS", code: tax }, { country: null, code: abroad }]
+					: [{ country: null, code: tax }];
+			});
+			// Saved, the form reads the company back as it was written.
+			api.commands.saveCompany.mockImplementation(async (...a: unknown[]) => {
+				opened(a[1] as object);
+				return { result: "saved", slug: "acme", revision: "r2" };
+			});
+		});
+		afterEach(() => {
+			// Back to the file's defaults, so later tests don't see this company's tax.
+			api.commands.loadTax.mockImplementation(async () => ({ file: {}, revision: "none" }));
+			api.commands.saveTax.mockImplementation(async () => ({ result: "saved", slug: "tax", revision: "t2" }));
+			api.commands.taxPresets.mockImplementation(async () => ({ codes: [], thresholds: [] }));
+			api.commands.taxForCompany.mockImplementation(async () => []);
+			api.commands.saveCompany.mockReset();
+		});
+		const vat = () => screen.findByRole("switch", { name: "In the VAT system" });
+
+		// scenario: TAX-20
+		it("on: VAT at home and none abroad, adding the missing codes; off: one code for all", async () => {
+			await openAcme({ name: "Acme", country: "RS", tax: OFF.id });
+			await waitFor(async () => expect((await vat()).getAttribute("aria-checked")).toBe("false"));
+			expect((screen.getByLabelText("Note on invoices") as HTMLTextAreaElement).value).toBe(
+				"Not registered for VAT.",
+			);
+			await fireEvent.click(await vat());
+			await waitFor(() => expect(api.commands.saveTax).toHaveBeenCalled());
+			expect(codes.map((c) => (c as { id: string }).id)).toEqual([OFF.id, HOME.id, ABROAD.id]);
+			expect(
+				((await screen.findByLabelText("Note for clients abroad")) as HTMLTextAreaElement).value,
+			).toBe("VAT not charged.");
+			expect((await vat()).getAttribute("aria-checked")).toBe("true");
+			await saveWhenReady(api.commands.saveCompany);
+			let identity = api.commands.saveCompany.mock.calls[0][1];
+			expect([identity.tax, identity.tax_abroad]).toEqual([HOME.id, ABROAD.id]);
+
+			await fireEvent.click(await vat());
+			await saveWhenReady(api.commands.saveCompany);
+			await waitFor(() => expect(api.commands.saveCompany).toHaveBeenCalledTimes(2));
+			identity = api.commands.saveCompany.mock.calls[1][1];
+			expect(identity.tax).toBe(OFF.id);
+			expect("tax_abroad" in identity).toBe(false);
+		});
+
+		// scenario: TAX-20
+		it("isn't offered where the country has no switch", async () => {
+			api.commands.taxPresets.mockImplementation(async () => ({ codes: [], thresholds: [] }));
+			await openAcme({ name: "Acme", country: "DE" });
+			expect(screen.getByLabelText("Clients in Germany")).toBeTruthy();
+			expect(screen.queryByRole("switch", { name: "In the VAT system" })).toBeNull();
+		});
+
+		// scenario: TAX-21
+		it("saves the note into the tax code with the company, and empty prints nothing", async () => {
+			await openAcme({ name: "Acme", country: "RS", tax: OFF.id });
+			const note = await screen.findByLabelText("Note on invoices");
+			await waitFor(() => expect((note as HTMLTextAreaElement).value).toBe("Not registered for VAT."));
+			await fireEvent.input(note, { target: { value: "Paušalac, not in VAT." } });
+			await saveWhenReady(api.commands.saveCompany);
+			expect((codes[0] as { note?: string }).note).toBe("Paušalac, not in VAT.");
+
+			const again = await screen.findByLabelText("Note on invoices");
+			await waitFor(() => expect((again as HTMLTextAreaElement).value).toBe("Paušalac, not in VAT."));
+			await fireEvent.input(again, { target: { value: "" } });
+			await saveWhenReady(api.commands.saveCompany);
+			await waitFor(() => expect("note" in (codes[0] as object)).toBe(false));
+		});
 	});
 
 	it("asks for the company's country before a code for clients abroad", async () => {

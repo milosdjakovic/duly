@@ -86,7 +86,7 @@ fn adding_a_preset_copies_it_and_the_first_code_becomes_the_default() {
         text.contains("default = \"rs-not-vat-registered\""),
         "{text}"
     );
-    assert!(text.contains("Obveznik nije u sistemu PDV-a."));
+    assert!(text.contains("Not registered for VAT."));
     assert!(text.contains(PRESET_SOURCE));
 
     // Confirming the wording clears the reminder.
@@ -485,4 +485,59 @@ fn limits_come_preset_by_the_company_s_country() {
         ]
     );
     assert!(short("FR").is_empty(), "not known: none");
+}
+
+// scenario: TAX-20
+#[test]
+fn the_vat_switch_names_its_codes_for_a_serbian_company() {
+    let switch = presets(Some("rs")).vat_switch.expect("Serbia has a VAT switch");
+    assert_eq!(switch.off, "rs-not-vat-registered");
+    assert_eq!(switch.home, "rs-standard");
+    assert_eq!(switch.abroad, "rs-services-abroad");
+    // Each names a preset offered with it, so the form can copy a missing one.
+    let ids: Vec<String> = presets(Some("RS")).codes.into_iter().map(|p| p.code.id).collect();
+    for id in [&switch.off, &switch.home, &switch.abroad] {
+        assert!(ids.contains(id), "{id}");
+    }
+    // Countries without a pair keep the two pickers only.
+    assert!(presets(Some("DE")).vat_switch.is_none());
+    assert!(presets(Some("US")).vat_switch.is_none());
+    assert!(presets(None).vat_switch.is_none());
+}
+
+// scenario: TAX-20
+#[test]
+fn off_gives_every_client_the_off_code_and_on_splits_home_and_abroad() {
+    let switch = presets(Some("RS")).vat_switch.unwrap();
+    let file = TaxFile {
+        codes: [&switch.off, &switch.home, &switch.abroad].map(|id| preset(id)).to_vec(),
+        ..Default::default()
+    };
+    let rows = |tax: &str, abroad: Option<&str>| -> Vec<(Option<String>, Option<String>)> {
+        for_company(&file, Some(tax), abroad, Some("RS"), None)
+            .into_iter()
+            .map(|r| (r.country, r.code))
+            .collect()
+    };
+    assert_eq!(rows(&switch.off, None), [(None, Some(switch.off.clone()))]);
+    assert_eq!(
+        rows(&switch.home, Some(&switch.abroad)),
+        [
+            (Some("RS".to_owned()), Some(switch.home.clone())),
+            (None, Some(switch.abroad.clone()))
+        ]
+    );
+}
+
+// scenario: TAX-22
+#[test]
+fn the_serbian_presets_speak_english_only() {
+    assert_eq!(
+        preset("rs-not-vat-registered").note.as_deref(),
+        Some("Not registered for VAT.")
+    );
+    assert_eq!(
+        preset("rs-services-abroad").note.as_deref(),
+        Some("VAT not charged: place of supply outside Serbia (Article 12(4), Serbian VAT Law).")
+    );
 }

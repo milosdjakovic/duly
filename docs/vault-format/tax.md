@@ -15,17 +15,14 @@ label = "Not in the VAT system"        # name in the app
 category = "O"                         # see categories below
 rate_bp = 0                            # basis points: 2000 = 20 %
 exemption_code = ""                    # optional standard reason code, e.g. "VATEX-EU-AE"
-note = "Obveznik nije u sistemu PDV-a."   # printed once per invoice if any line uses this code
+note = "Not registered for VAT."         # printed once per invoice if any line uses this code; optional
 source = "preset; confirm with accountant"   # who confirmed the wording; not printed
 
 [[codes]]
 id = "rs-services-abroad"
 label = "No Serbian VAT: services to a foreign client"
 category = "O"
-note = """
-VAT not charged: the place of supply is outside the Republic of Serbia (Article 12, Law on VAT).
-PDV nije obračunat u skladu sa članom 12. Zakona o PDV-u.
-"""
+note = "VAT not charged: place of supply outside Serbia (Article 12(4), Serbian VAT Law)."
 counts_toward_threshold = false        # default true; see "Registration threshold" below
 [codes.when]                           # optional: use this code automatically
 not_countries = ["RS"]                 # client country not in the list, or unknown
@@ -93,7 +90,11 @@ The PDF prints the summary in detailed mode and the notes of the codes used in b
 ## Presets (shipped with the app; starting points, not legal advice)
 By the company's country, plus ones for any country. Serbia: `rs-not-vat-registered`,
 `rs-services-abroad` (not counted toward the threshold), `rs-standard` (20 %), `rs-reduced` (10 %),
-and the 8,000,000 RSD threshold over any 12 months. United States: `us-no-sales-tax` and
+and the 8,000,000 RSD threshold over any 12 months. Their notes are in English only. The company
+form's "In the VAT system" switch uses three of them (decision 2026-12-17-1249): off,
+`rs-not-vat-registered` for every client; on, `rs-standard` at home and `rs-services-abroad` abroad.
+It writes only the company's `tax` and `tax_abroad`, copying a missing code here first; the note
+under it is that code's `note`, saved here with the company. United States: `us-no-sales-tax` and
 `us-outside-us-tax` (no rules: picked on the company for clients at home and abroad; no
 threshold). Any country: `not-vat-registered`,
 `eu-reverse-charge` (AE, "Reverse charge: VAT to be accounted for by the recipient, Article 196,

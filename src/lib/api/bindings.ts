@@ -3188,6 +3188,8 @@ export type TaxPresets_Deserialize = {
 	codes: TaxPreset_Deserialize[],
 	/**  The country's VAT registration limits, if the app knows them: starting points to check. */
 	thresholds: TaxThreshold_Deserialize[],
+	/**  The codes behind the company form's "In the VAT system" switch, where the country has them. */
+	vat_switch?: VatSwitch | null,
 };
 
 /**  Presets for the company's country, plus ones for any country. Copies, never links. */
@@ -3195,6 +3197,8 @@ export type TaxPresets_Serialize = {
 	codes: TaxPreset_Serialize[],
 	/**  The country's VAT registration limits, if the app knows them: starting points to check. */
 	thresholds: TaxThreshold_Serialize[],
+	/**  The codes behind the company form's "In the VAT system" switch, where the country has them. */
+	vat_switch: VatSwitch | null,
 };
 
 export type TaxReport = {
@@ -3519,6 +3523,17 @@ export type VatLimit_Serialize = {
 	other_currencies: OtherCurrency[],
 	/**  Paid limits: payments in another currency without what arrived, so not added. */
 	missing: Missing[],
+};
+
+/**
+ *  "In the VAT system" on a company (decision 2026-12-17-1249): ids of presets in the same
+ *  [`TaxPresets`]. Off: `off` for every client. On: `home` for clients in the company's country,
+ *  `abroad` for the rest.
+ */
+export type VatSwitch = {
+	off: string,
+	home: string,
+	abroad: string,
 };
 
 /**  One recorded change, for Settings → Vault → History. */

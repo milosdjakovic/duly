@@ -114,3 +114,23 @@ Given a company in the US with no tax codes
 When I open its Tax section
 Then I can add "No sales tax" for clients in the US and "Outside US tax: client abroad" for clients
 abroad
+
+### TAX-20 Is my company in the VAT system · auto
+Given a company in Serbia
+When I turn "In the VAT system" on
+Then clients in Serbia get Serbian VAT 20 % and clients abroad get no VAT with its reason, the codes
+added to tax.toml if missing; turned off, every client gets "not in the VAT system"; a sent invoice
+keeps the tax it was sent with, a draft follows
+
+### TAX-21 The reason for no VAT, edited on the company · auto
+Given the switch, off or on
+When I change the note under it and save the company
+Then that code's note in tax.toml is what I typed, and the next invoices print it; an empty note
+prints nothing
+
+### TAX-22 Serbian presets in English · auto
+Given the Serbian presets
+When I add "Not in the VAT system" or "services to a foreign client"
+Then their notes are English only, "Not registered for VAT." and "VAT not charged: place of supply
+outside Serbia (Article 12(4), Serbian VAT Law)."
+
