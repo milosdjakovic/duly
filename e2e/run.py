@@ -36,6 +36,8 @@ PORT = 47811
 # and due dates depend on it, so a run gives the same weeks and numbers on any day.
 TODAY = "2026-12-12"
 os.environ["AGENT_TODAY"] = TODAY
+# Past 9:00, so the day's notification (#3) shows as soon as it is turned on.
+os.environ["AGENT_NOW"] = TODAY + "T10:00"
 
 sys.path.insert(0, str(ROOT / "e2e"))
 import smtp_sink  # noqa: E402

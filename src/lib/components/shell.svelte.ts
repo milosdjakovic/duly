@@ -112,6 +112,7 @@ export const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
 	{ id: "export", label: "Export" },
 	{ id: "agents", label: "Agents" },
 	{ id: "appearance", label: "Appearance" },
+	{ id: "computer", label: "This computer" },
 ];
 
 export type SettingsTab =
@@ -122,4 +123,5 @@ export type SettingsTab =
 	| "blocks"
 	| "export"
 	| "agents"
-	| "appearance";
+	| "appearance"
+	| "computer";

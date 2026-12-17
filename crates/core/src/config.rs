@@ -33,6 +33,9 @@ pub struct AppConfig {
     /// Vaults whose history this computer keeps (F034): one entry each, absent when off.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub history: Vec<HistoryConfig>,
+    /// The menu bar icon, opening at login and the daily notification (#3): each off by default.
+    #[serde(default, skip_serializing_if = "BackgroundConfig::is_off")]
+    pub background: BackgroundConfig,
     /// Keys this version doesn't know (a newer version may have written them).
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
     pub extra: Extra,
@@ -365,4 +368,29 @@ pub struct HistoryConfig {
     pub push_after: bool,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
     pub extra: Extra,
+}
+
+/// What this computer does around the window (#3): each off until turned on.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, specta::Type)]
+pub struct BackgroundConfig {
+    /// An icon in the menu bar (the tray on Windows and Linux); closing the window keeps the app there.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub tray: bool,
+    /// The OS opens the app when the user signs in.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub at_login: bool,
+    /// A notification of what's due, once a day.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub daily: bool,
+    /// The day the last one showed, `YYYY-MM-DD`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notified_on: Option<String>,
+    #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
+    pub extra: Extra,
+}
+
+impl BackgroundConfig {
+    fn is_off(&self) -> bool {
+        *self == Self::default()
+    }
 }

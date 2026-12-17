@@ -1,0 +1,1 @@
+Added: Settings, This computer: a menu bar icon that says what is due, opening at login, and a notification once a day of invoices late or due this week, periods to bill and drafts to send. Each is off until turned on, and nothing is ever sent by itself.

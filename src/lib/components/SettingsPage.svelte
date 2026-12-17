@@ -1,6 +1,6 @@
 <!--
   SettingsPage: Settings, one tab at a time (Vault, Email, Tax, Country groups, Invoice blocks,
-  Export, Agents, Appearance). The tab
+  Export, Agents, Appearance, This computer). The tab
   editing something owns the top bar's Save and the leave guard; switching tabs asks it first.
   The shell remembers the tab, so another screen can open Settings on a given one.
 -->
@@ -8,6 +8,7 @@
 	import type { OpenVault } from "$lib/api";
 	import AgentsSettings from "./AgentsSettings.svelte";
 	import AppearanceSettings from "./AppearanceSettings.svelte";
+	import ComputerSettings from "./ComputerSettings.svelte";
 	import ExportSettings from "./ExportSettings.svelte";
 	import BlockSettings from "./blocks/BlockSettings.svelte";
 	import CountryGroups from "./blocks/CountryGroups.svelte";
@@ -62,6 +63,8 @@
 			<AgentsSettings />
 		{:else if tab === "appearance"}
 			<AppearanceSettings />
+		{:else if tab === "computer"}
+			<ComputerSettings />
 		{:else}
 			<BlockSettings />
 		{/if}

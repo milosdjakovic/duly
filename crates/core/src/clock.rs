@@ -22,3 +22,16 @@ pub fn today() -> chrono::NaiveDate {
     }
     chrono::Local::now().date_naive()
 }
+
+/// Now on this computer's clock, for the day's notification (#3). A debug build started with
+/// `AGENT_NOW=YYYY-MM-DDTHH:MM` takes that instead (e2e/run.py).
+pub fn now_local() -> chrono::NaiveDateTime {
+    #[cfg(debug_assertions)]
+    if let Some(at) = std::env::var("AGENT_NOW")
+        .ok()
+        .and_then(|d| chrono::NaiveDateTime::parse_from_str(&d, "%Y-%m-%dT%H:%M").ok())
+    {
+        return at;
+    }
+    chrono::Local::now().naive_local()
+}

@@ -281,6 +281,26 @@ impl Session {
         Ok(())
     }
 
+    /// The menu bar icon, opening at login and the daily notification, as this computer has them.
+    pub fn background(&self) -> &crate::config::BackgroundConfig {
+        &self.config.background
+    }
+
+    /// Turns the three switches on or off (#3); the day of the last notification stays.
+    pub fn set_background(&mut self, tray: bool, at_login: bool, daily: bool) {
+        let b = &mut self.config.background;
+        if (b.tray, b.at_login, b.daily) != (tray, at_login, daily) {
+            (b.tray, b.at_login, b.daily) = (tray, at_login, daily);
+            self.save_config();
+        }
+    }
+
+    /// Records that the day's notification showed on `day`.
+    pub fn notified_on(&mut self, day: chrono::NaiveDate) {
+        self.config.background.notified_on = Some(day.to_string());
+        self.save_config();
+    }
+
     /// A failed save of the app config doesn't stop the user; it's reported.
     /// Saves the config, keeping the agents' settings as on disk (`duly agents` owns them too).
     fn save_config(&mut self) {

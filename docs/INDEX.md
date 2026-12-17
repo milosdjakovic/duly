@@ -18,6 +18,7 @@ One line per doc: what question it answers. Open only what the task needs.
 - `architecture/testing.md`: test layers (incl. screens with a mocked API; app flows by the verifier, decision 0019), rules, what `test-rules.sh` checks.
 - `architecture/pdf.md`: Typst rendering, templates, output paths, simple and detailed layouts.
 - `architecture/email.md`: SMTP, keychain, email templates, sending flow, fallbacks, OAuth later.
+- `architecture/notifications.md`: the menu bar icon, opening at login, the daily notification of what is due.
 - `architecture/scheduling.md`: cadences, periods, catch-up generation, due dates, statuses, dashboard.
 
 ## Vault format (the data contract)

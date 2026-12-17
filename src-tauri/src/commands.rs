@@ -924,6 +924,29 @@ pub async fn set_appearance(app: AppHandle, state: AppState<'_>, appearance: Str
     Ok(())
 }
 
+/// The menu bar icon, opening at login and the daily notification on this computer (#3).
+#[tauri::command]
+#[specta::specta]
+pub async fn background_settings(state: AppState<'_>) -> Result<crate::config::BackgroundConfig> {
+    Ok(lock(&state).background().clone())
+}
+
+/// Turns them on or off; applied at once, and the day's check runs.
+#[tauri::command]
+#[specta::specta]
+pub async fn set_background(
+    app: AppHandle,
+    state: AppState<'_>,
+    tray: bool,
+    at_login: bool,
+    daily: bool,
+) -> Result<()> {
+    lock(&state).set_background(tray, at_login, daily);
+    crate::background::apply(&app);
+    std::thread::spawn(move || crate::background::check(&app));
+    Ok(())
+}
+
 /// Shows the main window, once the page has painted in its theme: the window starts hidden, so
 /// the first frame is never a blank white one (tauri.conf.json `visible: false`).
 #[tauri::command]

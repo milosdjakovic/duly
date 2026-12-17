@@ -30,7 +30,7 @@ tauri-build = { version = "2", features = [] }
 duly-core = { path = "../crates/core" }
 duly-adapters = { path = "../crates/adapters" }
 duly-cli = { path = "../crates/cli" }
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -57,6 +57,8 @@ keyring = { version = "3", features = ["apple-native", "windows-native", "sync-s
 zip = { version = "2", default-features = false, features = ["deflate"] }
 dirs = "7"
 git2 = { version = "0.21.0", default-features = false }
+tauri-plugin-autostart = "2"
+tauri-plugin-notification = "2"
 
 
 
