@@ -33,7 +33,7 @@ fn invoice(
     let mut t = format!(
         "format_version = 6\nnumber = \"{number}\"\nkind = \"{kind}\"\nstatus = \"sent\"\nidentity = \"{company}\"\nclient = \"{client}\"\ncurrency = \"{currency}\"\nissue_date = \"{issued}\"\nsupply_date = \"{issued}\"\ndue_date = \"{due}\"\n\n[snapshot.from]\nname = \"{from}\"\n\n[snapshot.to]\nname = \"{to}\"\n"
     );
-    for (amount, code) in lines.iter().filter(|l| l.1.is_empty()) {
+    for (amount, _) in lines.iter().filter(|l| l.1.is_empty()) {
         t += &format!("\n[[lines]]\ndescription = \"Work\"\namount = {amount}\n");
     }
     for (amount, code) in lines.iter().filter(|l| !l.1.is_empty()) {

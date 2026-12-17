@@ -258,10 +258,18 @@ pub struct Run {
     pub text: String,
 }
 
+/// A horizontal rule: `y`, from `x`, to `x`, in points.
+#[cfg(test)]
+pub type Rule = (f64, f64, f64);
+
+/// One page: its text runs and its rules.
+#[cfg(test)]
+pub type PageLayout = (Vec<Run>, Vec<Rule>);
+
 /// Each page's text runs and its horizontal rules (`y`, from `x`, to `x`), in points (for tests
 /// of the layout: what lines up with what, and where lines are drawn).
 #[cfg(test)]
-pub fn page_layout(input: &Input) -> Result<Vec<(Vec<Run>, Vec<(f64, f64, f64)>)>, PdfError> {
+pub fn page_layout(input: &Input) -> Result<Vec<PageLayout>, PdfError> {
     use typst::layout::{Frame, FrameItem, Point};
     use typst::visualize::Geometry;
     type Rules = Vec<(f64, f64, f64)>;

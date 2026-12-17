@@ -19,7 +19,10 @@ scripts/agent/test-rules.sh
 if [ -f Cargo.toml ]; then
   [ -x scripts/trim-cache.sh ] && scripts/trim-cache.sh
   step "rust: fmt, clippy, test"
-  cargo fmt --all --check && cargo clippy --workspace --all-targets --quiet -- -D warnings && cargo test --workspace --quiet
+  # One command a line: under set -e, a failure before the last of an && chain doesn't stop it.
+  cargo fmt --all --check
+  cargo clippy --workspace --all-targets --quiet -- -D warnings
+  cargo test --workspace --quiet
 fi
 
 if [ -f package.json ]; then

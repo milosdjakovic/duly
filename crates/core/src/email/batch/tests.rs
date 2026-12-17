@@ -54,11 +54,11 @@ fn week(vault: &Vault, client: &str, start: &str, end: &str) -> InvoiceFile {
     draft_for(vault, client, start, end, false)
 }
 
+/// What the app's mailer answers, as the batch takes it.
+type Sends = std::result::Result<crate::email::Delivered, String>;
+
 /// The mailer, as the app sends.
-fn mail(
-    mailbox: &Mailbox,
-) -> impl Fn(&EmailAccount, &Outgoing) -> std::result::Result<crate::email::Delivered, String> + Sync + '_
-{
+fn mail(mailbox: &Mailbox) -> impl Fn(&EmailAccount, &Outgoing) -> Sends + Sync + '_ {
     move |a, e| crate::email::deliver(mailbox, a, e).map_err(|e| e.to_string())
 }
 
