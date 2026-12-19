@@ -37,7 +37,7 @@
 #let bold(body) = text(weight: "bold", body)
 
 #set document(title: L.invoice + " " + d.number)
-#set text(font: theme.font, size: theme.size.body, fill: theme.color.text, lang: "en")
+#set text(font: theme.font, size: theme.size.body, fill: theme.color.text, lang: d.at("language", default: "en"))
 #set par(leading: 0.55em, spacing: 0.9em)
 #set page(
   paper: d.paper,

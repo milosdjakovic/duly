@@ -1,7 +1,7 @@
 # clients/<slug>.toml
 
 ```toml
-format_version = 7
+format_version = 8
 name = "EXAMPLE TECHNOLOGIES LTD"
 country = "GB"
 address = ["1 Example Road", "EC1V 0AA London", "United Kingdom"]
@@ -11,8 +11,9 @@ ids = [
 identity = "acme-studio"               # which of your companies bills them
 currency = "EUR"
 tax = "eu-reverse-charge"              # optional tax code for this client; none = automatic (tax.md)
-language = "en"
-date_format = "DD/MM/YYYY"             # optional override
+language = "sr"                        # of what they receive: PDF words, emails, month names
+date_format = "DD.MM.YYYY."            # optional override
+number_format = "1.234,56"             # v8, optional: how amounts print; none = their language's
 via_external_system = false            # true = invoiced elsewhere (e.g. national e-invoicing); Duly only tracks
 tags = ["retainer"]
 notes = "Thank you for your business."  # printed after the lines, after any blocks there

@@ -1,7 +1,7 @@
-# Vault format (v7)
+# Vault format (v8)
 
-Status: **v7** (#7: quotes, turned into invoices). Read and written by `crates/core/src/vault/`;
-samples: `fixtures/vaults/v7-sample/` (current), `v6-sample/`, `v5-sample/`, `v4-sample/`, `v3-sample/`, `v2-sample/` and `v1-sample/` (migrated in tests).
+Status: **v8** (#10: what a client receives in their language). Read and written by `crates/core/src/vault/`;
+samples: `fixtures/vaults/v8-sample/` (current), `v7-sample/`, `v6-sample/`, `v5-sample/`, `v4-sample/`, `v3-sample/`, `v2-sample/` and `v1-sample/` (migrated in tests).
 Record types beyond `vault.toml` are still drafts until their feature lands (F005+). Every change to
 an implemented record needs a `format_version` bump, a migration and a new fixture vault.
 
@@ -16,7 +16,9 @@ tax.toml                                     tax codes: VAT category, rate, exem
 schedules/<slug>.toml
 blocks/<slug>.toml                           reusable invoice content: legal notes, payment text (v2, F031)
 templates/pdf/<name>.typ
-templates/email/<name>.md                    email templates; reminder-1.md and reminder-2.md for reminders (F016)
+templates/pdf/labels/<language>.toml        a PDF's words in a language, or changes to a built-in one's (#10)
+templates/email/<name>.md                    email templates; reminder-1.md and reminder-2.md for reminders (F016);
+                                             <name>.<language>.md for clients in that language (#10)
 drafts/<id>.toml                             invoices not issued yet: no number, follow the records
 invoices/<identity-slug>/<year>/<number-slug>.toml   issued: numbered snapshots
 quotes/<id>.toml                             quotes (v7, #7): draft or sent, the file stays where it is
@@ -27,7 +29,7 @@ attachments/<invoice-number-slug>/…          optional files linked from invoic
 ```
 
 ## General rules for every file
-- TOML, UTF-8, `format_version = 7` at the top. A file without it is read as version 1.
+- TOML, UTF-8, `format_version = 8` at the top. A file without it is read as version 1.
 - Any key Duly doesn't know stays attached to the record or list item it's in, and is written back
   with it, also when the item is renamed, moved or edited (decision 0013). Deleting an item in Duly
   deletes its unknown keys too. Comments are kept by the merge rules in `architecture/storage.md`.
@@ -40,11 +42,12 @@ attachments/<invoice-number-slug>/…          optional files linked from invoic
 
 ## vault.toml
 ```toml
-format_version = 7
+format_version = 8
 name = "My invoices"
 default_identity = "acme-studio"
 date_format = "DD/MM/YYYY"          # default for placeholders; clients can override
-language = "en"
+language = "en"                     # of what clients receive: PDF words, emails, month names
+number_format = "1,234.56"          # v8, how amounts print; none = the language's
 
 [terms]                             # default due-date terms
 type = "net"
@@ -102,3 +105,8 @@ sent_folder = "Sent"                # optional, v6; none = the folder the server
   `valid_until`; an invoice made from one names it in `quote`; a company's `[numbering]` may have
   `quote_pattern`. A v6 vault reads unchanged, with no quotes; a hand-typed one of these keys that
   isn't text is kept as `<key>_v6`.
+- **v8** (#10): a client and vault.toml may have `number_format`, an example of how 1234.56 prints
+  (`1.234,56`); a sent invoice's `[snapshot]` keeps the `language`, `date_format` and
+  `number_format` it was issued in. A v7 vault reads unchanged, a v7 invoice printing in its
+  client's language and formats of now; a hand-typed one of these keys that isn't text is kept as
+  `<key>_v7`. Language rules: `product/behaviour/languages.md`.

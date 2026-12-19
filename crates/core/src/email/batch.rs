@@ -114,15 +114,10 @@ pub fn compose_together(
         .as_ref()
         .map(|(_, i)| i.name.clone())
         .unwrap_or_default();
-    let format = loaded
-        .settings
-        .date_format
-        .clone()
-        .unwrap_or("D MMM YYYY".into());
-    let language = loaded.settings.language.clone().unwrap_or("en".into());
-    let show = |d: &str| {
-        invoices::compute::date(d).map(|d| crate::placeholders::format_date(d, &format, &language))
-    };
+    // The client's language and date format, as each invoice's own email has them (#10).
+    let style = crate::pdf::invoice::style(first, &loaded);
+    let serbian = crate::language::is_serbian(&style.language);
+    let show = |d: &str| invoices::compute::date(d).map(|d| style.date(d));
     let start = list
         .iter()
         .filter_map(|(_, i)| i.period.as_ref())
@@ -133,28 +128,59 @@ pub fn compose_together(
         .filter_map(|(_, i)| i.period.as_ref())
         .map(|p| p.end.as_str())
         .max();
-    let range = start
-        .and_then(show)
-        .zip(end.and_then(show))
-        .map(|(a, b)| format!("{a} to {b}"));
-    let n = list.len();
-    e.subject = match &range {
-        Some(r) => format!("Invoices from {company} for {r}"),
-        None => format!("Invoices from {company}"),
-    }
-    .trim()
-    .to_owned();
-    let what = if n == 1 {
-        "invoice".to_owned()
-    } else {
-        format!("{n} invoices")
-    };
-    e.body = match &range {
-        Some(r) => {
-            format!("Hello,\n\nAttached are the {what} for {r}.\n\nKind regards,\n{company}\n")
+    let range = start.and_then(show).zip(end.and_then(show)).map(|(a, b)| {
+        if serbian {
+            format!("{a} – {b}")
+        } else {
+            format!("{a} to {b}")
         }
-        None => format!("Hello,\n\nAttached are the {what}.\n\nKind regards,\n{company}\n"),
+    });
+    let n = list.len();
+    let (e_subject, e_body) = if serbian {
+        let what = if n == 1 {
+            "fakturu".to_owned()
+        } else {
+            format!("fakture ({n})")
+        };
+        (
+            match &range {
+                Some(r) => format!("Fakture – {company}, {r}"),
+                None => format!("Fakture – {company}"),
+            },
+            match &range {
+                Some(r) => {
+                    format!(
+                        "Poštovani,\n\nu prilogu šaljem {what} za period {r}.\n\nSrdačan pozdrav,\n{company}\n"
+                    )
+                }
+                None => format!(
+                    "Poštovani,\n\nu prilogu šaljem {what}.\n\nSrdačan pozdrav,\n{company}\n"
+                ),
+            },
+        )
+    } else {
+        let what = if n == 1 {
+            "invoice".to_owned()
+        } else {
+            format!("{n} invoices")
+        };
+        (
+            match &range {
+                Some(r) => format!("Invoices from {company} for {r}"),
+                None => format!("Invoices from {company}"),
+            },
+            match &range {
+                Some(r) => {
+                    format!(
+                        "Hello,\n\nAttached are the {what} for {r}.\n\nKind regards,\n{company}\n"
+                    )
+                }
+                None => format!("Hello,\n\nAttached are the {what}.\n\nKind regards,\n{company}\n"),
+            },
+        )
     };
+    e.subject = e_subject.trim().to_owned();
+    e.body = e_body;
     e.warnings.clear();
     Ok(e)
 }

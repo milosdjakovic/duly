@@ -81,6 +81,17 @@ pub fn mode(inv: &Invoice, loaded: &Loaded) -> String {
     }
 }
 
+/// The language and formats `inv` prints in: those it was sent in, else the client's, else the
+/// vault's (#10).
+pub fn style(inv: &Invoice, loaded: &Loaded) -> crate::language::Style {
+    crate::language::Style::of(
+        &loaded.settings,
+        loaded.client.as_ref().map(|(_, c)| c),
+        inv.snapshot.as_ref(),
+        "YYYY-MM-DD",
+    )
+}
+
 /// The vault's `templates/pdf/<name>.typ`, else the app's own `default`.
 fn template_source(vault: &Vault, name: &str) -> Result<String> {
     let path = VaultPath::new(&format!("templates/pdf/{name}.typ"))?;
@@ -130,11 +141,13 @@ pub fn prepare(vault: &Vault, inv: &Invoice, today: NaiveDate) -> Result<Prepare
         logo = Some(name);
     }
 
+    let style = style(inv, &loaded);
+    let words = super::labels::words(vault, &style.language)?;
     let data = data::build(&Source {
         invoice: inv,
         computed: &computed,
-        settings: &loaded.settings,
-        client: loaded.client.as_ref().map(|(_, c)| c),
+        style: &style,
+        labels: &words.invoice,
         mode: &mode(inv, &loaded),
         logo: logo.as_deref(),
     });
@@ -233,6 +246,7 @@ pub fn output_path(vault: &Vault, vault_dir: &Path, inv: &Invoice) -> Result<Pat
         prefix: numbering.map(|n| n.prefix.clone()),
         custom: Vec::new(),
         owed: None,
+        snapshot: inv.snapshot.clone(),
     };
     let rendered = Facts {
         settings: &loaded.settings,

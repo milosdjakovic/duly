@@ -112,17 +112,49 @@ pub fn parse_template(path: &str, text: &str) -> Result<(String, String)> {
 }
 
 pub(crate) fn template_source(vault: &Vault, name: &str) -> Result<(String, String)> {
+    template_in(vault, name, "en")
+}
+
+/// The app's own email `name` in `language`: English, or Serbian (Latin).
+fn built_in(name: &str, language: &str) -> Option<&'static str> {
+    let serbian = crate::language::is_serbian(language);
+    Some(match (name, serbian) {
+        ("default", false) => DEFAULT_TEMPLATE,
+        ("default", true) => include_str!("default.sr.md"),
+        ("reminder-1", false) => include_str!("reminder-1.md"),
+        ("reminder-1", true) => include_str!("reminder-1.sr.md"),
+        ("reminder-2", false) => include_str!("reminder-2.md"),
+        ("reminder-2", true) => include_str!("reminder-2.sr.md"),
+        ("quote", false) => include_str!("quote.md"),
+        ("quote", true) => include_str!("quote.sr.md"),
+        _ => return None,
+    })
+}
+
+/// The template `name` for a client in `language` (#10): the vault's `<name>.<language>.md`, then
+/// its `<name>.md`, then the app's own in the language, else in English.
+pub(crate) fn template_in(vault: &Vault, name: &str, language: &str) -> Result<(String, String)> {
+    let english = ["en", ""].contains(&crate::language::code(language).as_str());
+    if !english {
+        for code in crate::language::file_codes(language) {
+            let Ok(path) = VaultPath::new(&format!("templates/email/{name}.{code}.md")) else {
+                continue;
+            };
+            if let Some(text) = vault.store().read(&path)? {
+                return parse_template(path.as_str(), &text);
+            }
+        }
+    }
     let path = VaultPath::new(&format!("templates/email/{name}.md"))?;
     match vault.store().read(&path)? {
         Some(text) => parse_template(path.as_str(), &text),
-        None if name == "default" => parse_template("default", DEFAULT_TEMPLATE),
-        None if name == "reminder-1" => parse_template(name, include_str!("reminder-1.md")),
-        None if name == "reminder-2" => parse_template(name, include_str!("reminder-2.md")),
-        None if name == "quote" => parse_template(name, include_str!("quote.md")),
-        None => Err(invalid(
-            path.as_str(),
-            format!("There is no email template \"{name}\" in templates/email."),
-        )),
+        None => match built_in(name, language) {
+            Some(text) => parse_template(name, text),
+            None => Err(invalid(
+                path.as_str(),
+                format!("There is no email template \"{name}\" in templates/email."),
+            )),
+        },
     }
 }
 
@@ -192,7 +224,8 @@ pub fn compose_with(
         None if inv.is_quote() => "quote".to_owned(),
         None => template_name(&loaded),
     };
-    let source = template_source(vault, &name)?;
+    let language = crate::pdf::invoice::style(inv, &loaded).language;
+    let source = template_in(vault, &name, &language)?;
     compose_from(vault, secrets, inv, today, name, source)
 }
 
@@ -233,6 +266,7 @@ pub fn compose_from(
         prefix: numbering.map(|n| n.prefix.clone()),
         custom: Vec::new(),
         owed,
+        snapshot: inv.snapshot.clone(),
     };
     let context = Facts {
         settings: &loaded.settings,

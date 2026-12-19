@@ -16,8 +16,12 @@ pub struct VaultSettings {
     /// Date format for placeholders, e.g. `DD/MM/YYYY`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub date_format: Option<String>,
+    /// Language of what clients receive, e.g. `en`, `sr`; a client's own comes first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
+    /// How amounts print, as an example: `1.234,56` (v8); none = the language's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number_format: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub terms: Option<DueTerms>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

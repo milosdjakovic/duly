@@ -140,6 +140,14 @@ pub struct Snapshot {
     /// The paper it was issued on (v5); none = A4, as every invoice before v5 was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paper: Option<String>,
+    /// The language, date format and number format it was issued in (v8); none = the client's now,
+    /// as before v8.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date_format: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number_format: Option<String>,
     /// Keys the app doesn't know, kept with this table.
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
     pub extra: Extra,

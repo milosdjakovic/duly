@@ -3,7 +3,7 @@
 The price list. One file, because it's small and edited together.
 
 ```toml
-format_version = 7
+format_version = 8
 
 [[services]]
 slug = "software-development"    # id: from the name when created, never changed (schedules use it)

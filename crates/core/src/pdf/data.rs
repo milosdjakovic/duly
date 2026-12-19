@@ -4,8 +4,9 @@
 
 use serde::Serialize;
 
-use crate::invoices::compute::{self, Computed};
-use crate::model::{Client, Invoice, InvoiceBlock, Labeled, VaultSettings};
+use crate::invoices::compute::Computed;
+use crate::language::Style;
+use crate::model::{Invoice, InvoiceBlock, Labeled};
 
 /// The data's shape version; templates can check it.
 pub const VERSION: u32 = 1;
@@ -29,6 +30,8 @@ pub struct Data {
     pub draft: bool,
     /// The page's paper, a Typst paper name (`a4`, `us-letter`): `#set page(paper: d.paper)`.
     pub paper: String,
+    /// The language for Typst's `lang` (`en`, `sr`): `#set text(lang: d.language)`.
+    pub language: String,
     pub labels: Labels,
     pub number: String,
     pub issue_date: String,
@@ -57,70 +60,7 @@ pub struct Data {
     pub blocks: std::collections::BTreeMap<String, Vec<Block>>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Labels {
-    pub invoice: String,
-    pub draft: String,
-    pub number: String,
-    pub issue_date: String,
-    pub supply_date: String,
-    pub period: String,
-    pub due_date: String,
-    pub from: String,
-    pub to: String,
-    pub description: String,
-    pub quantity: String,
-    pub unit: String,
-    pub rate: String,
-    pub tax: String,
-    pub amount: String,
-    pub subtotal: String,
-    pub total: String,
-    pub payment: String,
-    /// "Reference", before what the payer quotes with the payment (the invoice number).
-    pub reference: String,
-    pub tax_summary: String,
-    /// "VAT", before a rate in the tax summary.
-    pub vat: String,
-    /// "No VAT", for a category that charges none.
-    pub no_vat: String,
-    /// "on", between a tax and the amount it's on.
-    pub on: String,
-    /// "Corrects invoice", before the number a credit note corrects.
-    pub corrects: String,
-}
-
-impl Labels {
-    pub fn english() -> Self {
-        let s = |t: &str| t.to_owned();
-        Self {
-            invoice: s("INVOICE"),
-            draft: s("DRAFT"),
-            number: s("Invoice no."),
-            issue_date: s("Date of issue"),
-            supply_date: s("Date of supply"),
-            period: s("Service period"),
-            due_date: s("Due date"),
-            from: s("FROM"),
-            to: s("TO"),
-            description: s("Description"),
-            quantity: s("Qty"),
-            unit: s("Unit"),
-            rate: s("Rate"),
-            tax: s("Tax"),
-            amount: s("Amount"),
-            subtotal: s("Subtotal"),
-            total: s("TOTAL"),
-            payment: s("Payment details"),
-            reference: s("Reference"),
-            tax_summary: s("Tax"),
-            vat: s("VAT"),
-            no_vat: s("No VAT"),
-            on: s("on"),
-            corrects: s("Corrects invoice"),
-        }
-    }
-}
+pub use super::labels::Labels;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Field {
@@ -167,28 +107,9 @@ pub struct Block {
     pub fields: Vec<Field>,
 }
 
-/// "1,234.50" in the currency's minor units (ISO 4217).
+/// "1,234.50" in the currency's minor units (ISO 4217), as the app's own messages write it.
 pub fn money(minor: i64, currency: &str) -> String {
-    let digits = crate::money::minor_digits(currency);
-    let scale = 10_i64.pow(digits);
-    let sign = if minor < 0 { "-" } else { "" };
-    let abs = minor.unsigned_abs();
-    let whole = (abs / scale.unsigned_abs()).to_string();
-    let mut grouped = String::new();
-    for (i, ch) in whole.chars().enumerate() {
-        if i > 0 && (whole.len() - i).is_multiple_of(3) {
-            grouped.push(',');
-        }
-        grouped.push(ch);
-    }
-    if digits == 0 {
-        return format!("{sign}{grouped}");
-    }
-    let fraction = abs % scale.unsigned_abs();
-    format!(
-        "{sign}{grouped}.{fraction:0width$}",
-        width = digits as usize
-    )
+    crate::language::Numbers::of_language("en").amount(minor, currency)
 }
 
 /// "20%", "5.5%".
@@ -232,31 +153,13 @@ fn block(b: &InvoiceBlock) -> Block {
     }
 }
 
-/// The client's date format and language, else the vault's (as placeholders do).
-pub(super) fn date_style(settings: &VaultSettings, client: Option<&Client>) -> (String, String) {
-    let pick = |own: Option<&Option<String>>, vault: &Option<String>, fallback: &str| {
-        own.and_then(|v| v.as_deref())
-            .or(vault.as_deref())
-            .map(str::trim)
-            .filter(|v| !v.is_empty())
-            .unwrap_or(fallback)
-            .to_owned()
-    };
-    (
-        pick(
-            client.map(|c| &c.date_format),
-            &settings.date_format,
-            "YYYY-MM-DD",
-        ),
-        pick(client.map(|c| &c.language), &settings.language, "en"),
-    )
-}
-
 pub struct Source<'a> {
     pub invoice: &'a Invoice,
     pub computed: &'a Computed,
-    pub settings: &'a VaultSettings,
-    pub client: Option<&'a Client>,
+    /// The language, date and number formats it prints in.
+    pub style: &'a Style,
+    /// The words in that language.
+    pub labels: &'a Labels,
     pub mode: &'a str,
     pub logo: Option<&'a str>,
 }
@@ -264,11 +167,10 @@ pub struct Source<'a> {
 pub fn build(s: &Source) -> Data {
     let c = s.computed;
     let currency = c.currency.clone().unwrap_or_default();
-    let (format, language) = date_style(s.settings, s.client);
-    let day = |iso: &str| match compute::date(iso) {
-        Some(d) => crate::placeholders::format_date(d, &format, &language),
-        None => iso.to_owned(),
-    };
+    let n = &s.style.numbers;
+    let money = |minor: i64| n.amount(minor, &currency);
+    let percent = |bp: u32| n.decimal(&percent(bp));
+    let day = |iso: &str| s.style.iso(iso);
     let period = s
         .invoice
         .period
@@ -282,26 +184,26 @@ pub fn build(s: &Source) -> Data {
         .iter()
         .map(|l| Line {
             description: l.description.clone(),
-            quantity: l.quantity.map(quantity),
+            quantity: l.quantity.map(|q| n.decimal(&quantity(q))),
             unit: l.unit.clone().filter(|u| !u.trim().is_empty()),
-            rate: l.rate.map(|r| money(r, &currency)),
+            rate: l.rate.map(money),
             tax: l.tax.as_ref().and_then(|t| t.rate_bp).map(percent),
-            amount: money(l.amount, &currency),
+            amount: money(l.amount),
         })
         .collect();
 
-    let mut labels = Labels::english();
+    let mut labels = s.labels.clone();
     let credit_note = s.invoice.is_credit_note();
     if credit_note {
-        labels.invoice = "CREDIT NOTE".into();
-        labels.number = "Credit note no.".into();
+        labels.invoice = labels.credit_note.clone();
+        labels.number = labels.credit_note_number.clone();
     }
     // A quote asks for nothing yet: valid until a day, and no bank details (#7).
     let quote = s.invoice.is_quote();
     if quote {
-        labels.invoice = "QUOTE".into();
-        labels.number = "Quote no.".into();
-        labels.due_date = "Valid until".into();
+        labels.invoice = labels.quote.clone();
+        labels.number = labels.quote_number.clone();
+        labels.due_date = labels.valid_until.clone();
     }
     let mut tax_notes: Vec<String> = Vec::new();
     let tax_summary = c
@@ -319,11 +221,11 @@ pub fn build(s: &Source) -> Data {
                 format!("{} {}", labels.vat, percent(t.rate_bp))
             };
             TaxRow {
-                label: format!("{name} {} {}", labels.on, money(t.base, &currency)),
+                label: format!("{name} {} {}", labels.on, money(t.base)),
                 category: t.category.clone(),
                 rate: percent(t.rate_bp),
-                base: money(t.base, &currency),
-                tax: money(t.tax, &currency),
+                base: money(t.base),
+                tax: money(t.tax),
             }
         })
         .collect();
@@ -353,6 +255,7 @@ pub fn build(s: &Source) -> Data {
         .to_owned(),
         draft: s.invoice.is_draft(),
         paper: c.paper.clone(),
+        language: super::labels::typst_lang(&s.style.language),
         labels,
         number: c.number.clone().unwrap_or_default(),
         issue_date: day(&c.issue_date),
@@ -367,9 +270,9 @@ pub fn build(s: &Source) -> Data {
         logo: s.logo.map(str::to_owned),
         lines,
         tax_summary,
-        subtotal: money(c.totals.subtotal, &currency),
-        tax: money(c.totals.tax, &currency),
-        total: money(c.totals.total, &currency),
+        subtotal: money(c.totals.subtotal),
+        tax: money(c.totals.tax),
+        total: money(c.totals.total),
         // Nothing is paid on a credit note or a quote: no bank details.
         payment: if credit_note || quote {
             Vec::new()

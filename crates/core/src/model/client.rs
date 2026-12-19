@@ -30,12 +30,16 @@ pub struct Client {
     /// Tax code id for this client's lines; none = automatic (tax.md).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tax: Option<String>,
-    /// Language of month and day names in placeholders, e.g. `en`, `sr`; none = the vault's.
+    /// Language of what they receive, the PDF's words, the email and month names, e.g. `en`, `sr`;
+    /// none = the vault's (docs/product/behaviour/languages.md).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
     /// Date format for placeholders, e.g. `D. MMMM YYYY`; none = the vault's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub date_format: Option<String>,
+    /// How amounts print, as an example: `1.234,56`, `1 234,56` (v8); none = the vault's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number_format: Option<String>,
     /// Printed after the invoice lines, after any blocks there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,

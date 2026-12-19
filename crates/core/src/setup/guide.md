@@ -15,7 +15,8 @@ Format version: {version}
 - `blocks/<slug>.toml`: reusable invoice content (payment instructions, purpose codes and the like).
   `auto = true` with a `[when]` (e.g. `country_groups = ["eu"]`) adds it to matching new invoices;
   a client lists others in `blocks` and leaves automatic ones out with `exclude_blocks`.
-- `templates/`: PDF and email templates. `output/`: generated PDFs.
+- `templates/`: PDF and email templates; `templates/pdf/labels/<language>.toml` gives a PDF's words in
+  a language, `templates/email/<name>.<language>.md` an email in one. `output/`: generated PDFs.
 - `drafts/<id>.toml`: invoices not issued yet. No number; they follow the current records.
 - `invoices/<identity>/<year>/<number>.toml`: issued invoices, one file each, with everything they
   print copied in.

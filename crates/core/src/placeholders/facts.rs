@@ -23,6 +23,8 @@ pub struct InvoiceFacts {
     /// The series prefix the number came from; none = worked out from the client and company.
     pub prefix: Option<String>,
     pub custom: Vec<CustomField>,
+    /// A sent invoice's own: the language and formats it was issued in (#10).
+    pub snapshot: Option<crate::model::Snapshot>,
 }
 
 /// The records behind one render. Leave out what doesn't exist yet: its placeholders are gaps.
@@ -44,19 +46,14 @@ impl Facts<'_> {
         for (path, _) in CATALOG {
             c.known(path);
         }
-        let client = self.client.map(|(_, c)| c);
-        let pick = |own: Option<&Option<String>>, vault: &Option<String>| {
-            own.and_then(|v| v.as_deref())
-                .or(vault.as_deref())
-                .map(str::trim)
-                .filter(|v| !v.is_empty())
-                .map(str::to_owned)
-        };
-        let format = pick(client.map(|c| &c.date_format), &self.settings.date_format)
-            .unwrap_or_else(|| "YYYY-MM-DD".to_owned());
-        let language = pick(client.map(|c| &c.language), &self.settings.language)
-            .unwrap_or_else(|| "en".to_owned());
-        c.dates(&format, &language);
+        let style = crate::language::Style::of(
+            self.settings,
+            self.client.map(|(_, c)| c),
+            self.invoice.and_then(|i| i.snapshot.as_ref()),
+            "YYYY-MM-DD",
+        );
+        c.dates(&style.date_format, &style.language);
+        c.numbers(style.numbers);
 
         let text = |c: &mut Context, path: &str, value: Option<&str>| {
             if let Some(v) = value.filter(|v| !v.trim().is_empty()) {

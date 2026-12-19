@@ -857,10 +857,15 @@ export type Client_Deserialize = {
 	currency?: string | null,
 	/**  Tax code id for this client's lines; none = automatic (tax.md). */
 	tax?: string | null,
-	/**  Language of month and day names in placeholders, e.g. `en`, `sr`; none = the vault's. */
+	/**
+	 *  Language of what they receive, the PDF's words, the email and month names, e.g. `en`, `sr`;
+	 *  none = the vault's (docs/product/behaviour/languages.md).
+	 */
 	language?: string | null,
 	/**  Date format for placeholders, e.g. `D. MMMM YYYY`; none = the vault's. */
 	date_format?: string | null,
+	/**  How amounts print, as an example: `1.234,56`, `1 234,56` (v8); none = the vault's. */
+	number_format?: string | null,
 	/**  Printed after the invoice lines, after any blocks there. */
 	notes?: string | null,
 	/**  Blocks on their invoices besides the automatic ones (slugs). */
@@ -895,10 +900,15 @@ export type Client_Serialize = {
 	currency?: string,
 	/**  Tax code id for this client's lines; none = automatic (tax.md). */
 	tax?: string,
-	/**  Language of month and day names in placeholders, e.g. `en`, `sr`; none = the vault's. */
+	/**
+	 *  Language of what they receive, the PDF's words, the email and month names, e.g. `en`, `sr`;
+	 *  none = the vault's (docs/product/behaviour/languages.md).
+	 */
 	language?: string,
 	/**  Date format for placeholders, e.g. `D. MMMM YYYY`; none = the vault's. */
 	date_format?: string,
+	/**  How amounts print, as an example: `1.234,56`, `1 234,56` (v8); none = the vault's. */
+	number_format?: string,
 	/**  Printed after the invoice lines, after any blocks there. */
 	notes?: string,
 	/**  Blocks on their invoices besides the automatic ones (slugs). */
@@ -930,10 +940,15 @@ export type Client_Serialize = {
 	currency?: string,
 	/**  Tax code id for this client's lines; none = automatic (tax.md). */
 	tax?: string,
-	/**  Language of month and day names in placeholders, e.g. `en`, `sr`; none = the vault's. */
+	/**
+	 *  Language of what they receive, the PDF's words, the email and month names, e.g. `en`, `sr`;
+	 *  none = the vault's (docs/product/behaviour/languages.md).
+	 */
 	language?: string,
 	/**  Date format for placeholders, e.g. `D. MMMM YYYY`; none = the vault's. */
 	date_format?: string,
+	/**  How amounts print, as an example: `1.234,56`, `1 234,56` (v8); none = the vault's. */
+	number_format?: string,
 	/**  Printed after the invoice lines, after any blocks there. */
 	notes?: string,
 	/**  Blocks on their invoices besides the automatic ones (slugs). */
@@ -3211,6 +3226,13 @@ export type Snapshot_Deserialize = {
 	to?: Party_Deserialize,
 	/**  The paper it was issued on (v5); none = A4, as every invoice before v5 was. */
 	paper?: string | null,
+	/**
+	 *  The language, date format and number format it was issued in (v8); none = the client's now,
+	 *  as before v8.
+	 */
+	language?: string | null,
+	date_format?: string | null,
+	number_format?: string | null,
 } & Extra;
 
 export type Snapshot_Serialize = {
@@ -3218,11 +3240,25 @@ export type Snapshot_Serialize = {
 	to: Party_Serialize,
 	/**  The paper it was issued on (v5); none = A4, as every invoice before v5 was. */
 	paper?: string,
+	/**
+	 *  The language, date format and number format it was issued in (v8); none = the client's now,
+	 *  as before v8.
+	 */
+	language?: string,
+	date_format?: string,
+	number_format?: string,
 } & Extra | {
 	from: Party_Serialize,
 	to: Party_Serialize,
 	/**  The paper it was issued on (v5); none = A4, as every invoice before v5 was. */
 	paper?: string,
+	/**
+	 *  The language, date format and number format it was issued in (v8); none = the client's now,
+	 *  as before v8.
+	 */
+	language?: string,
+	date_format?: string,
+	number_format?: string,
 };
 
 /**  A company a client owes to: one statement each. */

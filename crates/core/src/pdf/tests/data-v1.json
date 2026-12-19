@@ -1,92 +1,108 @@
 {
-  "blocks": {
-    "after_lines": [],
-    "before_lines": [],
-    "footer": [],
-    "from": [],
-    "payment": [
-      {
-        "fields": [
-          {
-            "label": "Purpose code",
-            "value": "280"
-          }
-        ],
-        "heading": null,
-        "text": "For payments from abroad, please use this purpose code."
-      }
-    ],
-    "to": []
-  },
-  "corrects": null,
-  "currency": "EUR",
+  "version": 1,
+  "mode": "detailed",
   "draft": true,
   "paper": "a4",
+  "language": "en",
+  "labels": {
+    "invoice": "INVOICE",
+    "draft": "DRAFT",
+    "number": "Invoice no.",
+    "issue_date": "Date of issue",
+    "supply_date": "Date of supply",
+    "period": "Service period",
+    "due_date": "Due date",
+    "from": "FROM",
+    "to": "TO",
+    "description": "Description",
+    "quantity": "Qty",
+    "unit": "Unit",
+    "rate": "Rate",
+    "tax": "Tax",
+    "amount": "Amount",
+    "subtotal": "Subtotal",
+    "total": "TOTAL",
+    "payment": "Payment details",
+    "reference": "Reference",
+    "tax_summary": "Tax",
+    "vat": "VAT",
+    "no_vat": "No VAT",
+    "on": "on",
+    "corrects": "Corrects invoice",
+    "quote": "QUOTE",
+    "quote_number": "Quote no.",
+    "valid_until": "Valid until",
+    "credit_note": "CREDIT NOTE",
+    "credit_note_number": "Credit note no."
+  },
+  "number": "AS-38/2026",
+  "issue_date": "08/12/2026",
+  "supply_date": null,
+  "period": null,
   "due_date": "29/12/2026",
+  "corrects": null,
+  "currency": "EUR",
   "from": {
+    "name": "ACME STUDIO DOO",
     "address": [
       "Example Street 1",
       "11000 Belgrade",
       "Serbia"
     ],
-    "email": "billing@example.com",
     "ids": [
       {
         "label": "Company registration no.",
         "value": "12345678"
       }
     ],
-    "name": "ACME STUDIO DOO"
+    "email": "billing@example.com"
   },
-  "issue_date": "08/12/2026",
-  "labels": {
-    "amount": "Amount",
-    "corrects": "Corrects invoice",
-    "description": "Description",
-    "draft": "DRAFT",
-    "due_date": "Due date",
-    "from": "FROM",
-    "invoice": "INVOICE",
-    "issue_date": "Date of issue",
-    "no_vat": "No VAT",
-    "number": "Invoice no.",
-    "on": "on",
-    "payment": "Payment details",
-    "period": "Service period",
-    "quantity": "Qty",
-    "rate": "Rate",
-    "reference": "Reference",
-    "subtotal": "Subtotal",
-    "supply_date": "Date of supply",
-    "tax": "Tax",
-    "tax_summary": "Tax",
-    "to": "TO",
-    "total": "TOTAL",
-    "unit": "Unit",
-    "vat": "VAT"
+  "to": {
+    "name": "EXAMPLE TECHNOLOGIES LTD",
+    "address": [
+      "1 Example Road",
+      "EC1V 0AA London",
+      "United Kingdom"
+    ],
+    "ids": [
+      {
+        "label": "Company registration no.",
+        "value": "00000000"
+      }
+    ],
+    "email": null
   },
+  "logo": null,
   "lines": [
     {
-      "amount": "2,500.00",
       "description": "Software Development Services (30/11/2026 - 04/12/2026)",
       "quantity": "5",
+      "unit": "day",
       "rate": "500.00",
       "tax": "0%",
-      "unit": "day"
+      "amount": "2,500.00"
     },
     {
-      "amount": "1,200.00",
       "description": "Website redesign",
       "quantity": null,
+      "unit": null,
       "rate": null,
       "tax": "0%",
-      "unit": null
+      "amount": "1,200.00"
     }
   ],
-  "logo": null,
-  "mode": "detailed",
-  "notes": null,
-  "number": "AS-38/2026",
+  "tax_summary": [
+    {
+      "label": "No VAT (O) on 3,700.00",
+      "category": "O",
+      "rate": "0%",
+      "base": "3,700.00",
+      "tax": "0.00"
+    }
+  ],
+  "subtotal": "3,700.00",
+  "tax": "0.00",
+  "total": "3,700.00",
   "payment": [
     {
       "label": "IBAN",
@@ -97,37 +113,27 @@
       "value": "EXAMPLXX"
     }
   ],
-  "period": null,
-  "subtotal": "3,700.00",
-  "supply_date": null,
-  "tax": "0.00",
   "tax_notes": [
     "VAT not charged: the place of supply is outside the Republic of Serbia (Article 12, Law on VAT).\nPDV nije obračunat u skladu sa članom 12. Zakona o PDV-u."
   ],
-  "tax_summary": [
-    {
-      "base": "3,700.00",
-      "category": "O",
-      "label": "No VAT (O) on 3,700.00",
-      "rate": "0%",
-      "tax": "0.00"
-    }
-  ],
-  "to": {
-    "address": [
-      "1 Example Road",
-      "EC1V 0AA London",
-      "United Kingdom"
-    ],
-    "email": null,
-    "ids": [
+  "notes": null,
+  "blocks": {
+    "after_lines": [],
+    "before_lines": [],
+    "footer": [],
+    "from": [],
+    "payment": [
       {
-        "label": "Company registration no.",
-        "value": "00000000"
+        "heading": null,
+        "text": "For payments from abroad, please use this purpose code.",
+        "fields": [
+          {
+            "label": "Purpose code",
+            "value": "280"
+          }
+        ]
       }
     ],
-    "name": "EXAMPLE TECHNOLOGIES LTD"
-  },
-  "total": "3,700.00",
-  "version": 1
+    "to": []
+  }
 }
