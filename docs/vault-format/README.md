@@ -16,7 +16,7 @@ tax.toml                                     tax codes: VAT category, rate, exem
 schedules/<slug>.toml
 blocks/<slug>.toml                           reusable invoice content: legal notes, payment text (v2, F031)
 templates/pdf/<name>.typ
-templates/pdf/labels/<language>.toml        a PDF's words in a language, or changes to a built-in one's (#10)
+templates/pdf/labels/<language>.toml        a PDF's words in a language, or changes to a built-in one's (#10); Settings → Languages writes it (#17)
 templates/email/<name>.md                    email templates; reminder-1.md and reminder-2.md for reminders (F016);
                                              <name>.<language>.md for clients in that language (#10)
 drafts/<id>.toml                             invoices not issued yet: no number, follow the records

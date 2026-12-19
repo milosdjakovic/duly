@@ -651,6 +651,78 @@ pub async fn languages(state: AppState<'_>) -> Result<Vec<crate::language::Langu
     crate::language::languages(&lock(&state).records()?)
 }
 
+/// The vault's language, date format and number format, for Settings → Languages (#17).
+#[tauri::command]
+#[specta::specta]
+pub async fn load_language_defaults(
+    state: AppState<'_>,
+) -> Result<crate::language::settings::Defaults> {
+    crate::language::settings::load_defaults(&lock(&state).records()?)
+}
+
+/// Writes the three into `vault.toml`; a blank one is taken out. `base`: the revision read.
+#[tauri::command]
+#[specta::specta]
+pub async fn save_language_defaults(
+    state: AppState<'_>,
+    language: String,
+    date_format: String,
+    number_format: String,
+    base: String,
+) -> Result<crate::language::settings::Change> {
+    crate::language::settings::save_defaults(
+        &lock(&state).records()?,
+        &language,
+        &date_format,
+        &number_format,
+        &base,
+    )
+}
+
+/// How a date and an amount print with these defaults, as the form has them.
+#[tauri::command]
+#[specta::specta]
+pub fn defaults_example(
+    language: String,
+    date_format: String,
+    number_format: String,
+) -> crate::language::Example {
+    crate::language::settings::defaults_example(&language, &date_format, &number_format, today())
+}
+
+/// A language's words, what its labels file gives and what prints without it.
+#[tauri::command]
+#[specta::specta]
+pub async fn load_language_words(
+    state: AppState<'_>,
+    language: String,
+) -> Result<crate::language::settings::WordsState> {
+    crate::language::settings::load_words(&lock(&state).records()?, &language)
+}
+
+/// Writes the words typed in into the language's labels file. `base`: the revision read.
+#[tauri::command]
+#[specta::specta]
+pub async fn save_language_words(
+    state: AppState<'_>,
+    language: String,
+    words: std::collections::BTreeMap<String, String>,
+    base: String,
+) -> Result<crate::language::settings::Change> {
+    crate::language::settings::save_words(&lock(&state).records()?, &language, &words, &base)
+}
+
+/// Moves the language's labels file to the vault's trash.
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_language_words(
+    state: AppState<'_>,
+    language: String,
+    base: String,
+) -> Result<crate::language::settings::Change> {
+    crate::language::settings::delete_words(&lock(&state).records()?, &language, &base)
+}
+
 /// How a date and an amount print with a client's language and formats; empty ones are the vault's.
 #[tauri::command]
 #[specta::specta]

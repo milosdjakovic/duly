@@ -106,6 +106,7 @@ export function useShell(): ShellSlot | undefined {
 /** The Settings tabs in order, with their names. */
 export const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
 	{ id: "vault", label: "Vault" },
+	{ id: "languages", label: "Languages" },
 	{ id: "email", label: "Email" },
 	{ id: "tax", label: "Tax" },
 	{ id: "groups", label: "Country groups" },
@@ -118,6 +119,7 @@ export const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
 
 export type SettingsTab =
 	| "vault"
+	| "languages"
 	| "email"
 	| "tax"
 	| "groups"

@@ -9,6 +9,9 @@ number formats. The app's own screens stay as they are.
   language's word, else English.
 - **Number format:** the client's `number_format`, else their own language's, else the vault's,
   else the vault language's. Serbian writes `1.234,56`, other languages `1,234.56`.
+- **Settings → Languages** sets the vault's three defaults and each language's words, so neither
+  needs a file edited by hand. Only the words typed in are written; a blank one keeps the built-in
+  word, which the form shows. The built-in templates print some words in capitals, and say which.
 - **A sent invoice** keeps the language and formats it was sent in.
 - **Emails:** `templates/email/<name>.<language>.md` comes first, then `<name>.md`, then the built-in
   one in the language, else in English.
@@ -52,3 +55,21 @@ Then its period reads 1. novembar 2026. – 31. decembar 2026.
 Given I edit Example Tech
 When I choose Serbian, the date format `DD.MM.YYYY.` and the number format `1.234,56`
 Then the form shows how a date and an amount will print, and the client's file keeps the three
+
+### LANG-08 Settings sets the vault's defaults · auto
+Given the vault has language `en`, date format `DD/MM/YYYY` and number format `1,234.56`
+When I open Settings → Languages and set `MM/DD/YYYY` and `1.234,56`
+Then it shows how a date and an amount will print, and `vault.toml` keeps the three, its comments
+and every other key
+
+### LANG-09 Settings changes a language's words · auto
+Given English has no labels file
+When I open English in Settings → Languages, type "Bill to" for To and save
+Then `templates/pdf/labels/en.toml` says `to = "Bill to"` and nothing else, the PDF prints it, and
+a blank word shows the built-in one; Built-in words moves the file to the vault's trash
+
+### LANG-10 Settings adds a language · auto
+Given the vault has no German words
+When I add the language `de`, type RECHNUNG for Invoice and save
+Then `templates/pdf/labels/de.toml` says `invoice = "RECHNUNG"`, and German is in the client form's
+language list; a code like `Deutsch!` is refused with the reason

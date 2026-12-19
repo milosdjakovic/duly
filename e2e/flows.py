@@ -206,7 +206,7 @@ def primary_label(ui):
 @flow
 def settings_tabs(ui):
     go(ui, "Settings")
-    for tab in ("Vault", "Email", "Tax", "Country groups", "Invoice blocks", "Export", "Agents", "Appearance"):
+    for tab in ("Vault", "Languages", "Email", "Tax", "Country groups", "Invoice blocks", "Export", "Agents", "Appearance"):
         ui.js(f'await click({json.dumps(tab)}); await wait(250); return true')
         ui.shot(tab.lower())
     # NAV-02: with many places behind, the list keeps to 10 distinct ones and stays off the edges.
@@ -1040,6 +1040,53 @@ def client_language(ui):
     ui.js('await pick("Language", "Your default"); await fill("Date format", ""); await fill("Number format", "");'
           ' await wait(300); await click("Save"); await until(() => button("Save").disabled); return true')
     ui.check("language" not in nordwind.read_text(), nordwind.read_text())
+    go(ui, "Overview")
+
+
+@flow
+def language_settings(ui):
+    """LANG-08 to LANG-10: Settings → Languages sets the vault's number format, changes an English
+    word (the PDF prints it), adds German, then puts everything back for the flows that follow."""
+    go(ui, "Settings")
+    ui.js('await click("Languages"); await until(() => field("Number format")); return true')
+    ui.see("Defaults", "English", "Serbian (Latin)", "Built in")
+    ui.js('await fill("Number format", "1.234,56"); await until(() => text().includes("Prints 1.450,00 EUR")); return true')
+    ui.shot("defaults")
+    ui.js('await click("Save"); await until(() => ![...document.querySelectorAll("button")].some((b) => nameOf(b) === "Save")); return true')
+    ui.check('number_format = "1.234,56"' in ui.file("vault.toml"), ui.file("vault.toml"))
+    ui.js('await fill("Number format", "1,234.56"); await wait(300);'
+          ' await click("Save"); await until(() => ![...document.querySelectorAll("button")].some((b) => nameOf(b) === "Save")); return true')
+
+    # LANG-09: a built-in word; a blank one keeps the built-in, shown as its placeholder.
+    ui.js('await click("Edit words English"); await until(() => field("To (the client)")); return true')
+    ui.see("Invoice, quote and credit note", "Statement", "Prints in capitals.")
+    ui.js('await fill("To (the client)", "Bill to"); await wait(200); return true')
+    ui.shot("english words")
+    ui.js('await click("Save"); await until(() => button("Add language")); return true')
+    ui.check(ui.file("templates/pdf/labels/en.toml") == 'to = "Bill to"\n', ui.file("templates/pdf/labels/en.toml"))
+    ui.see("Built in, words changed in en.toml")
+
+    # LANG-10: a language of the user's own.
+    ui.js('await click("Add language"); await until(() => field("Language code"));'
+          ' await fill("Language code", "Deutsch!");' + in_dialog("Add") +
+          ' await until(() => text().includes("isn\'t a language code")); return true')
+    ui.shot("bad code")
+    ui.js('await fill("Language code", "de");' + in_dialog("Add") +
+          ' await until(() => field("Invoice title")); await fill("Invoice title", "RECHNUNG"); await wait(200);'
+          ' await click("Save"); await until(() => button("Add language")); return true')
+    ui.check(ui.file("templates/pdf/labels/de.toml") == 'invoice = "RECHNUNG"\n', ui.file("templates/pdf/labels/de.toml"))
+    ui.see("German", "Words from de.toml")
+    ui.shot("languages")
+
+    # Back as they were: German deleted, English's own words again.
+    ui.js('await click("Edit words German"); await until(() => button("Delete language"));'
+          ' await click("Delete language");' + in_dialog("Delete") + ' await until(() => button("Add language")); return true')
+    ui.js('await click("Edit words English"); await until(() => button("Use built-in words"));'
+          ' await click("Use built-in words");' + in_dialog("Use built-in words") +
+          ' await until(() => button("Add language")); return true')
+    for name in ("en", "de"):
+        ui.check(not (ui.vault / f"templates/pdf/labels/{name}.toml").exists(), f"{name}.toml is gone")
+    ui.not_see("German")
     go(ui, "Overview")
 
 

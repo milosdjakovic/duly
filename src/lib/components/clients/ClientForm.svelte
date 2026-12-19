@@ -549,7 +549,7 @@
 					items={languageItems}
 					value={draft.language}
 					onchange={(v) => (draft.language = v)}
-					description="Of what they receive: the PDF's words and the email. Another language comes from templates/pdf/labels in the vault."
+					description="Of what they receive: the PDF's words and the email. Add another, or change the words, in Settings → Languages."
 				/>
 				<div></div>
 				<Input

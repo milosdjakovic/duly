@@ -39,7 +39,11 @@ export function countryItems(locale?: string) {
 /** A language code's name: "en" English, "sr" Serbian (Latin), as the app's built-in Serbian is. */
 export function languageName(code: string, locale?: string): string {
 	if (code.trim().toLowerCase() === "sr") return "Serbian (Latin)";
-	return names("language", locale)?.of(code) ?? code;
+	try {
+		return names("language", locale)?.of(code.trim()) ?? code;
+	} catch {
+		return code; // not a code the system can name, like "Deutsch!"
+	}
 }
 
 const FALLBACK_CURRENCIES =
