@@ -77,6 +77,7 @@ pub struct Context {
     known: BTreeSet<String>,
     date_format: String,
     language: String,
+    numbers: crate::language::Numbers,
 }
 
 /// Every built-in placeholder with an example; the docs table (custom-fields.md) lists the same.
@@ -118,6 +119,7 @@ impl Context {
             known: BTreeSet::new(),
             date_format: "YYYY-MM-DD".to_owned(),
             language: "en".to_owned(),
+            numbers: crate::language::Numbers::of_language("en"),
         }
     }
 
@@ -125,10 +127,17 @@ impl Context {
         self.values.insert(path.to_owned(), value);
     }
 
-    /// How dates print without a `date` filter, and the language of month and day names.
+    /// How dates print without a `date` filter, and the language of month and day names. The
+    /// language's number format comes with it, until `numbers` says otherwise.
     pub fn dates(&mut self, format: &str, language: &str) {
         self.date_format = format.to_owned();
         self.language = language.to_owned();
+        self.numbers = crate::language::Numbers::of_language(language);
+    }
+
+    /// How amounts print.
+    pub fn numbers(&mut self, numbers: crate::language::Numbers) {
+        self.numbers = numbers;
     }
 
     /// A placeholder that is valid here even without a value.
@@ -313,7 +322,9 @@ impl Context {
             Value::Text(t) => t.clone(),
             Value::Int(n) => n.to_string(),
             Value::Date(d) => self.date(*d, &self.date_format, path, warnings),
-            Value::Money(minor, currency) => money(*minor, currency, &self.language),
+            Value::Money(minor, currency) => {
+                format!("{} {currency}", self.numbers.amount(*minor, currency))
+            }
             Value::Month(d) => self.date(*d, "MMMM YYYY", path, warnings),
         }
     }
@@ -423,32 +434,6 @@ fn file_safe(text: &str) -> String {
     let dots = out.len() - out.trim_start_matches('.').len();
     out.replace_range(..dots, &"-".repeat(dots));
     out
-}
-
-/// "1,234.50 EUR"; Serbian groups with dots and uses a decimal comma.
-fn money(minor: i64, currency: &str, language: &str) -> String {
-    let digits = crate::money::minor_digits(currency) as usize;
-    let (group, decimal) = if dates::is_serbian(language) {
-        ('.', ',')
-    } else {
-        (',', '.')
-    };
-    let sign = if minor < 0 { "-" } else { "" };
-    let abs = minor.unsigned_abs().to_string();
-    let abs = format!("{abs:0>width$}", width = digits + 1);
-    let (whole, fraction) = abs.split_at(abs.len() - digits);
-    let mut grouped = String::new();
-    for (i, c) in whole.chars().enumerate() {
-        if i > 0 && (whole.len() - i) % 3 == 0 {
-            grouped.push(group);
-        }
-        grouped.push(c);
-    }
-    if digits > 0 {
-        format!("{sign}{grouped}{decimal}{fraction} {currency}")
-    } else {
-        format!("{sign}{grouped} {currency}")
-    }
 }
 
 /// `text` as Markdown that shows it as written: punctuation Markdown acts on is escaped.

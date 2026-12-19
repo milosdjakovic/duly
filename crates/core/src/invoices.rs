@@ -689,10 +689,14 @@ fn stamp(
     inv.issue_date = Some(c.issue_date.clone());
     inv.supply_date = Some(c.supply_date.clone());
     inv.due_date = c.due_date.clone();
+    let style = crate::pdf::invoice::style(draft, loaded);
     inv.snapshot = Some(Snapshot {
         from: c.from.clone(),
         to: c.to.clone(),
         paper: Some(c.paper.clone()),
+        language: Some(style.language.clone()),
+        date_format: Some(style.date_format.clone()),
+        number_format: Some(style.number_example()),
         ..Default::default()
     });
     // How it prints is fixed with it, so a later client or vault change doesn't alter its PDF.

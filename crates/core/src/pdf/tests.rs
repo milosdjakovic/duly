@@ -59,11 +59,18 @@ fn data_of(vault: &Vault, file: &crate::invoices::InvoiceFile, mode: &str) -> se
     let client = vault
         .load::<Client>(&Client::path("example-tech").unwrap())
         .unwrap();
+    let style = crate::language::Style::of(
+        &settings,
+        client.as_ref(),
+        file.invoice.snapshot.as_ref(),
+        "YYYY-MM-DD",
+    );
+    let words = super::labels::words(vault, &style.language).unwrap();
     serde_json::to_value(data::build(&Source {
         invoice: &file.invoice,
         computed: &file.computed,
-        settings: &settings,
-        client: client.as_ref(),
+        style: &style,
+        labels: &words.invoice,
         mode,
         logo: None,
     }))

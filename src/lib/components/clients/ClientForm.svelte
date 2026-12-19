@@ -15,6 +15,8 @@
 		type ClientFile,
 		type ClientOptions,
 		type ClientPrice,
+		type FormatExample,
+		type Language,
 	} from "$lib/api";
 	import {
 		Button,
@@ -27,7 +29,7 @@
 		TagInput,
 		Textarea,
 	} from "$lib/ui";
-	import { countryItems, currencyItems } from "$lib/data/countries";
+	import { countryItems, currencyItems, languageName } from "$lib/data/countries";
 	import { formatMoney } from "$lib/money";
 	import CustomFieldList from "../record/CustomFieldList.svelte";
 	import IdList from "../record/IdList.svelte";
@@ -73,6 +75,9 @@
 	let prices = $state<ClientPrice[]>([]);
 	let blocks = $state<{ slug: string; title: string; auto: boolean; applies: boolean }[]>([]);
 	let blocksAsked = 0;
+	let languages = $state<Language[]>([]);
+	let example = $state<FormatExample | null>(null);
+	let exampleAsked = 0;
 
 	const countries = countryItems();
 	const DEFAULT = "__default__";
@@ -163,6 +168,34 @@
 		}
 		return items;
 	});
+	async function loadLanguages() {
+		try {
+			languages = await commands.languages();
+		} catch {
+			languages = [];
+		}
+	}
+	const languageItems = $derived.by(() => {
+		const items = [{ value: "", label: "Your default" }];
+		for (const l of languages) {
+			items.push({ value: l.code, label: languageName(l.code) });
+		}
+		const own = draft.language.trim();
+		if (own && !languages.some((l) => l.code === own.toLowerCase())) {
+			items.push({ value: own, label: `${languageName(own)}, words in English` });
+		}
+		return items;
+	});
+	// How a date and an amount will print, from Rust, as the formats are typed.
+	$effect(() => {
+		const asked = ++exampleAsked;
+		const { language, dateFormat, numberFormat } = draft;
+		commands
+			.formatExample(language, dateFormat, numberFormat)
+			.then((e) => asked === exampleAsked && (example = e))
+			.catch(() => asked === exampleAsked && (example = null));
+	});
+
 	async function loadPrices() {
 		if (!slug) return;
 		try {
@@ -225,6 +258,7 @@
 	export async function outside(paths: string[]) {
 		if (touches(paths, "identities/") || touches(paths, "vault.toml")) loadOptions();
 		if (touches(paths, "tax.toml")) loadTax();
+		if (touches(paths, "templates/pdf/labels/")) loadLanguages();
 		if (touches(paths, "services.toml")) loadPrices();
 		const s = slug;
 		if (!s || saving || loading || !touches(paths, `clients/${s}.toml`)) return;
@@ -258,6 +292,7 @@
 		loadOptions();
 		loadTax();
 		loadPrices();
+		loadLanguages();
 	});
 
 	/** Called by the top bar's Save (Clients owns the bar) and by ⌘S. Resolves `true` when saved. */
@@ -509,6 +544,31 @@
 					description="Automatic: your company's code, or the one for their country."
 				/>
 				<div class="sm:pt-5"><ManageButton tab="tax">Manage tax codes</ManageButton></div>
+				<Select
+					label="Language"
+					items={languageItems}
+					value={draft.language}
+					onchange={(v) => (draft.language = v)}
+					description="Of what they receive: the PDF's words and the email. Another language comes from templates/pdf/labels in the vault."
+				/>
+				<div></div>
+				<Input
+					label="Date format"
+					bind:value={draft.dateFormat}
+					placeholder="DD/MM/YYYY"
+					description={example
+						? `Prints ${example.date}. Empty: your default.`
+						: "Empty: your default."}
+				/>
+				<Input
+					label="Number format"
+					bind:value={draft.numberFormat}
+					placeholder="1,234.56"
+					error={example?.problem ?? ""}
+					description={example
+						? `Prints ${example.amount}. Write 1234.56 as they read it. Empty: their language's.`
+						: "Write 1234.56 as they read it. Empty: their language's."}
+				/>
 				<div class="sm:col-span-2">
 					<Textarea
 						label="Note on their invoices"

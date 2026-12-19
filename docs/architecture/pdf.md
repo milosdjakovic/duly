@@ -19,10 +19,14 @@ upgrade is a template-compatibility change.
   `us-letter`: the company's, or for an issued invoice the one it was issued on), `labels` (every printed word:
   invoice, draft, number, issue_date, supply_date, period, due_date, from, to, description,
   quantity, unit, rate, tax, amount, subtotal, total, payment, reference, tax_summary, vat,
-  no_vat, on, corrects); a credit note's `invoice` and `number` labels read "CREDIT NOTE", "Credit note no."
+  no_vat, on, corrects, quote, quote_number, valid_until, credit_note, credit_note_number), in the
+  client's language (see Languages); a credit note's or quote's `invoice` and `number` labels are
+  its own, and a quote's `due_date` is `valid_until`
+- `language`: for Typst's `lang` (`en`, `sr`), the first part of the client's language
 - `number`, `issue_date`, `supply_date` (only when it differs or there's a period), `period`
   ("01/12/2026 – 04/12/2026"), `due_date` (none on a credit note), `corrects` (a credit note:
-  the number of the invoice it corrects), `currency`; dates in the client's or vault's format
+  the number of the invoice it corrects), `currency`; dates in the client's or vault's format,
+  amounts, rates and quantities in their number format
 - `from`, `to`: `name`, `address` [lines], `ids` [{label, value}], `email`
 - `logo`: a file name for `image()`, or none
 - `lines` [{description, quantity, unit, rate, tax ("20%"), amount}], all written out
@@ -71,14 +75,24 @@ upgrade is a template-compatibility change.
 - The default template sets its page from `paper`. A template copied into the vault before it had
   `paper` keeps the size it names.
 
+## Languages (#10)
+- `pdf/labels.rs`: the words, English and Serbian (Latin) built in. `templates/pdf/labels/<language>.toml`
+  in the vault gives any word (keys as in `labels`, a statement's under `[statement]`) for any
+  language, over the built-in ones; a word it leaves out stays the built-in language's, else
+  English. A value that isn't text stops the PDF with a message naming the file.
+- `language.rs`: the language, date format and number format (`Style`): a sent invoice's snapshot,
+  else the client's, else the vault's (`product/behaviour/languages.md`).
+- A sent invoice keeps its `snapshot.language`, `date_format` and `number_format`.
+
 ## Client statement (#9)
 - `pdf/statement.rs`: a client's sent invoices with something still owed (not drafts, not credit
   notes), from one of the user's companies, the earliest due first. `companies` lists the companies a
   client owes to, one statement each.
 - Template: `templates/pdf/statement.typ` in the vault, else the app's `pdf/statement.typ`.
-- Data (`version` 1): `paper`, `date`, `from`, `to`, `logo` and `payment` as the latest open
-  invoice printed them; `rows` [{number, issue_date, due_date, total, owed, currency, late ("64
-  days" or none)}]; `totals` [{currency, owed, late (or none)}]. Dates in the client's date format.
+- Data (`version` 1): `paper`, `language`, `labels` (the statement's words, `[statement]` in a
+  labels file), `date`, `from`, `to`, `logo` and `payment` as the latest open invoice printed
+  them; `rows` [{number, issue_date, due_date, total, owed, currency, late ("64 days" or none)}];
+  `totals` [{currency, owed, late (or none)}]. Dates and amounts in the client's formats of now.
 - Saved by the Clients list's Statement PDF into a folder the user picks, as
   `statement <client> <date>.pdf`, never replacing a file there.
 

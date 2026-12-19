@@ -4,7 +4,6 @@
 use chrono::NaiveDate;
 use serde::Serialize;
 
-use super::data::money;
 use super::invoice::Prepared;
 use crate::invoices::{self, InvoiceCard, compute};
 use crate::vault::{Result, Vault, VaultError, VaultPath};
@@ -92,6 +91,9 @@ struct Total {
 struct Data {
     version: u32,
     paper: String,
+    /// For Typst's `lang`.
+    language: String,
+    labels: super::labels::StatementLabels,
     date: String,
     from: serde_json::Value,
     to: serde_json::Value,
@@ -119,12 +121,16 @@ pub fn prepare(vault: &Vault, client: &str, identity: &str, today: NaiveDate) ->
     let file = invoices::load(vault, &latest.path, today)?;
     let base = super::invoice::prepare(vault, &file.invoice, today)?;
     let loaded = invoices::Loaded::read(vault, &file.invoice)?;
-    let (format, language) =
-        super::data::date_style(&loaded.settings, loaded.client.as_ref().map(|(_, c)| c));
-    let day = |iso: Option<&str>| match iso.and_then(compute::date) {
-        Some(d) => crate::placeholders::format_date(d, &format, &language),
-        None => iso.unwrap_or_default().to_owned(),
-    };
+    // The client's language and formats now: a statement is today's, not an invoice's.
+    let style = crate::language::Style::of(
+        &loaded.settings,
+        loaded.client.as_ref().map(|(_, c)| c),
+        None,
+        "YYYY-MM-DD",
+    );
+    let words = super::labels::words(vault, &style.language)?.statement;
+    let day = |iso: Option<&str>| style.iso(iso.unwrap_or_default());
+    let money = |minor: i64, currency: &str| style.numbers.amount(minor, currency);
 
     let mut totals: Vec<(String, i64, i64)> = Vec::new();
     let rows = open
@@ -154,13 +160,7 @@ pub fn prepare(vault: &Vault, client: &str, identity: &str, today: NaiveDate) ->
                 due_date: day(c.due_date.as_deref()),
                 total: money(c.total, &currency),
                 owed: money(c.owed, &currency),
-                late: days.map(|d| {
-                    if d == 1 {
-                        "1 day".into()
-                    } else {
-                        format!("{d} days")
-                    }
-                }),
+                late: days.map(|d| words.late(d)),
                 currency,
             }
         })
@@ -183,6 +183,8 @@ pub fn prepare(vault: &Vault, client: &str, identity: &str, today: NaiveDate) ->
             .and_then(|p| p.as_str())
             .unwrap_or("a4")
             .to_owned(),
+        language: super::labels::typst_lang(&style.language),
+        labels: words.clone(),
         date: day(Some(&today.to_string())),
         from: field("from"),
         to: field("to"),

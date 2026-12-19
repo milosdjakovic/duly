@@ -4,6 +4,7 @@
 
 pub mod data;
 pub mod invoice;
+pub mod labels;
 pub mod statement;
 #[cfg(test)]
 pub(crate) mod tests;

@@ -273,6 +273,7 @@ mod from_records {
             prefix: None,
             custom: vec![field("Order date", Some("ordered"), "2026-12-30")],
             owed: None,
+            snapshot: None,
         };
         (settings, identity, client, invoice)
     }

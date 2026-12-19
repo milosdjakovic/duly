@@ -33,7 +33,7 @@ A quote (v7, #7) is the same file in `quotes/<id>.toml`; see Quotes at the end.
   currency can't. Sending it marks it sent with the number it has.
 
 ```toml
-format_version = 7
+format_version = 8
 number = "EX-37/2026"              # issued only
 kind = "invoice"                   # invoice | credit_note | quote (v7, in quotes/)
 credits = ""                       # for credit notes: number of the invoice being corrected
@@ -68,6 +68,9 @@ seq_padding = 2
 
 [snapshot]                         # issued only: how it printed, fixed with its number
 paper = "a4"                       # v5: the company's paper when issued; none = A4 (before v5)
+language = "en"                    # v8: the language, date and number formats it was issued in;
+date_format = "DD/MM/YYYY"         #   none = the client's now (before v8)
+number_format = "1,234.56"
 
 [snapshot.from]                    # copied from the identity at creation
 name = "ACME STUDIO DOO"

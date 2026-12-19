@@ -14,6 +14,7 @@ pub mod export;
 pub mod history;
 pub mod identities;
 pub mod invoices;
+pub mod language;
 pub mod model;
 pub mod money;
 pub mod notify;

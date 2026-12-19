@@ -49,8 +49,9 @@ fn the_documented_example_is_understood_and_later_keys_are_kept() {
     assert_eq!(client.tax.as_deref(), Some("eu-reverse-charge"));
     assert_eq!(client.blocks, ["thank-you"]);
     assert!(client.exclude_blocks.is_empty());
-    assert_eq!(client.language.as_deref(), Some("en"));
-    assert_eq!(client.date_format.as_deref(), Some("DD/MM/YYYY"));
+    assert_eq!(client.language.as_deref(), Some("sr"));
+    assert_eq!(client.date_format.as_deref(), Some("DD.MM.YYYY."));
+    assert_eq!(client.number_format.as_deref(), Some("1.234,56"));
     assert_eq!(
         client.pdf.as_ref().and_then(|p| p.mode.as_deref()),
         Some("simple")
@@ -66,7 +67,7 @@ fn the_documented_example_is_understood_and_later_keys_are_kept() {
 
 #[test]
 fn the_sample_client_saves_back_unchanged() {
-    let text = repo("fixtures/vaults/v7-sample/clients/example-tech.toml");
+    let text = repo("fixtures/vaults/v8-sample/clients/example-tech.toml");
     let (_d, vault) = vault_with(&text);
     let client: Client = vault.load(&path()).unwrap().unwrap();
     assert_eq!(client.name, "EXAMPLE TECHNOLOGIES LTD");

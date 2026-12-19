@@ -644,6 +644,31 @@ pub async fn record_payment(
     )
 }
 
+/// The languages a PDF has words for (#10): built in, then the vault's labels files.
+#[tauri::command]
+#[specta::specta]
+pub async fn languages(state: AppState<'_>) -> Result<Vec<crate::language::Language>> {
+    crate::language::languages(&lock(&state).records()?)
+}
+
+/// How a date and an amount print with a client's language and formats; empty ones are the vault's.
+#[tauri::command]
+#[specta::specta]
+pub async fn format_example(
+    state: AppState<'_>,
+    language: String,
+    date_format: String,
+    number_format: String,
+) -> Result<crate::language::Example> {
+    crate::language::example_in(
+        &lock(&state).records()?,
+        &language,
+        &date_format,
+        &number_format,
+        today(),
+    )
+}
+
 /// Every quote (#7): drafts first, then the latest sent.
 #[tauri::command]
 #[specta::specta]

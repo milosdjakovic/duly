@@ -71,11 +71,7 @@ const SR: Names = Names {
     days_short: ["pon", "uto", "sre", "čet", "pet", "sub", "ned"],
 };
 
-/// Serbian in Latin script: `sr`, `sr-Latn`, `sr-Latn-RS`, `sr-RS` (not `sr-Cyrl`).
-pub fn is_serbian(language: &str) -> bool {
-    let l = language.trim().to_ascii_lowercase();
-    l == "sr" || (l.starts_with("sr-") && !l.contains("cyrl"))
-}
+pub use crate::language::is_serbian;
 
 /// The names for a language code; `None` when there are none.
 fn names(language: &str) -> Option<&'static Names> {

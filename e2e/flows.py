@@ -998,6 +998,52 @@ def quotes(ui):
     go(ui, "Overview")
 
 @flow
+def client_language(ui):
+    """LANG-01, LANG-07: a client gets Serbian and their own formats in the client form, which shows
+    how they print; their invoice's PDF is then in Serbian. Put back after, for the flows that follow."""
+    nordwind = next(p for p in (ui.vault / "clients").glob("*.toml") if "Nordwind" in p.read_text())
+
+    def edit():
+        go(ui, "Clients")
+        ui.js('await click("Edit Nordwind Čelik GmbH"); await until(() => field("Name"));'
+              ' const d = document.querySelector("main details"); if (!d.open) d.querySelector("summary").click();'
+              ' await wait(300); return true')
+
+    edit()
+    ui.js('await pick("Language", "Serbian (Latin)"); await fill("Date format", "DD.MM.YYYY.");'
+          ' await fill("Number format", "1.234,56");'
+          ' await until(() => text().includes("Prints 1.450,00 EUR")); return true')
+    ui.see(f"Prints {TODAY:%d.%m.%Y}.")
+    ui.js('document.querySelector("[aria-label=\'Language\']")?.scrollIntoView({block: "center"}); await wait(200); return true')
+    ui.shot("client language")
+    ui.js('await fill("Number format", "12,34"); await until(() => text().includes("Not a number format")); return true')
+    ui.shot("number format mistake")
+    ui.js('await fill("Number format", "1.234,56"); await wait(300);'
+          ' await click("Save"); await until(() => button("Save").disabled); return true')
+    text = nordwind.read_text()
+    for want in ('language = "sr"', 'date_format = "DD.MM.YYYY."', 'number_format = "1.234,56"'):
+        ui.check(want in text, f"{want} in the client:\n{text}")
+
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(400); return true')
+    ui.js('await menu("More for Nordwind Čelik GmbH", "New invoice");'
+          ' await until(() => text().includes("Draft invoice")); await click("Add line");'
+          ' await fill("Description of line 1", "Konsultacije"); await fill("Amount of line 1", "1450");'
+          ' await wait(400); await click("Save"); await until(() => button("Save").disabled); return true')
+    ui.js('await click("PDF"); await until(() => document.querySelector("section[aria-label^=PDF] img"), 15000);'
+          ' const img = document.querySelector("section[aria-label^=PDF] img"); await until(() => img.complete && img.naturalWidth > 0);'
+          ' return true')
+    ui.shot("serbian pdf")
+    ui.js('await click("Back"); await until(() => !document.querySelector("section[aria-label^=PDF]")); await wait(300); return true')
+    ui.js('await click("Delete draft");' + in_dialog("Delete draft") + ' await until(() => button("New invoice")); return true')
+
+    edit()
+    ui.js('await pick("Language", "Your default"); await fill("Date format", ""); await fill("Number format", "");'
+          ' await wait(300); await click("Save"); await until(() => button("Save").disabled); return true')
+    ui.check("language" not in nordwind.read_text(), nordwind.read_text())
+    go(ui, "Overview")
+
+
+@flow
 def vat_limit(ui):
     """TAX-08, TAX-16, TAX-18, TAX-19: Serbia's limit from the company (payments received, last 12 months),
     then on Overview, with an EUR payment's RSD added from the invoice."""

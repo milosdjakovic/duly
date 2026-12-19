@@ -39,5 +39,6 @@ Then …
 - `import.md`: past invoices from a spreadsheet, numbered and paid as they were.
 - `payments.md`: marking invoices paid, part payments, overdue, what is owed.
 - `quotes.md`: quotes sent before the work, accepted or declined, and turned into invoices.
+- `languages.md`: the PDF and email in the client's language, with their date and number formats.
 - `notifications.md`: the menu bar icon, opening at login, and the daily notification of what's due.
 - `reports.md`: income, unpaid invoices by age, and tax for a period (F018, planned).

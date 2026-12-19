@@ -29,6 +29,17 @@ const api = vi.hoisted(() => ({
 		revealClient: vi.fn(),
 		statementCompanies: vi.fn(),
 		saveStatement: vi.fn(),
+		languages: vi.fn(async (): Promise<unknown> => [
+			{ code: "en", built_in: true, file: false },
+			{ code: "sr", built_in: true, file: false },
+		]),
+		formatExample: vi.fn(
+			async (language: string, dateFormat: string, numberFormat: string): Promise<unknown> => ({
+				date: `${language}|${dateFormat}`,
+				amount: `${numberFormat} EUR`,
+				problem: numberFormat === "12,34" ? "Not a number format" : null,
+			}),
+		),
 	},
 }));
 vi.mock("$lib/api", async (importOriginal) => ({ ...(await importOriginal<object>()), ...api }));
@@ -316,6 +327,37 @@ describe("Editing a client", () => {
 		api.commands.saveClient.mockResolvedValue(saved());
 		await fireEvent.click(save());
 		expect(api.commands.saveClient.mock.calls[0][1].tax).toBe("eu-reverse-charge");
+	});
+
+	// scenario: LANG-07
+	it("sets the client's language and formats, showing how they print", async () => {
+		await openExample();
+		await fireEvent.click(screen.getByLabelText("Language"));
+		const option = await screen.findByRole("option", { name: "Serbian (Latin)" });
+		await fireEvent.pointerUp(option, { pointerType: "mouse" });
+		await fireEvent.input(screen.getByLabelText("Date format"), {
+			target: { value: "DD.MM.YYYY." },
+		});
+		await fireEvent.input(screen.getByLabelText("Number format"), {
+			target: { value: "1.234,56" },
+		});
+		// What Rust says they print as, under the fields.
+		await screen.findByText(/Prints sr\|DD\.MM\.YYYY\./);
+		await screen.findByText(/Prints 1\.234,56 EUR/);
+		api.commands.saveClient.mockResolvedValue(saved());
+		await saveWhenReady(api.commands.saveClient);
+		const client = api.commands.saveClient.mock.calls[0][1];
+		expect([client.language, client.date_format, client.number_format]).toEqual([
+			"sr",
+			"DD.MM.YYYY.",
+			"1.234,56",
+		]);
+	});
+
+	// scenario: LANG-07
+	it("says when a number format can't be read", async () => {
+		await openExample({ name: "Example", number_format: "12,34" });
+		expect(await screen.findByText("Not a number format")).toBeTruthy();
 	});
 
 	// scenario: TAX-09

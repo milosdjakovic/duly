@@ -24,6 +24,9 @@ export type Client = Table & {
 	identity?: string;
 	currency?: string;
 	tax?: string;
+	language?: string;
+	date_format?: string;
+	number_format?: string;
 	notes?: string;
 	blocks?: string[];
 	exclude_blocks?: string[];
@@ -56,6 +59,10 @@ export type Draft = {
 	notes: string;
 	/** Tax code id; "" = automatic. */
 	tax: string;
+	/** What they receive (#10); "" = the vault's. */
+	language: string;
+	dateFormat: string;
+	numberFormat: string;
 	/** Blocks on their invoices besides the automatic ones; automatic ones left out. */
 	blocks: string[];
 	exclude: string[];
@@ -81,6 +88,9 @@ export function toDraft(client: Client): Draft {
 		prefix: base.numbering?.prefix ?? "",
 		notes: base.notes ?? "",
 		tax: base.tax ?? "",
+		language: base.language ?? "",
+		dateFormat: base.date_format ?? "",
+		numberFormat: base.number_format ?? "",
 		blocks: [...(base.blocks ?? [])],
 		exclude: [...(base.exclude_blocks ?? [])],
 		custom: copy(base.custom ?? []),
@@ -89,7 +99,11 @@ export function toDraft(client: Client): Draft {
 
 /** Whether anything under "Invoice settings for this client" differs from the defaults. */
 export const hasSettings = (d: Draft) =>
-	d.days.trim() !== "" || d.ownNumbers || d.notes.trim() !== "" || d.tax !== "";
+	d.days.trim() !== "" ||
+	d.ownNumbers ||
+	d.notes.trim() !== "" ||
+	d.tax !== "" ||
+	[d.language, d.dateFormat, d.numberFormat].some((v) => v.trim() !== "");
 
 export function fromDraft(d: Draft): Client {
 	const out: Client = { ...copy(d.base), name: d.name.trim() };
@@ -99,6 +113,9 @@ export function fromDraft(d: Draft): Client {
 	put(out, "identity", d.identity);
 	put(out, "currency", d.currency);
 	put(out, "tax", d.tax);
+	put(out, "language", d.language);
+	put(out, "date_format", d.dateFormat);
+	put(out, "number_format", d.numberFormat);
 	putList(out, "tags", d.tags);
 	putList(out, "blocks", d.blocks);
 	putList(out, "exclude_blocks", d.exclude);
