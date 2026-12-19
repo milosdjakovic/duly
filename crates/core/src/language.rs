@@ -265,7 +265,13 @@ pub fn example_in(
     let settings = vault
         .load::<VaultSettings>(&VaultSettings::path())?
         .unwrap_or_default();
-    Ok(example(&settings, language, date_format, number_format, day))
+    Ok(example(
+        &settings,
+        language,
+        date_format,
+        number_format,
+        day,
+    ))
 }
 
 #[cfg(test)]
