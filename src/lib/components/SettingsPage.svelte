@@ -1,5 +1,5 @@
 <!--
-  SettingsPage: Settings, one tab at a time (Vault, Email, Tax, Country groups, Invoice blocks,
+  SettingsPage: Settings, one tab at a time (Vault, Languages, Email, Tax, Country groups, Invoice blocks,
   Export, Agents, Appearance, This computer). The tab
   editing something owns the top bar's Save and the leave guard; switching tabs asks it first.
   The shell remembers the tab, so another screen can open Settings on a given one.
@@ -13,6 +13,7 @@
 	import BlockSettings from "./blocks/BlockSettings.svelte";
 	import CountryGroups from "./blocks/CountryGroups.svelte";
 	import EmailTab from "./email/EmailTab.svelte";
+	import LanguageSettings from "./languages/LanguageSettings.svelte";
 	import { Tabs } from "$lib/ui";
 	import { SETTINGS_TABS, useShell, type SettingsTab } from "./shell.svelte";
 	import TaxSettings from "./tax/TaxSettings.svelte";
@@ -51,6 +52,8 @@
 	<div id="settings-panel" role="tabpanel" aria-labelledby="settings-tab-{tab}">
 		{#if tab === "vault"}
 			<VaultSettings {vault} {onswitch} />
+		{:else if tab === "languages"}
+			<LanguageSettings />
 		{:else if tab === "email"}
 			<EmailTab />
 		{:else if tab === "tax"}
