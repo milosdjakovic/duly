@@ -17,13 +17,13 @@ fn client_says(dir: &Path, keys: &str) {
     fs::write(p, text).unwrap(); // allow-direct-write
 }
 
-fn write(dir: &Path, path: &str, text: &str) {
+pub(crate) fn write(dir: &Path, path: &str, text: &str) {
     let p = dir.join(path);
     fs::create_dir_all(p.parent().unwrap()).unwrap();
     fs::write(p, text).unwrap(); // allow-direct-write
 }
 
-fn pdf_text(vault: &Vault, inv: &crate::model::Invoice) -> String {
+pub(crate) fn pdf_text(vault: &Vault, inv: &crate::model::Invoice) -> String {
     let p = crate::pdf::invoice::prepare(vault, inv, day("2026-12-08")).unwrap();
     crate::pdf::page_texts(&p.input()).unwrap().join("\n")
 }

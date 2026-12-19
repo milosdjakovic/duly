@@ -217,6 +217,10 @@ pub fn languages(vault: &Vault) -> Result<Vec<Language>> {
     Ok(out)
 }
 
+/// Said of a number format [`Numbers::parse`] can't read.
+pub const NOT_A_NUMBER_FORMAT: &str =
+    "Not a number format Duly can read: write 1234.56 as you want it, like 1.234,56 or 1 234,56.";
+
 /// How a date and an amount print with these settings: the client form's example.
 #[derive(Debug, Clone, PartialEq, Serialize, specta::Type)]
 pub struct Example {
@@ -243,10 +247,7 @@ pub fn example(
     };
     let style = Style::of(settings, Some(&client), None, "YYYY-MM-DD");
     let problem = (!number_format.trim().is_empty() && Numbers::parse(number_format).is_none())
-        .then(|| {
-            "Not a number format Duly can read: write 1234.56 as you want it, like 1.234,56 or 1 234,56."
-                .to_owned()
-        });
+        .then(|| NOT_A_NUMBER_FORMAT.to_owned());
     Example {
         date: style.date(day),
         amount: format!("{} EUR", style.numbers.amount(145000, "EUR")),
@@ -273,6 +274,8 @@ pub fn example_in(
         day,
     ))
 }
+
+pub mod settings;
 
 #[cfg(test)]
 mod tests;

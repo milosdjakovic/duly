@@ -155,6 +155,18 @@ export const commands = {
 	languages: (options?: InvokeOptions) => __TAURI_INVOKE<Language[]>("languages", undefined, options),
 	/**  How a date and an amount print with a client's language and formats; empty ones are the vault's. */
 	formatExample: (language: string, dateFormat: string, numberFormat: string, options?: InvokeOptions) => __TAURI_INVOKE<Example_Serialize>("format_example", { language, dateFormat, numberFormat }, options),
+	/**  The vault's language, date format and number format, for Settings → Languages (#17). */
+	loadLanguageDefaults: (options?: InvokeOptions) => __TAURI_INVOKE<Defaults>("load_language_defaults", undefined, options),
+	/**  Writes the three into `vault.toml`; a blank one is taken out. `base`: the revision read. */
+	saveLanguageDefaults: (language: string, dateFormat: string, numberFormat: string, base: string, options?: InvokeOptions) => __TAURI_INVOKE<Change>("save_language_defaults", { language, dateFormat, numberFormat, base }, options),
+	/**  How a date and an amount print with these defaults, as the form has them. */
+	defaultsExample: (language: string, dateFormat: string, numberFormat: string, options?: InvokeOptions) => __TAURI_INVOKE<Example_Serialize>("defaults_example", { language, dateFormat, numberFormat }, options),
+	/**  A language's words, what its labels file gives and what prints without it. */
+	loadLanguageWords: (language: string, options?: InvokeOptions) => __TAURI_INVOKE<WordsState_Serialize>("load_language_words", { language }, options),
+	/**  Writes the words typed in into the language's labels file. `base`: the revision read. */
+	saveLanguageWords: (language: string, words: { [key in string]: string }, base: string, options?: InvokeOptions) => __TAURI_INVOKE<Change>("save_language_words", { language, words, base }, options),
+	/**  Moves the language's labels file to the vault's trash. */
+	deleteLanguageWords: (language: string, base: string, options?: InvokeOptions) => __TAURI_INVOKE<Change>("delete_language_words", { language, base }, options),
 	/**  A new quote, for `client` if given. It opens, saves and sends through the invoice commands. */
 	newQuote: (client: string | null, options?: InvokeOptions) => __TAURI_INVOKE<InvoiceFile_Serialize>("new_quote", { client }, options),
 	/**  Marks a sent quote accepted, or declined. */
@@ -649,6 +661,10 @@ export type Block_Serialize = {
 	source?: string,
 	when?: BlockWhen_Serialize,
 };
+
+export type Change = { result: "done"; revision: string } | 
+/**  The file changed since it was read; nothing was written. */
+{ result: "changed_on_disk" };
 
 /**  The TO side of an invoice. Only `name` is required; empty means "use my defaults". */
 export type Client = Client_Serialize | Client_Deserialize;
@@ -1253,6 +1269,15 @@ export type Dashboard_Serialize = {
 	conflicts: Conflict[],
 	/**  Invoices of one company sharing a number (F017). */
 	duplicate_numbers: DuplicateNumber[],
+};
+
+/**  `vault.toml`'s language, date format and number format; empty for one it doesn't set. */
+export type Defaults = {
+	language: string,
+	date_format: string,
+	number_format: string,
+	/**  Revision of `vault.toml` when read. */
+	revision: string,
 };
 
 export type DeleteResult = 
@@ -3825,6 +3850,66 @@ export type VaultError = { kind: "not_a_folder"; path: string } | { kind: "inval
 /**  The open vault's folder can or can't be reached; sent when that changes. */
 export type VaultReachable = {
 	reachable: boolean,
+};
+
+/**  One word a PDF prints. */
+export type Word = Word_Serialize | Word_Deserialize;
+
+/**  One word a PDF prints. */
+export type Word_Deserialize = {
+	/**  As the labels file names it: `to`, or `statement.title` for one under `[statement]`. */
+	key: string,
+	/**  What it is on the page, for the form: `To (the client)`. */
+	label: string,
+	/**  Which document: `invoice` (with quotes and credit notes) or `statement`. */
+	group: string,
+	/**  What prints when the file doesn't give it: the built-in language's word, else English. */
+	standard: string,
+	/**  What the file gives. */
+	value?: string | null,
+	/**  The built-in templates print it in capitals, as a heading: `Bill to` prints `BILL TO`. */
+	capitals: boolean,
+};
+
+/**  One word a PDF prints. */
+export type Word_Serialize = {
+	/**  As the labels file names it: `to`, or `statement.title` for one under `[statement]`. */
+	key: string,
+	/**  What it is on the page, for the form: `To (the client)`. */
+	label: string,
+	/**  Which document: `invoice` (with quotes and credit notes) or `statement`. */
+	group: string,
+	/**  What prints when the file doesn't give it: the built-in language's word, else English. */
+	standard: string,
+	/**  What the file gives. */
+	value: string | null,
+	/**  The built-in templates print it in capitals, as a heading: `Bill to` prints `BILL TO`. */
+	capitals: boolean,
+};
+
+/**  A language's words, opened for editing. */
+export type WordsState = WordsState_Serialize | WordsState_Deserialize;
+
+/**  A language's words, opened for editing. */
+export type WordsState_Deserialize = {
+	code: string,
+	built_in: boolean,
+	/**  The vault has its labels file. */
+	file: boolean,
+	words: Word_Deserialize[],
+	/**  Revision of the labels file when read; `none` when there is none. */
+	revision: string,
+};
+
+/**  A language's words, opened for editing. */
+export type WordsState_Serialize = {
+	code: string,
+	built_in: boolean,
+	/**  The vault has its labels file. */
+	file: boolean,
+	words: Word_Serialize[],
+	/**  Revision of the labels file when read; `none` when there is none. */
+	revision: string,
 };
 
 /**  One currency's year. */
