@@ -1,7 +1,7 @@
 # Invoice languages per client
 
 Issue: #10
-Outcome: open
+Outcome: Done. The PDF, numbers and built-in emails follow the client's language (English and Serbian built in, labels files for others); vault format 8.
 Spec: docs/product/behaviour/languages.md, docs/vault-format/client.md, docs/vault-format/README.md, docs/architecture/pdf.md
 
 ## Problem
@@ -25,10 +25,12 @@ Neither setting can be changed in the app: only by editing the client's file.
   `<name>.md`. The built-in invoice, quote and reminder emails also come in Serbian.
 - **Several invoices in one email:** its dates follow the client's language and date format, like
   every other date.
-- **Clients, Language and formats:** a section in the client form with Language (the vault's, the
+- **Clients, Invoice settings:** the client form gets Language (the vault's, the
   built-in ones, and any with a labels file), Date format and Number format, each with an example of
   how it prints.
-- **Vault format 8:** for `number_format` on a client and in `settings.toml`.
+- **A sent invoice keeps** the language and formats it was sent in, as it keeps its layout.
+- **Vault format 8:** for `number_format` on a client and in `vault.toml`, and the sent invoice's
+  language and formats in its snapshot.
 
 ## Out of scope
 
