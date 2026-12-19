@@ -151,6 +151,10 @@ export const commands = {
 	makeCreditNote: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<InvoiceFile_Serialize>("make_credit_note", { path }, options),
 	/**  Every quote (#7): drafts first, then the latest sent. */
 	listQuotes: (options?: InvokeOptions) => __TAURI_INVOKE<QuoteCard_Serialize[]>("list_quotes", undefined, options),
+	/**  The languages a PDF has words for (#10): built in, then the vault's labels files. */
+	languages: (options?: InvokeOptions) => __TAURI_INVOKE<Language[]>("languages", undefined, options),
+	/**  How a date and an amount print with a client's language and formats; empty ones are the vault's. */
+	formatExample: (language: string, dateFormat: string, numberFormat: string, options?: InvokeOptions) => __TAURI_INVOKE<Example_Serialize>("format_example", { language, dateFormat, numberFormat }, options),
 	/**  A new quote, for `client` if given. It opens, saves and sends through the invoice commands. */
 	newQuote: (client: string | null, options?: InvokeOptions) => __TAURI_INVOKE<InvoiceFile_Serialize>("new_quote", { client }, options),
 	/**  Marks a sent quote accepted, or declined. */
@@ -1433,6 +1437,25 @@ export type EmailTemplate_Serialize = {
 	used_by: string[],
 };
 
+/**  How a date and an amount print with these settings: the client form's example. */
+export type Example = Example_Serialize | Example_Deserialize;
+
+/**  How a date and an amount print with these settings: the client form's example. */
+export type Example_Deserialize = {
+	date: string,
+	amount: string,
+	/**  What is wrong with the number format; none when it is one, or empty. */
+	problem?: string | null,
+};
+
+/**  How a date and an amount print with these settings: the client form's example. */
+export type Example_Serialize = {
+	date: string,
+	amount: string,
+	/**  What is wrong with the number format; none when it is one, or empty. */
+	problem: string | null,
+};
+
 /**  What exporting did. */
 export type Exported = { kind: "saved"; file: string } | 
 /**  A file of that name is there; nothing was written. Export again with `replace` to replace it. */
@@ -2252,6 +2275,16 @@ export type Labeled_Serialize = {
 } & Extra | {
 	label: string,
 	value: string,
+};
+
+/**  A language the PDF has words for. */
+export type Language = {
+	/**  `en`, `sr`, `de`: as `language` is written. */
+	code: string,
+	/**  Built into the app; else only from the vault's labels file. */
+	built_in: boolean,
+	/**  The vault has `templates/pdf/labels/<code>.toml`, changing or giving its words. */
+	file: boolean,
 };
 
 /**  An invoice with money still owed: past its due date (`days` late), or due soon (`days` to go). */

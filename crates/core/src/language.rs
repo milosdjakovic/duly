@@ -254,5 +254,19 @@ pub fn example(
     }
 }
 
+/// `example` with the vault's settings.
+pub fn example_in(
+    vault: &Vault,
+    language: &str,
+    date_format: &str,
+    number_format: &str,
+    day: NaiveDate,
+) -> Result<Example> {
+    let settings = vault
+        .load::<VaultSettings>(&VaultSettings::path())?
+        .unwrap_or_default();
+    Ok(example(&settings, language, date_format, number_format, day))
+}
+
 #[cfg(test)]
 mod tests;

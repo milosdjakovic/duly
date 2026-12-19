@@ -14,7 +14,7 @@ export const COUNTRY_CODES: readonly string[] = CODES.split(" ");
 export const EU: readonly string[] =
 	"AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" ");
 
-function names(type: "region" | "currency", locale?: string) {
+function names(type: "region" | "currency" | "language", locale?: string) {
 	try {
 		return new Intl.DisplayNames(locale ? [locale] : undefined, { type, fallback: "code" });
 	} catch {
@@ -34,6 +34,12 @@ export function countryItems(locale?: string) {
 		label: countryName(code, locale),
 		hint: code,
 	})).sort((a, b) => sorter.compare(a.label, b.label));
+}
+
+/** A language code's name: "en" English, "sr" Serbian (Latin), as the app's built-in Serbian is. */
+export function languageName(code: string, locale?: string): string {
+	if (code.trim().toLowerCase() === "sr") return "Serbian (Latin)";
+	return names("language", locale)?.of(code) ?? code;
 }
 
 const FALLBACK_CURRENCIES =

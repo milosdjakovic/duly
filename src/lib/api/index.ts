@@ -59,6 +59,8 @@ export type {
 	InvoiceCard,
 	QuoteCard,
 	Made as QuoteMade,
+	Language,
+	Example as FormatExample,
 	InvoiceFile,
 	InvoiceSave,
 	IssueResult,
