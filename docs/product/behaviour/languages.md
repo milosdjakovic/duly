@@ -52,3 +52,21 @@ Then its period reads 1. novembar 2026. – 31. decembar 2026.
 Given I edit Example Tech
 When I choose Serbian, the date format `DD.MM.YYYY.` and the number format `1.234,56`
 Then the form shows how a date and an amount will print, and the client's file keeps the three
+
+### LANG-08 Settings sets the vault's defaults · auto
+Given the vault has language `en`, date format `DD/MM/YYYY` and number format `1,234.56`
+When I open Settings → Languages and set `MM/DD/YYYY` and `1.234,56`
+Then it shows how a date and an amount will print, and `vault.toml` keeps the three, its comments
+and every other key
+
+### LANG-09 Settings changes a language's words · auto
+Given English has no labels file
+When I open English in Settings → Languages, type "Bill to" for To and save
+Then `templates/pdf/labels/en.toml` says `to = "Bill to"` and nothing else, the PDF prints it, and
+a blank word shows the built-in one; Built-in words moves the file to the vault's trash
+
+### LANG-10 Settings adds a language · auto
+Given the vault has no German words
+When I add the language `de`, type RECHNUNG for Invoice and save
+Then `templates/pdf/labels/de.toml` says `invoice = "RECHNUNG"`, and German is in the client form's
+language list; a code like `Deutsch!` is refused with the reason
