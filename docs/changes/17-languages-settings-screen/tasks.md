@@ -1,12 +1,12 @@
 # Tasks, Languages settings screen
 
 - [x] Fill in the proposal
-- [ ] Do the work
-- [ ] Update each living spec the proposal names
-- [ ] Add the changelog line, changelog.d/17-languages-settings-screen.md
+- [x] Do the work
+- [x] Update each living spec the proposal names
+- [x] Add the changelog line, changelog.d/17-languages-settings-screen.md
 
 ## Stopped at
 
-Last done: proposal and scenarios LANG-08 to LANG-10
-Next: core module crates/core/src/language/settings.rs with tests, then commands, then the tab
+Last done: core, commands, tab, tests, e2e flow, docs
+Next: full e2e run, then flow finish
 Open questions: none

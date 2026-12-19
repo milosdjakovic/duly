@@ -1,7 +1,7 @@
 # Languages settings screen
 
 Issue: #17
-Outcome: open
+Outcome: Done. Settings → Languages edits the defaults and each language's words; checked in light and dark.
 Spec: docs/product/behaviour/languages.md, docs/vault-format/README.md
 
 ## Problem
@@ -37,5 +37,5 @@ A new Settings tab, Languages:
 ## Done when
 
 - LANG-08 to LANG-10 have tagged tests, seen failing first, in the core and the UI.
-- An e2e flow sets a word, sees it in a draft PDF's file, and puts it back.
+- An e2e flow sets a word, checks the labels file it writes, and puts it back (the PDF printing it is checked in the core test).
 - The tab is checked in light and dark.

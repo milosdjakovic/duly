@@ -9,6 +9,9 @@ number formats. The app's own screens stay as they are.
   language's word, else English.
 - **Number format:** the client's `number_format`, else their own language's, else the vault's,
   else the vault language's. Serbian writes `1.234,56`, other languages `1,234.56`.
+- **Settings → Languages** sets the vault's three defaults and each language's words, so neither
+  needs a file edited by hand. Only the words typed in are written; a blank one keeps the built-in
+  word, which the form shows. The built-in templates print some words in capitals, and say which.
 - **A sent invoice** keeps the language and formats it was sent in.
 - **Emails:** `templates/email/<name>.<language>.md` comes first, then `<name>.md`, then the built-in
   one in the language, else in English.
