@@ -92,3 +92,41 @@ When I choose Statement PDF in the client's menu and pick a folder
 Then the statement is saved there and the app says where; a client with nothing open says so
 instead of an empty PDF
 
+
+### PAY-17 A bank statement's payments are matched to invoices · auto
+Given EX-02/26 owes 300.00 EUR and EX-03/26 owes 450.00 EUR, and a bank's CSV with a payment of
+300,00 saying "Faktura EX 02 26", one of 450,00 from Example Tech with no number, and an outgoing
+payment
+When I import the statement
+Then the first row pays EX-02/26 by its number, the second EX-03/26 by its amount, the outgoing
+one isn't listed, and nothing is recorded yet
+
+### PAY-18 The columns are found, or I choose them · auto
+Given a statement whose columns are Datum, Potražuje, Svrha plaćanja and Nalogodavac, separated by
+semicolons, with dates as 05.12.2026
+When I import it
+Then the date, amount, text and payer are found; for a file whose columns aren't found I choose
+them, and the rows are read again
+
+### PAY-19 I check and record the payments · auto
+Given a statement matched as in PAY-17
+When I change the second row to no invoice and record
+Then EX-02/26 is Paid on the row's date with method bank and the row's text as its note, EX-03/26
+is still owed, and each invoice's history says so
+
+### PAY-20 The statement is kept as the proof · auto
+Given payments recorded from Statement-Dec.csv
+When I open EX-02/26
+Then its payment names `payments/2026/Statement-Dec.csv` as its proof, a copy of the file in the
+vault, which I can open
+
+### PAY-21 A statement imported again records nothing twice · auto
+Given payments recorded from a statement
+When I import the same statement again
+Then those rows say Already recorded on EX-02/26 and aren't recorded; a row paying more than is
+owed records what is owed and says how much more arrived
+
+### PAY-22 Money in another currency pays an invoice in full · auto
+Given EX-04/26 owes 1,000.00 EUR, and an RSD account's statement with 117.250,00 saying EX-04/26
+When I import and record it
+Then EX-04/26 is Paid, its payment 1,000.00 EUR with 117,250.00 RSD received
