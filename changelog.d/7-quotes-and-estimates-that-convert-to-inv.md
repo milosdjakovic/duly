@@ -1,1 +1,0 @@
-Added: Quotes, a section after Invoices: a quote has an invoice's lines, valid until a day (30 days to start with), its own numbers (Q-01/2026), PDF and email. Mark it accepted or declined, and Make invoice turns it into an invoice draft. A quote is never counted as owed. Quotes takes ⌘3, so Schedules to Reports move one shortcut on. The vault format moves to version 7.

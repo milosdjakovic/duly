@@ -1,1 +1,0 @@
-Added: an email account can save a copy of every email the app sends to its Sent folder (IMAP), off by default. A copy that fails never undoes the send: the screen says why. The vault format moves to version 6.

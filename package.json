@@ -1,6 +1,6 @@
 {
   "name": "duly",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Desktop invoicing: plain-file vault, PDFs, email, payments, schedules",
   "license": "MIT",
   "type": "module",
