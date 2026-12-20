@@ -28,6 +28,9 @@ pub struct NewPayment {
     pub received: Option<i64>,
     #[serde(default)]
     pub received_currency: Option<String>,
+    /// The vault file it was paid by, such as a bank statement (#8).
+    #[serde(default)]
+    pub proof: Option<String>,
 }
 
 /// What arrived for a payment in another currency, as the app sends it.
@@ -292,6 +295,7 @@ pub fn record(
         note: text_or_none(new.note),
         received,
         received_currency,
+        proof: text_or_none(new.proof),
         ..Default::default()
     });
     inv.status = status_from_payments(&inv, credited).into();

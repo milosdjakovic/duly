@@ -2,6 +2,7 @@
 //! Draft → issue (number, snapshot, file moved) → mark as sent (locked). Format:
 //! docs/vault-format/invoice.md; what an invoice shows: [`compute`]; numbers: `crate::numbering`.
 
+pub mod bank;
 pub mod compute;
 pub mod corrections;
 pub mod import;

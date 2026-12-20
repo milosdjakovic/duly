@@ -56,7 +56,7 @@ struct Row {
 }
 
 /// Fields of a CSV text, with quotes; `;` when the header has more of them than commas.
-fn records(text: &str) -> Vec<(u32, Vec<String>)> {
+pub(crate) fn records(text: &str) -> Vec<(u32, Vec<String>)> {
     let text = text.trim_start_matches('\u{feff}');
     let header = text.lines().next().unwrap_or_default();
     let sep = if header.matches(';').count() > header.matches(',').count() {

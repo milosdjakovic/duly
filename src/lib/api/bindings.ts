@@ -2509,6 +2509,8 @@ export type NewPayment_Deserialize = {
 	 */
 	received?: number | null,
 	received_currency?: string | null,
+	/**  The vault file it was paid by, such as a bank statement (#8). */
+	proof?: string | null,
 };
 
 /**  A payment as typed in the app. */
@@ -2525,6 +2527,8 @@ export type NewPayment_Serialize = {
 	 */
 	received: number | null,
 	received_currency: string | null,
+	/**  The vault file it was paid by, such as a bank statement (#8). */
+	proof: string | null,
 };
 
 /**  The last vault couldn't be opened at start. */
