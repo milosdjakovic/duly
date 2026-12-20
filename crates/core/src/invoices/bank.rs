@@ -81,6 +81,8 @@ pub struct BankRow {
     /// What is recorded on the invoice, in its currency.
     #[specta(type = f64)]
     pub pays: i64,
+    /// The invoice's currency, which `pays` is in.
+    pub pays_currency: Option<String>,
     /// What arrived, when the invoice is in another currency.
     #[specta(type = Option<f64>)]
     pub received: Option<i64>,
@@ -448,10 +450,12 @@ pub fn read(
             // The first of the first lines naming a date and an amount is the header.
             let found = recs.iter().take(20).enumerate().find_map(|(i, (_, r))| {
                 let c = named(r);
-                (c.date.is_some() && (c.amount.is_some() || c.credit.is_some())).then_some(Columns {
-                    header: i as u32,
-                    ..c
-                })
+                (c.date.is_some() && (c.amount.is_some() || c.credit.is_some())).then_some(
+                    Columns {
+                        header: i as u32,
+                        ..c
+                    },
+                )
             });
             let mut c = found
                 .unwrap_or_else(|| named(&recs.first().map(|r| r.1.clone()).unwrap_or_default()));
@@ -538,6 +542,7 @@ pub fn read(
             number: None,
             how: None,
             pays: 0,
+            pays_currency: None,
             received: None,
             received_currency: None,
             note: None,
@@ -654,6 +659,7 @@ fn settle(
     }
     row.invoice = Some(c.path.clone());
     row.number = Some(c.number.clone());
+    row.pays_currency = Some(c.currency.clone());
     if c.currency == row.currency {
         row.pays = row.amount.min(c.owed);
         if row.amount > c.owed {

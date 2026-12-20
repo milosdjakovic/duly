@@ -1022,6 +1022,7 @@
 				onpay={pay}
 				onremove={removePayment}
 				onreceived={setReceived}
+				onproof={(path) => commands.revealProof(path).catch((e) => (payError = errorText(e)))}
 			/>
 		{/if}
 		{#if inv && !creditNote && !quote && ["sent", "partially_paid"].includes(status) && owed > 0}

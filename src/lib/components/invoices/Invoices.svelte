@@ -19,6 +19,7 @@
 	import { forgetPdfs } from "./pdfCache";
 	import InvoiceList from "./InvoiceList.svelte";
 	import ImportDialog from "./ImportDialog.svelte";
+	import BankImportDialog from "./BankImportDialog.svelte";
 	import SendManyDialog from "./SendManyDialog.svelte";
 
 	type View =
@@ -33,6 +34,7 @@
 	let answer = $state<((leave: boolean) => void) | null>(null);
 	let opened = 0;
 	let importing = $state(false);
+	let banking = $state(false);
 	let sendingMany = $state(false);
 	const drafts = $derived((cards ?? []).filter((c) => c.status === "draft" && !c.problem));
 	let notice = $state("");
@@ -216,6 +218,7 @@
 	{#if drafts.length > 1}
 		<Button variant="secondary" onclick={() => (sendingMany = true)}>Send drafts</Button>
 	{/if}
+	<Button variant="secondary" onclick={() => (banking = true)}>Bank statement</Button>
 	<Button variant="secondary" onclick={() => (importing = true)}>Import</Button>
 {/snippet}
 
@@ -289,6 +292,14 @@
 		{/if}
 	{/if}
 </div>
+
+<BankImportDialog
+	bind:open={banking}
+	onrecorded={(text) => {
+		notice = text;
+		refresh();
+	}}
+/>
 
 <ImportDialog
 	bind:open={importing}
