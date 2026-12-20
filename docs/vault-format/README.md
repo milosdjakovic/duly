@@ -22,6 +22,7 @@ templates/email/<name>.md                    email templates; reminder-1.md and 
 drafts/<id>.toml                             invoices not issued yet: no number, follow the records
 invoices/<identity-slug>/<year>/<number-slug>.toml   issued: numbered snapshots
 quotes/<id>.toml                             quotes (v7, #7): draft or sent, the file stays where it is
+payments/<year>/<file name>                  bank statements payments were recorded from, as the bank wrote them (#8)
 output/…                                     PDFs saved when invoices are sent (pattern: defaults.pdf_output);
                                              a quote's in output/<identity>/quotes/<year>/
 attachments/<invoice-number-slug>/…          optional files linked from invoices

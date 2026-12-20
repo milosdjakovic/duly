@@ -1,12 +1,12 @@
 # Tasks, Bank statement CSV import and payment matching
 
 - [x] Fill in the proposal
-- [ ] Do the work
-- [ ] Update each living spec the proposal names
-- [ ] Add the changelog line, changelog.d/8-bank-statement-csv-import-and-payment-ma.md
+- [x] Do the work
+- [x] Update each living spec the proposal names
+- [x] Add the changelog line, changelog.d/8-bank-statement-csv-import-and-payment-ma.md
 
 ## Stopped at
 
-Last done: proposal and scenarios PAY-17 to PAY-22
-Next: core module crates/core/src/invoices/bank.rs (read, match, record) with tests
+Last done: core, commands, dialog, proof, tests, e2e, docs
+Next: flow finish
 Open questions: none

@@ -1,7 +1,7 @@
 # Bank statement CSV import and payment matching
 
 Issue: #8
-Outcome: open
+Outcome: Done. Bank statement on Invoices matches and records payments, keeping the statement as proof; checked in light and dark.
 Spec: docs/product/behaviour/payments.md, docs/vault-format/README.md
 
 ## Problem
