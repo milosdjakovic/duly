@@ -1,0 +1,1 @@
+Added: Invoices → Bank statement reads the CSV your bank exports, matches each payment in to the invoice it pays (by its number, else its amount; money in another currency pays an invoice in full), and records them all once you've checked them. The statement is kept in the vault, payments/<year>/, and each payment opens it as its proof.

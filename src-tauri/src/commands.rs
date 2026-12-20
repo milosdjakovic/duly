@@ -644,6 +644,67 @@ pub async fn record_payment(
     )
 }
 
+fn read_bytes(file: &str) -> Result<(Vec<u8>, String)> {
+    let path = std::path::Path::new(file);
+    let bytes = std::fs::read(path).map_err(|e| crate::vault::VaultError::Io {
+        path: file.to_owned(),
+        message: e.to_string(),
+    })?;
+    let name = path
+        .file_name()
+        .map_or_else(|| file.to_owned(), |n| n.to_string_lossy().into_owned());
+    Ok((bytes, name))
+}
+
+/// A bank statement's money in, each row matched to the invoice it pays (#8). `columns`: as
+/// chosen, else found by name; `choices`: a row's line to the invoice it pays, empty for none.
+#[tauri::command]
+#[specta::specta]
+pub async fn read_bank_statement(
+    state: AppState<'_>,
+    file: String,
+    columns: Option<invoices::bank::Columns>,
+    choices: std::collections::BTreeMap<u32, String>,
+) -> Result<invoices::bank::Statement> {
+    let (bytes, name) = read_bytes(&file)?;
+    invoices::bank::read(
+        &lock(&state).records()?,
+        &bytes,
+        &name,
+        columns,
+        &choices,
+        today(),
+    )
+}
+
+/// Records the payments `read_bank_statement` shows, keeping the statement in the vault.
+#[tauri::command]
+#[specta::specta]
+pub async fn record_bank_statement(
+    state: AppState<'_>,
+    file: String,
+    columns: Option<invoices::bank::Columns>,
+    choices: std::collections::BTreeMap<u32, String>,
+) -> Result<invoices::bank::Recorded> {
+    let (bytes, name) = read_bytes(&file)?;
+    invoices::bank::record(
+        &lock(&state).records()?,
+        &bytes,
+        &name,
+        columns,
+        &choices,
+        &now(),
+        today(),
+    )
+}
+
+/// Shows a payment's proof, a file in the vault, in the file manager.
+#[tauri::command]
+#[specta::specta]
+pub async fn reveal_proof(state: AppState<'_>, path: String) -> Result<()> {
+    reveal(&state, &crate::vault::VaultPath::new(&path)?)
+}
+
 /// The languages a PDF has words for (#10): built in, then the vault's labels files.
 #[tauri::command]
 #[specta::specta]

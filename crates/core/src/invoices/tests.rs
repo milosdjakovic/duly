@@ -1691,3 +1691,394 @@ fn one_code_for_a_whole_invoice_except_a_line_with_its_own() {
         "rs-standard"
     );
 }
+
+mod bank_import {
+    use std::collections::BTreeMap;
+
+    use super::*;
+    use crate::invoices::bank::{self, BankRow, Columns};
+
+    /// A sent invoice of `amount` cents for Example Tech, numbered EX-01/26 on.
+    fn sent(f: &Fixture, amount: i64) -> InvoiceFile {
+        let draft = f.draft("example-tech", vec![amount_line("Work", amount)]);
+        let one = FirstNumber {
+            seq: 1,
+            pattern: "{{prefix}}-{{seq}}/{{yy}}".into(),
+            seq_padding: Some(2),
+        };
+        let go = |first| {
+            send(
+                &f.vault,
+                &draft.path,
+                &draft.revision,
+                first,
+                NOW,
+                day("2026-12-01"),
+                &|_| Ok(None),
+            )
+            .unwrap()
+        };
+        match go(None) {
+            IssueResult::Issued { file } => *file,
+            IssueResult::Needs { .. } => match go(Some(&one)) {
+                IssueResult::Issued { file } => *file,
+                other => panic!("{other:?}"),
+            },
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// EX-01/26 (100.00, paid), EX-02/26 (300.00), EX-03/26 (450.00), EX-04/26 (1,000.00).
+    fn four(f: &Fixture) -> Vec<InvoiceFile> {
+        let one = sent(f, 10000);
+        payments::record(
+            &f.vault,
+            &one.path,
+            &one.revision,
+            payments::NewPayment {
+                date: "2026-12-02".into(),
+                amount: None,
+                ..Default::default()
+            },
+            NOW,
+            day("2026-12-08"),
+        )
+        .unwrap();
+        let rest: Vec<_> = [30000, 45000, 100000].iter().map(|a| sent(f, *a)).collect();
+        let numbers: Vec<_> = rest
+            .iter()
+            .map(|i| i.invoice.number.clone().unwrap())
+            .collect();
+        assert_eq!(numbers, ["EX-02/26", "EX-03/26", "EX-04/26"]);
+        rest
+    }
+
+    const STATEMENT: &str = "Izvod za decembar;;;;\n\
+        Datum;Nalogodavac;Svrha plaćanja;Duguje;Potražuje\n\
+        05.12.2026;Example Technologies Ltd;Faktura EX 02 26;;300,00\n\
+        06.12.2026;EXAMPLE TECHNOLOGIES LTD;Payment December;;450,00\n\
+        07.12.2026;Office rent;Rent;120,00;\n";
+
+    fn read(
+        f: &Fixture,
+        text: &[u8],
+        columns: Option<Columns>,
+        choices: &BTreeMap<u32, String>,
+    ) -> bank::Statement {
+        bank::read(
+            &f.vault,
+            text,
+            "Statement-Dec.csv",
+            columns,
+            choices,
+            day("2026-12-08"),
+        )
+        .unwrap()
+    }
+
+    fn pays(rows: &[BankRow], line: u32) -> &BankRow {
+        rows.iter().find(|r| r.line == line).unwrap()
+    }
+
+    // scenario: PAY-17
+    #[test]
+    fn a_statements_payments_are_matched_to_invoices() {
+        let f = Fixture::per_client();
+        let inv = four(&f);
+        let s = read(&f, STATEMENT.as_bytes(), None, &BTreeMap::new());
+        assert_eq!(s.rows.len(), 2, "{:?}", s.rows);
+        let first = pays(&s.rows, 3);
+        assert_eq!(first.invoice.as_deref(), Some(inv[0].path.as_str()));
+        assert_eq!((first.how.as_deref(), first.pays), (Some("number"), 30000));
+        let second = pays(&s.rows, 4);
+        assert_eq!(second.invoice.as_deref(), Some(inv[1].path.as_str()));
+        assert_eq!(second.how.as_deref(), Some("amount"));
+        assert_eq!(
+            (
+                second.date.as_str(),
+                second.amount,
+                second.currency.as_str()
+            ),
+            ("2026-12-06", 45000, "EUR")
+        );
+        // Nothing is recorded by reading.
+        let now = load(&f.vault, &inv[0].path, day("2026-12-08")).unwrap();
+        assert_eq!(now.owed, 30000);
+        assert!(
+            s.open
+                .iter()
+                .any(|o| o.number == "EX-04/26" && o.owed == 100000)
+        );
+        assert!(!s.open.iter().any(|o| o.number == "EX-01/26"));
+    }
+
+    // scenario: PAY-18
+    #[test]
+    fn the_columns_are_found_or_chosen() {
+        let f = Fixture::per_client();
+        four(&f);
+        let s = read(&f, STATEMENT.as_bytes(), None, &BTreeMap::new());
+        let c = &s.columns;
+        assert_eq!(
+            (
+                c.date,
+                c.payer,
+                c.text.clone(),
+                c.credit,
+                c.amount,
+                c.date_order.as_str()
+            ),
+            (Some(0), Some(1), vec![2], Some(4), None, "dmy")
+        );
+        assert_eq!(s.headers[2], "Svrha plaćanja");
+        // The same file from a bank that writes Windows-1250.
+        let mut legacy = Vec::new();
+        for ch in STATEMENT.chars() {
+            match ch {
+                'ć' => legacy.push(0xE6),
+                'ž' => legacy.push(0x9E),
+                _ => legacy.extend(ch.to_string().as_bytes()),
+            }
+        }
+        let s = read(&f, &legacy, None, &BTreeMap::new());
+        assert_eq!(s.headers[2], "Svrha plaćanja");
+        assert_eq!(s.rows.len(), 2);
+
+        // Columns it can't name are chosen, and the rows read again.
+        let odd = "When,Money,What\n12/05/2026,\"1,450.00\",EX-04/26\n";
+        let s = read(&f, odd.as_bytes(), None, &BTreeMap::new());
+        assert!(s.rows.is_empty() && s.problem.is_some(), "{s:?}");
+        let chosen = Columns {
+            date: Some(0),
+            amount: Some(1),
+            text: vec![2],
+            date_order: "mdy".into(),
+            account_currency: "EUR".into(),
+            ..s.columns.clone()
+        };
+        let s = read(&f, odd.as_bytes(), Some(chosen), &BTreeMap::new());
+        let row = pays(&s.rows, 2);
+        assert_eq!((row.date.as_str(), row.amount), ("2026-12-05", 145000));
+        assert_eq!(row.problem, None);
+
+        // A date that can only be month first makes the whole file month first.
+        let us = "Date,Amount,Description\n12/05/2026,10.00,a\n12/25/2026,20.00,b\n";
+        let s = read(&f, us.as_bytes(), None, &BTreeMap::new());
+        assert_eq!(s.columns.date_order, "mdy");
+        assert_eq!(pays(&s.rows, 2).date, "2026-12-05");
+    }
+
+    // scenario: PAY-19
+    #[test]
+    fn i_check_and_record_the_payments() {
+        let f = Fixture::per_client();
+        let inv = four(&f);
+        let choices = BTreeMap::from([(4, String::new())]);
+        let s = read(&f, STATEMENT.as_bytes(), None, &choices);
+        assert_eq!(pays(&s.rows, 4).invoice, None);
+        let done = bank::record(
+            &f.vault,
+            STATEMENT.as_bytes(),
+            "Statement-Dec.csv",
+            None,
+            &choices,
+            NOW,
+            day("2026-12-08"),
+        )
+        .unwrap();
+        assert_eq!(done.recorded, 1, "{done:?}");
+        let two = load(&f.vault, &inv[0].path, day("2026-12-08")).unwrap();
+        assert_eq!(two.invoice.status, "paid");
+        let p = &two.invoice.payments[0];
+        assert_eq!(
+            (
+                p.date.as_str(),
+                p.amount,
+                p.method.as_deref(),
+                p.note.as_deref()
+            ),
+            ("2026-12-05", 30000, Some("bank"), Some("Faktura EX 02 26"))
+        );
+        assert!(two.invoice.history.iter().any(|h| h.event == "paid"));
+        assert_eq!(
+            load(&f.vault, &inv[1].path, day("2026-12-08"))
+                .unwrap()
+                .owed,
+            45000
+        );
+    }
+
+    // scenario: PAY-20
+    #[test]
+    fn the_statement_is_kept_as_the_proof() {
+        let f = Fixture::per_client();
+        let inv = four(&f);
+        let done = bank::record(
+            &f.vault,
+            STATEMENT.as_bytes(),
+            "Statement-Dec.csv",
+            None,
+            &BTreeMap::new(),
+            NOW,
+            day("2026-12-08"),
+        )
+        .unwrap();
+        assert_eq!(done.recorded, 2);
+        assert_eq!(done.proof, "payments/2026/Statement-Dec.csv");
+        assert_eq!(f.read("payments/2026/Statement-Dec.csv"), STATEMENT);
+        let two = load(&f.vault, &inv[0].path, day("2026-12-08")).unwrap();
+        assert_eq!(
+            two.invoice.payments[0].proof.as_deref(),
+            Some("payments/2026/Statement-Dec.csv")
+        );
+        // Another statement of the same name doesn't replace it.
+        let other = STATEMENT
+            .replace("300,00", "1.000,00")
+            .replace("EX 02 26", "EX-04/26");
+        let done = bank::record(
+            &f.vault,
+            other.as_bytes(),
+            "Statement-Dec.csv",
+            None,
+            &BTreeMap::new(),
+            NOW,
+            day("2026-12-08"),
+        )
+        .unwrap();
+        assert_eq!(done.proof, "payments/2026/Statement-Dec-2.csv");
+        assert_eq!(f.read("payments/2026/Statement-Dec.csv"), STATEMENT);
+    }
+
+    // scenario: PAY-21
+    #[test]
+    fn a_statement_imported_again_records_nothing_twice() {
+        let f = Fixture::per_client();
+        let inv = four(&f);
+        let go = |text: &str| {
+            bank::record(
+                &f.vault,
+                text.as_bytes(),
+                "Statement-Dec.csv",
+                None,
+                &BTreeMap::new(),
+                NOW,
+                day("2026-12-08"),
+            )
+            .unwrap()
+        };
+        assert_eq!(go(STATEMENT).recorded, 2);
+        let s = read(&f, STATEMENT.as_bytes(), None, &BTreeMap::new());
+        assert_eq!(pays(&s.rows, 3).already.as_deref(), Some("EX-02/26"));
+        assert_eq!(pays(&s.rows, 4).already.as_deref(), Some("EX-03/26"));
+        assert_eq!(go(STATEMENT).recorded, 0);
+        assert_eq!(
+            load(&f.vault, &inv[0].path, day("2026-12-08"))
+                .unwrap()
+                .invoice
+                .payments
+                .len(),
+            1
+        );
+
+        // More than is owed: what is owed is recorded, and the row says how much more came.
+        let more = "Datum;Svrha;Potražuje\n08.12.2026;EX-04/26;1.050,00\n";
+        let s = read(&f, more.as_bytes(), None, &BTreeMap::new());
+        let row = pays(&s.rows, 2);
+        assert_eq!(row.pays, 100000);
+        assert!(
+            row.note
+                .as_deref()
+                .unwrap_or_default()
+                .contains("50.00 EUR more"),
+            "{row:?}"
+        );
+        // A second row for an invoice the first pays in full is left.
+        let twice =
+            "Datum;Svrha;Potražuje\n08.12.2026;EX-04/26;1.000,00\n09.12.2026;EX-04/26;1.000,00\n";
+        let s = read(&f, twice.as_bytes(), None, &BTreeMap::new());
+        assert_eq!(pays(&s.rows, 2).pays, 100000);
+        assert_eq!(pays(&s.rows, 3).invoice, None);
+        assert!(
+            pays(&s.rows, 3)
+                .problem
+                .as_deref()
+                .unwrap_or_default()
+                .contains("EX-04/26"),
+            "{:?}",
+            s.rows
+        );
+    }
+
+    // scenario: PAY-22
+    #[test]
+    fn money_in_another_currency_pays_an_invoice_in_full() {
+        let f = Fixture::per_client();
+        let inv = four(&f);
+        let text =
+            "Datum;Svrha;Potražuje;Valuta\n08.12.2026;Uplata po fakturi EX-04/26;117.250,00;RSD\n";
+        let s = read(&f, text.as_bytes(), None, &BTreeMap::new());
+        let row = pays(&s.rows, 2);
+        assert_eq!(row.invoice.as_deref(), Some(inv[2].path.as_str()));
+        assert_eq!(
+            (row.pays, row.received, row.received_currency.as_deref()),
+            (100000, Some(11725000), Some("RSD"))
+        );
+        // No number, another currency: no match by amount.
+        let text = "Datum;Svrha;Potražuje;Valuta\n08.12.2026;Uplata;300,00;RSD\n";
+        assert_eq!(
+            pays(&read(&f, text.as_bytes(), None, &BTreeMap::new()).rows, 2).invoice,
+            None
+        );
+
+        let text =
+            "Datum;Svrha;Potražuje;Valuta\n08.12.2026;Uplata po fakturi EX-04/26;117.250,00;RSD\n";
+        bank::record(
+            &f.vault,
+            text.as_bytes(),
+            "rsd.csv",
+            None,
+            &BTreeMap::new(),
+            NOW,
+            day("2026-12-08"),
+        )
+        .unwrap();
+        let four = load(&f.vault, &inv[2].path, day("2026-12-08")).unwrap();
+        assert_eq!(four.invoice.status, "paid");
+        let p = &four.invoice.payments[0];
+        assert_eq!(
+            (p.amount, p.received, p.received_currency.as_deref()),
+            (100000, Some(11725000), Some("RSD"))
+        );
+    }
+
+    #[test]
+    fn amounts_and_dates_in_the_forms_banks_write() {
+        for (text, want) in [
+            ("1.234,56", Some(123456)),
+            ("1,234.56", Some(123456)),
+            ("1 234,5", Some(123450)),
+            ("300", Some(30000)),
+            ("1,234", Some(123400)),
+            ("-12,00", Some(-1200)),
+            ("(12.00)", Some(-1200)),
+            ("EUR 12.00", Some(1200)),
+            ("twelve", None),
+        ] {
+            assert_eq!(bank::amount(text, "EUR"), want, "{text}");
+        }
+        for (text, order, want) in [
+            ("05.12.2026", "dmy", "2026-12-05"),
+            ("05.12.2026.", "dmy", "2026-12-05"),
+            ("12/05/2026", "mdy", "2026-12-05"),
+            ("2026-12-05", "dmy", "2026-12-05"),
+            ("20261205", "dmy", "2026-12-05"),
+            ("5.12.2026 10:33", "dmy", "2026-12-05"),
+        ] {
+            assert_eq!(
+                bank::date(text, order).map(|d| d.to_string()).as_deref(),
+                Some(want),
+                "{text}"
+            );
+        }
+    }
+}

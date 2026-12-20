@@ -125,7 +125,8 @@ date = "2026-09-25"
 amount = 30000
 method = "bank"
 note = ""
-proof = ""                         # optional path to a bank notice or statement
+proof = ""                         # optional vault path to a bank notice or statement; one imported
+                                   # from a bank statement names its copy in payments/<year>/ (#8)
 received = 1170000                 # optional, paid in another currency: what arrived, minor units
 received_currency = "RSD"          # of this currency; a VAT limit counted by payments adds it (F043)
 

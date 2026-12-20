@@ -155,6 +155,15 @@ export const commands = {
 	languages: (options?: InvokeOptions) => __TAURI_INVOKE<Language[]>("languages", undefined, options),
 	/**  How a date and an amount print with a client's language and formats; empty ones are the vault's. */
 	formatExample: (language: string, dateFormat: string, numberFormat: string, options?: InvokeOptions) => __TAURI_INVOKE<Example_Serialize>("format_example", { language, dateFormat, numberFormat }, options),
+	/**
+	 *  A bank statement's money in, each row matched to the invoice it pays (#8). `columns`: as
+	 *  chosen, else found by name; `choices`: a row's line to the invoice it pays, empty for none.
+	 */
+	readBankStatement: (file: string, columns: Columns_Deserialize | null, choices: { [key in number]: string }, options?: InvokeOptions) => __TAURI_INVOKE<Statement_Serialize>("read_bank_statement", { file, columns, choices }, options),
+	/**  Records the payments `read_bank_statement` shows, keeping the statement in the vault. */
+	recordBankStatement: (file: string, columns: Columns_Deserialize | null, choices: { [key in number]: string }, options?: InvokeOptions) => __TAURI_INVOKE<Recorded>("record_bank_statement", { file, columns, choices }, options),
+	/**  Shows a payment's proof, a file in the vault, in the file manager. */
+	revealProof: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("reveal_proof", { path }, options),
 	/**  The vault's language, date format and number format, for Settings → Languages (#17). */
 	loadLanguageDefaults: (options?: InvokeOptions) => __TAURI_INVOKE<Defaults>("load_language_defaults", undefined, options),
 	/**  Writes the three into `vault.toml`; a blank one is taken out. `base`: the revision read. */
@@ -460,6 +469,71 @@ export type BackgroundConfig_Serialize = {
 	daily?: boolean,
 	/**  The day the last one showed, `YYYY-MM-DD`. */
 	notified_on?: string,
+};
+
+/**  One payment in, and the invoice it pays. */
+export type BankRow = BankRow_Serialize | BankRow_Deserialize;
+
+/**  One payment in, and the invoice it pays. */
+export type BankRow_Deserialize = {
+	/**  Its line in the file. */
+	line: number,
+	/**  YYYY-MM-DD; as written when it can't be read. */
+	date: string,
+	/**  Minor units of `currency`. */
+	amount: number | null,
+	currency: string,
+	payer: string,
+	text: string,
+	/**  The invoice's path. */
+	invoice?: string | null,
+	number?: string | null,
+	/**  `number`, `amount`, or `chosen` by hand. */
+	how?: string | null,
+	/**  What is recorded on the invoice, in its currency. */
+	pays: number | null,
+	/**  The invoice's currency, which `pays` is in. */
+	pays_currency?: string | null,
+	/**  What arrived, when the invoice is in another currency. */
+	received?: number | null,
+	received_currency?: string | null,
+	/**  Said of the match: more arrived than was owed. */
+	note?: string | null,
+	/**  Recorded on this invoice already (its number): not recorded again. */
+	already?: string | null,
+	/**  Why it can't be recorded as it is. */
+	problem?: string | null,
+};
+
+/**  One payment in, and the invoice it pays. */
+export type BankRow_Serialize = {
+	/**  Its line in the file. */
+	line: number,
+	/**  YYYY-MM-DD; as written when it can't be read. */
+	date: string,
+	/**  Minor units of `currency`. */
+	amount: number | null,
+	currency: string,
+	payer: string,
+	text: string,
+	/**  The invoice's path. */
+	invoice: string | null,
+	number: string | null,
+	/**  `number`, `amount`, or `chosen` by hand. */
+	how: string | null,
+	/**  What is recorded on the invoice, in its currency. */
+	pays: number | null,
+	/**  The invoice's currency, which `pays` is in. */
+	pays_currency: string | null,
+	/**  What arrived, when the invoice is in another currency. */
+	received: number | null,
+	received_currency: string | null,
+	/**  Said of the match: more arrived than was owed. */
+	note: string | null,
+	/**  Recorded on this invoice already (its number): not recorded again. */
+	already: string | null,
+	/**  Why it can't be recorded as it is. */
+	problem: string | null,
 };
 
 /**
@@ -986,6 +1060,47 @@ export type Client_Serialize = {
 	/**  `[email]`: the account and template for this client's invoice emails. */
 	email?: EmailChoice_Serialize,
 	custom?: CustomField_Serialize[],
+};
+
+/**  Which column holds what, counted from 0. */
+export type Columns = Columns_Serialize | Columns_Deserialize;
+
+/**  Which column holds what, counted from 0. */
+export type Columns_Deserialize = {
+	/**  The record the column names are on (0 = the file's first); lines above it are a heading. */
+	header: number,
+	date?: number | null,
+	/**  An amount, money out written below zero. */
+	amount?: number | null,
+	/**  Money in only; a row with none here is money out. Used before `amount`. */
+	credit?: number | null,
+	/**  What the payer wrote: description, purpose, reference. Searched for invoice numbers. */
+	text: number[],
+	payer?: number | null,
+	currency?: number | null,
+	/**  The order of a date's parts: `dmy`, `mdy` (a year first is always read as such). */
+	date_order: string,
+	/**  The account's currency, for a file without a currency column. */
+	account_currency: string,
+};
+
+/**  Which column holds what, counted from 0. */
+export type Columns_Serialize = {
+	/**  The record the column names are on (0 = the file's first); lines above it are a heading. */
+	header: number,
+	date: number | null,
+	/**  An amount, money out written below zero. */
+	amount: number | null,
+	/**  Money in only; a row with none here is money out. Used before `amount`. */
+	credit: number | null,
+	/**  What the payer wrote: description, purpose, reference. Searched for invoice numbers. */
+	text: number[],
+	payer: number | null,
+	currency: number | null,
+	/**  The order of a date's parts: `dmy`, `mdy` (a year first is always read as such). */
+	date_order: string,
+	/**  The account's currency, for a file without a currency column. */
+	account_currency: string,
 };
 
 /**
@@ -2509,6 +2624,8 @@ export type NewPayment_Deserialize = {
 	 */
 	received?: number | null,
 	received_currency?: string | null,
+	/**  The vault file it was paid by, such as a bank statement (#8). */
+	proof?: string | null,
 };
 
 /**  A payment as typed in the app. */
@@ -2525,6 +2642,8 @@ export type NewPayment_Serialize = {
 	 */
 	received: number | null,
 	received_currency: string | null,
+	/**  The vault file it was paid by, such as a bank statement (#8). */
+	proof: string | null,
 };
 
 /**  The last vault couldn't be opened at start. */
@@ -2584,6 +2703,15 @@ export type Numbering_Serialize = {
 	seq_padding?: number,
 	/**  How quote numbers read (v7), e.g. `QT-{{seq}}`; none = `Q-{{seq}}/{{year}}`, padded to 2. */
 	quote_pattern?: string,
+};
+
+/**  An invoice that is owed. */
+export type OpenInvoice = {
+	path: string,
+	number: string,
+	client: string,
+	owed: number | null,
+	currency: string,
 };
 
 /**  The vault that is open now. */
@@ -2874,6 +3002,15 @@ export type RecentEntry = {
 	missing: boolean,
 };
 
+/**  What recording did. */
+export type Recorded = {
+	recorded: number,
+	/**  The statement's copy in the vault; empty when nothing was recorded. */
+	proof: string,
+	/**  Rows that couldn't be recorded, with why. */
+	failed: RowFailure[],
+};
+
 /**
  *  A reminder that went: the invoice with it in its history, and why its copy in Sent didn't
  *  save, if it didn't (MAIL-18).
@@ -2921,6 +3058,11 @@ export type ReportFilter_Serialize = {
 
 /**  Which report, for CSV. */
 export type ReportKind = "income" | "unpaid" | "tax";
+
+export type RowFailure = {
+	line: number,
+	message: string,
+};
 
 export type SaveResult = { result: "saved"; slug: string; revision: string } | 
 /**  The file changed on disk since it was opened (or was deleted). Nothing was written. */
@@ -3319,10 +3461,41 @@ export type Snapshot_Serialize = {
 	number_format?: string,
 };
 
+/**  A statement as read, its rows matched. */
+export type Statement = Statement_Serialize | Statement_Deserialize;
+
 /**  A company a client owes to: one statement each. */
 export type StatementFrom = {
 	identity: string,
 	name: string,
+};
+
+/**  A statement as read, its rows matched. */
+export type Statement_Deserialize = {
+	name: string,
+	/**  The column names, for choosing them by hand. */
+	headers: string[],
+	columns: Columns_Deserialize,
+	/**  Money in, in the file's order. */
+	rows: BankRow_Deserialize[],
+	/**  The invoices owed, any of which a row can be set to pay. */
+	open: OpenInvoice[],
+	/**  Why no rows can be read: the date or amount column isn't known. */
+	problem?: string | null,
+};
+
+/**  A statement as read, its rows matched. */
+export type Statement_Serialize = {
+	name: string,
+	/**  The column names, for choosing them by hand. */
+	headers: string[],
+	columns: Columns_Serialize,
+	/**  Money in, in the file's order. */
+	rows: BankRow_Serialize[],
+	/**  The invoices owed, any of which a row can be set to pay. */
+	open: OpenInvoice[],
+	/**  Why no rows can be read: the date or amount column isn't known. */
+	problem: string | null,
 };
 
 /**  Everything the welcome and settings screens show. */

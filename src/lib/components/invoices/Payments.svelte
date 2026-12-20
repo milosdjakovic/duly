@@ -3,7 +3,8 @@
   way to take back a payment recorded by mistake. The amounts and the status come from Rust.
   `receivedIn`: the currency money arrives in, when not the invoice's own (its company's VAT limit
   currency, F043): a payment then asks what arrived, and each payment can have it added later.
-  <Payments payments={inv.payments} owed={file.owed} {currency} receivedIn={file.received_in} {busy} {error} onpay={pay} onremove={remove} onreceived={setReceived} />
+  A payment recorded from a bank statement (#8) names it as its proof: its button shows the file.
+  <Payments payments={inv.payments} owed={file.owed} {currency} receivedIn={file.received_in} {busy} {error} onpay={pay} onremove={remove} onreceived={setReceived} onproof={reveal} />
 -->
 <script lang="ts">
 	import type { Invoice, NewPayment } from "$lib/api";
@@ -22,6 +23,7 @@
 		onpay,
 		onremove,
 		onreceived,
+		onproof,
 	}: {
 		payments: NonNullable<Invoice["payments"]>;
 		owed: number;
@@ -34,7 +36,11 @@
 		onremove: (index: number) => void;
 		/** What arrived for payment `index` (null clears it). Resolves true when saved. */
 		onreceived?: (index: number, amount: number | null) => Promise<boolean>;
+		/** Shows a payment's proof, a vault path, in the file manager. */
+		onproof?: (path: string) => void;
 	} = $props();
+
+	const fileName = (path: string) => path.split("/").pop() ?? path;
 
 	let open = $state(false);
 	let date = $state("");
@@ -111,6 +117,20 @@
 					<span class="text-muted-foreground">{formatDate(p.date ?? "")}</span>
 					<span class="flex-1 tabular-nums">{formatMoney(p.amount ?? 0, currency)}</span>
 					{#if p.note}<span class="min-w-0 break-words text-muted-foreground">{p.note}</span>{/if}
+					{#if p.proof && onproof}
+						<Button
+							variant="tertiary"
+							aria-label="Show {fileName(p.proof)}, the proof of the payment of {formatDate(p.date ?? '')}"
+							onclick={() => onproof(p.proof ?? "")}
+						>
+							{fileName(p.proof)}
+						</Button>
+					{/if}
+					{#if p.received != null && !(receivedIn && onreceived)}
+						<span class="text-muted-foreground">
+							{formatMoney(p.received, p.received_currency ?? "")} arrived
+						</span>
+					{/if}
 					{#if receivedIn && onreceived}
 						{#if p.received != null}
 							<Button

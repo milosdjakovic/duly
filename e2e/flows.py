@@ -793,6 +793,48 @@ def invoice_import(ui):
 
 
 @flow
+def bank_statement(ui):
+    """PAY-17, PAY-19, PAY-20: a bank's statement pays EX-02/25 (imported, owed) by its number;
+    recorded, its payment names the statement kept in the vault. Taken back after, for the flows
+    that follow."""
+    csv = ui.vault.parent / "Statement-Dec.csv"
+    csv.write_text(
+        "Datum;Nalogodavac;Svrha plaćanja;Duguje;Potražuje\n"
+        "15.12.2025;Example Technologies Ltd;Faktura EX-02/25;;300,00\n"
+        "16.12.2025;Someone;Gift;;77,00\n"
+        "17.12.2025;Office;Rent;120,00;\n",
+        encoding="utf-8",
+    )
+    go(ui, "Invoices")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); await wait(300); return true')
+    ui.js(f'globalThis.__agentPick = {json.dumps(str(csv))}; return true')
+    ui.js('await click("Bank statement"); await until(() => text().includes("Payments from a bank statement"));'
+          ' await click("Choose a CSV file"); await until(() => text().includes("payments in"), 15000); return true')
+    ui.see("2 payments in, 1 to record.", "Pays 300.00 EUR, found by its number", "Faktura EX-02/25", "Not recorded")
+    ui.not_see("Rent")
+    ui.shot("statement")
+    ui.js('await click("Columns"); await until(() => field("Money in")); await wait(200); return true')
+    ui.shot("columns")
+    ui.js('await click("Record 1 payment"); await until(() => text().includes("Recorded 1 payment."), 15000); return true')
+    ui.see("The statement is kept in payments/2025/Statement-Dec.csv.")
+    ui.js('delete globalThis.__agentPick; return true')
+    text = ui.file("invoices/acme-studio/2025/ex-02-25.toml")
+    for want in ('status = "paid"', 'method = "bank"', 'note = "Faktura EX-02/25"', 'proof = "payments/2025/Statement-Dec.csv"'):
+        ui.check(want in text, f"{want} in EX-02/25:\n{text}")
+    ui.check(ui.file("payments/2025/Statement-Dec.csv") == csv.read_text(encoding="utf-8"), "the statement is kept")
+    ui.shot("recorded")
+    # The payment shows its proof; then it's taken back, so EX-02/25 is owed again.
+    ui.js('await menu("More for EX-02/25 for EXAMPLE TECHNOLOGIES LTD", "Details");'
+          ' await until(() => text().includes("Paid in full"), 10000); return true')
+    ui.see("Statement-Dec.csv")
+    ui.shot("proof")
+    ui.js('await click("Remove the payment of 15 Dec 2025");' + in_dialog("Remove") +
+          ' await until(() => text().includes("300.00 EUR outstanding"), 10000); return true')
+    ui.check('status = "sent"' in ui.file("invoices/acme-studio/2025/ex-02-25.toml"), "owed again")
+    ui.js('document.querySelector("nav [aria-current=page]").click(); await wait(300); return true')
+
+
+@flow
 def schedule_weekly(ui):
     """SCHED-04, SCHED-08: a weekly schedule shows the weeks not billed yet and makes their drafts."""
     go(ui, "Schedules")
