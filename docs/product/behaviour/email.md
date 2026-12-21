@@ -106,8 +106,8 @@ Then "Save a copy to Sent" stays off and says Gmail already saves one
 
 ### MAIL-20 I sign in with Google or Microsoft instead of a password · auto
 Given Settings, Email, Add account, Google
-When I choose "Sign in with Google" and allow Duly in the browser
-Then the account is filled in with my address and saved; no password is asked; only what lets Duly
+When I choose "Sign in with Google" and allow the app in the browser
+Then the account is filled in with my address and saved; no password is asked; only what lets the app
 send is kept, in the keychain, never in a vault file; Microsoft works the same
 
 ### MAIL-21 Mail from a signed-in account goes through the provider · auto
@@ -124,8 +124,8 @@ Then nothing is sent and I'm told to sign in again in Settings, Email; "Sign in 
 ### MAIL-23 My own client ID · auto
 Given an account with its own client ID (and, for Google, its client secret)
 When I sign in and send
-Then they're used instead of Duly's; the client secret is kept in the keychain; a build without
-Duly's own client ID says to add one
+Then they're used instead of the app's; the client secret is kept in the keychain; a build without
+the app's own client ID says to add one
 
 ### REMIND-01 What a reminder says · auto
 Given a sent invoice that isn't paid in full

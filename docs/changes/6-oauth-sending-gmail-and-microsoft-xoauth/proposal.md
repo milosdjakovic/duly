@@ -1,7 +1,7 @@
 # OAuth sending: Gmail and Microsoft
 
 Issue: #6
-Outcome: open
+Outcome: Done. Google and Microsoft accounts sign in and send through the Gmail API and Graph with send-only permission; checked against a fake provider in tests and e2e, light and dark.
 Spec: docs/product/behaviour/email.md, docs/vault-format/README.md, docs/architecture/email.md
 
 ## Problem
