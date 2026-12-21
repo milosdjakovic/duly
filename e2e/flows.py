@@ -794,7 +794,7 @@ def invoice_import(ui):
 
 @flow
 def bank_statement(ui):
-    """PAY-17, PAY-19, PAY-20: a bank's statement pays EX-02/25 (imported, owed) by its number;
+    """PAY-17, PAY-19, PAY-20, PAY-25: a bank's statement pays EX-02/25 (imported, owed) by its number;
     recorded, its payment names the statement kept in the vault. Taken back after, for the flows
     that follow."""
     csv = ui.vault.parent / "Statement-Dec.csv"
@@ -815,6 +815,14 @@ def bank_statement(ui):
     ui.shot("statement")
     ui.js('await click("Columns"); await until(() => field("Money in")); await wait(200); return true')
     ui.shot("columns")
+    # PAY-25: the row also pays another invoice, which gets nothing of 300.00; then taken off again.
+    other = ui.js('await pick("Line 2 also pays", "EX-"); await until(() => text().includes(", chosen"), 15000);'
+                  ' return text().match(/and nothing on (\\S+), chosen/)?.[1] ?? ""')
+    ui.check(bool(other), "the row pays a second invoice")
+    ui.see(f"Pays 300.00 EUR on EX-02/25 and nothing on {other}, chosen")
+    ui.shot("several")
+    ui.js(f'await click("Remove {other} from line 2");'
+          ' await until(() => text().includes("Pays 300.00 EUR, chosen"), 15000); return true')
     ui.js('await click("Record 1 payment"); await until(() => text().includes("Recorded 1 payment."), 15000); return true')
     ui.see("The statement is kept in payments/2025/Statement-Dec.csv.")
     ui.js('delete globalThis.__agentPick; return true')

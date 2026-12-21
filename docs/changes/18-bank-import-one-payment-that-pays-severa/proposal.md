@@ -1,7 +1,7 @@
 # Bank import: one payment that pays several invoices
 
 Issue: #18
-Outcome: open
+Outcome: Done. A bank row pays several invoices, found by their numbers, by a client's set or chosen by hand; checked in light and dark.
 Spec: docs/product/behaviour/payments.md
 
 ## Problem
