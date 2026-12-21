@@ -657,14 +657,14 @@ fn read_bytes(file: &str) -> Result<(Vec<u8>, String)> {
 }
 
 /// A bank statement's money in, each row matched to the invoice it pays (#8). `columns`: as
-/// chosen, else found by name; `choices`: a row's line to the invoice it pays, empty for none.
+/// chosen, else found by name; `choices`: a row's line to the invoices it pays, empty for none.
 #[tauri::command]
 #[specta::specta]
 pub async fn read_bank_statement(
     state: AppState<'_>,
     file: String,
     columns: Option<invoices::bank::Columns>,
-    choices: std::collections::BTreeMap<u32, String>,
+    choices: std::collections::BTreeMap<u32, Vec<String>>,
 ) -> Result<invoices::bank::Statement> {
     let (bytes, name) = read_bytes(&file)?;
     invoices::bank::read(
@@ -684,7 +684,7 @@ pub async fn record_bank_statement(
     state: AppState<'_>,
     file: String,
     columns: Option<invoices::bank::Columns>,
-    choices: std::collections::BTreeMap<u32, String>,
+    choices: std::collections::BTreeMap<u32, Vec<String>>,
 ) -> Result<invoices::bank::Recorded> {
     let (bytes, name) = read_bytes(&file)?;
     invoices::bank::record(
