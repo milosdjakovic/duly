@@ -168,7 +168,9 @@ jobs:
           mkdir -p site/latest/download
           cp dist/* site/latest/download/
           python3 -m http.server 8765 --directory site > /dev/null 2>&1 &
-          sleep 2
+          # Wait until the server answers: on Windows it can take more than a couple of seconds.
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:8765/ && break; sleep 1; done
+          curl -sf -o /dev/null http://127.0.0.1:8765/
           export DULY_DOWNLOAD_URL=http://127.0.0.1:8765
           export DULY_INSTALL_DIR="$RUNNER_TEMP/duly-bin"
           if [ "$RUNNER_OS" = Windows ]; then
