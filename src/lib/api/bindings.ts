@@ -262,6 +262,14 @@ export const commands = {
 	deleteEmailAccount: (id: string, base: string, options?: InvokeOptions) => __TAURI_INVOKE<AccountChange>("delete_email_account", { id, base }, options),
 	/**  Sends a test email to the account's own address. The vault isn't held while it goes. */
 	sendTestEmail: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("send_test_email", { id }, options),
+	/**
+	 *  Signs in with Google or Microsoft in the browser (#6) and keeps what lets Duly send in the
+	 *  keychain: the address signed in as. `client_id`: the account's own, else Duly's; its
+	 *  `client_secret` (Google's) goes to the keychain first. Waits up to five minutes.
+	 */
+	signInEmail: (provider: string, clientId: string | null, clientSecret: string | null, hint: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("sign_in_email", { provider, clientId, clientSecret, hint }, options),
+	/**  Stops a sign-in waiting for the browser. */
+	cancelEmailSignIn: (options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_email_sign_in", undefined, options),
 	/**  The email for the invoice as it is in the editor, filled in from its template. */
 	invoiceEmail: (invoice: Invoice_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<InvoiceEmail_Serialize>("invoice_email", { invoice }, options),
 	/**  The email's HTML with its images, for the preview. */

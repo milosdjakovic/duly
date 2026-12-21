@@ -1582,6 +1582,63 @@ pub async fn delete_email_account(
     crate::email::accounts::delete(&lock(&state).records()?, secrets.as_ref(), &id, &base)
 }
 
+/// Set to stop a sign-in that is waiting for the browser.
+static SIGN_IN_CANCEL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Signs in with Google or Microsoft in the browser (#6) and keeps what lets Duly send in the
+/// keychain: the address signed in as. `client_id`: the account's own, else Duly's; its
+/// `client_secret` (Google's) goes to the keychain first. Waits up to five minutes.
+#[tauri::command]
+#[specta::specta]
+pub async fn sign_in_email(
+    provider: String,
+    client_id: Option<String>,
+    client_secret: Option<String>,
+    hint: Option<String>,
+) -> Result<String> {
+    SIGN_IN_CANCEL.store(false, std::sync::atomic::Ordering::SeqCst);
+    tauri::async_runtime::spawn_blocking(move || {
+        let secrets = crate::wiring::secrets();
+        let own = client_id
+            .map(|c| c.trim().to_owned())
+            .filter(|c| !c.is_empty());
+        if let (Some(id), Some(secret)) = (
+            own.as_deref(),
+            client_secret
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty()),
+        ) {
+            secrets.set(&crate::email::secrets::client_secret_key(id), secret)?;
+        }
+        let provider = duly_adapters::oauth::provider(&provider)?;
+        let open = |url: &str| {
+            tauri_plugin_opener::open_url(url, None::<&str>).map_err(|e| VaultError::Io {
+                path: url.to_owned(),
+                message: format!("Couldn't open the browser: {e}"),
+            })
+        };
+        duly_adapters::oauth::sign_in(
+            &provider,
+            own.as_deref(),
+            hint.as_deref(),
+            secrets.as_ref(),
+            &open,
+            &SIGN_IN_CANCEL,
+        )
+        .map(|done| done.email)
+    })
+    .await
+    .map_err(|e| crate::email::fail(e.to_string()))?
+}
+
+/// Stops a sign-in waiting for the browser.
+#[tauri::command]
+#[specta::specta]
+pub fn cancel_email_sign_in() {
+    SIGN_IN_CANCEL.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
 /// Sends a test email to the account's own address. The vault isn't held while it goes.
 #[tauri::command]
 #[specta::specta]
