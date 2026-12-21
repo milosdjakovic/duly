@@ -1,1 +1,0 @@
-Added: Email accounts can sign in with Google or Microsoft instead of a password: Settings → Email, Add account, "Google, signed in" or "Microsoft, signed in". Duly may only send email, never read it; mail goes through the Gmail API or Microsoft Graph, which keep it in Sent. An account can use its own client ID. The vault format moves to version 9.
