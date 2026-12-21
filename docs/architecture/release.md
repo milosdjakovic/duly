@@ -39,6 +39,27 @@ How installers are made (F020, decision 0027).
 - Updating: install the new version over the old one. The vault, the app's settings, saved
   passwords and the history stay.
 
+## Sign-in clients (Google, Microsoft)
+Accounts that sign in instead of using a password (#6) go through Duly's own OAuth clients, built
+into release builds from three repository secrets. Without them a build still works: each account
+gives its own client ID under "Your own client ID". Register once:
+
+- **Google** (console.cloud.google.com): a project; APIs & Services, enable the **Gmail API**;
+  OAuth consent screen: External, app name Duly, scopes `openid`, `email` and
+  `https://www.googleapis.com/auth/gmail.send`, then Publish app (In production: an app left in
+  Testing loses its sign-ins after 7 days). Credentials, Create OAuth client ID, type **Desktop
+  app**. Its client ID and secret become `DULY_GOOGLE_CLIENT_ID` and `DULY_GOOGLE_CLIENT_SECRET`
+  (a desktop app's secret isn't confidential: it ships in the app, PKCE protects the sign-in).
+  Unverified, Google warns at sign-in and admits 100 users; verification for `gmail.send` needs a
+  privacy policy URL, a home page and Google's review.
+- **Microsoft** (entra.microsoft.com): App registrations, New registration, "Accounts in any
+  organizational directory and personal Microsoft accounts"; Authentication, Add a platform,
+  **Mobile and desktop applications**, redirect URI `http://localhost`; Allow public client flows,
+  Yes; API permissions, Microsoft Graph, Delegated, `Mail.Send` (plus `openid`, `email`,
+  `offline_access`). Its Application (client) ID becomes `DULY_MICROSOFT_CLIENT_ID`; no secret.
+- Add the three as repository secrets (Settings, Secrets and variables, Actions). Both build jobs
+  pass them in; `option_env!` in `crates/adapters/src/oauth.rs` reads them.
+
 ## Signing (later)
 - macOS: an Apple Developer ID certificate and notarization. tauri-action takes
   `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`,

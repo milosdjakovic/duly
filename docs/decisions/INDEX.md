@@ -37,5 +37,6 @@
 | 0014 | Tool-neutral agent files: AGENTS.md and `.agents/`; `.claude/` only points there | accepted |
 | 2026-12-16-1423-adopt-the-project-flow | New work follows the project flow: issues, `flow start`/`finish`, `changelog.d`; `work/` is the record of F001–F049 | accepted |
 | 2026-12-17-1249-the-vat-switch-is-a-shortcut-over-the-co | The company's "In the VAT system" switch sets its tax codes; no field of its own; its note edits the code's note | accepted |
+| 2026-12-21-1456-sign-in-sending-send-only-provider-apis | Google and Microsoft accounts sign in (PKCE, loopback) and send through the Gmail API and Graph with send-only scopes; built-in client IDs, an account's own wins | accepted |
 
 New decision: `flow decide "title"`. Superseding one: set the old one's status to `Superseded by <its file name>`.

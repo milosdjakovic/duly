@@ -256,12 +256,20 @@ export const commands = {
 	/**  Writes the invoice's PDF into `folder`; a file there is replaced only with `replace`. */
 	exportInvoicePdf: (path: string, folder: string, replace: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Exported>("export_invoice_pdf", { path, folder, replace }, options),
 	emailAccounts: (options?: InvokeOptions) => __TAURI_INVOKE<AccountsState_Serialize>("email_accounts", undefined, options),
-	emailPresets: (options?: InvokeOptions) => __TAURI_INVOKE<Preset[]>("email_presets", undefined, options),
+	emailPresets: (options?: InvokeOptions) => __TAURI_INVOKE<Preset_Serialize[]>("email_presets", undefined, options),
 	/**  Adds (`old` none) or changes an account. `password`: a new one, else the saved one stays. */
 	saveEmailAccount: (old: string | null, account: EmailAccount_Deserialize, password: string | null, base: string, options?: InvokeOptions) => __TAURI_INVOKE<AccountChange>("save_email_account", { old, account, password, base }, options),
 	deleteEmailAccount: (id: string, base: string, options?: InvokeOptions) => __TAURI_INVOKE<AccountChange>("delete_email_account", { id, base }, options),
 	/**  Sends a test email to the account's own address. The vault isn't held while it goes. */
 	sendTestEmail: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("send_test_email", { id }, options),
+	/**
+	 *  Signs in with Google or Microsoft in the browser (#6) and keeps what lets Duly send in the
+	 *  keychain: the address signed in as. `client_id`: the account's own, else Duly's; its
+	 *  `client_secret` (Google's) goes to the keychain first. Waits up to five minutes.
+	 */
+	signInEmail: (provider: string, clientId: string | null, clientSecret: string | null, hint: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("sign_in_email", { provider, clientId, clientSecret, hint }, options),
+	/**  Stops a sign-in waiting for the browser. */
+	cancelEmailSignIn: (options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_email_sign_in", undefined, options),
 	/**  The email for the invoice as it is in the editor, filled in from its template. */
 	invoiceEmail: (invoice: Invoice_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<InvoiceEmail_Serialize>("invoice_email", { invoice }, options),
 	/**  The email's HTML with its images, for the preview. */
@@ -1449,6 +1457,14 @@ export type EmailAccount_Deserialize = {
 	imap_port?: number | null,
 	/**  v6: the folder copies go to; none = the one the server marks as Sent, else "Sent". */
 	sent_folder?: string | null,
+	/**
+	 *  v9: signed in with `google` or `microsoft` (#6) instead of a password: sends through the
+	 *  Gmail API or Microsoft Graph; `host`, `port` and `security` aren't used. `username` is the
+	 *  address signed in as.
+	 */
+	provider?: string | null,
+	/**  v9: the account's own OAuth client ID, instead of Duly's; its secret is in the keychain. */
+	client_id?: string | null,
 } & Extra;
 
 /**  An SMTP account. Everything but the password, which only the OS keychain holds. */
@@ -1477,6 +1493,14 @@ export type EmailAccount_Serialize = {
 	imap_port?: number,
 	/**  v6: the folder copies go to; none = the one the server marks as Sent, else "Sent". */
 	sent_folder?: string,
+	/**
+	 *  v9: signed in with `google` or `microsoft` (#6) instead of a password: sends through the
+	 *  Gmail API or Microsoft Graph; `host`, `port` and `security` aren't used. `username` is the
+	 *  address signed in as.
+	 */
+	provider?: string,
+	/**  v9: the account's own OAuth client ID, instead of Duly's; its secret is in the keychain. */
+	client_id?: string,
 } & Extra | {
 	/**  Companies and clients name it; lowercase letters, digits and dashes. */
 	id: string,
@@ -1502,6 +1526,14 @@ export type EmailAccount_Serialize = {
 	imap_port?: number,
 	/**  v6: the folder copies go to; none = the one the server marks as Sent, else "Sent". */
 	sent_folder?: string,
+	/**
+	 *  v9: signed in with `google` or `microsoft` (#6) instead of a password: sends through the
+	 *  Gmail API or Microsoft Graph; `host`, `port` and `security` aren't used. `username` is the
+	 *  address signed in as.
+	 */
+	provider?: string,
+	/**  v9: the account's own OAuth client ID, instead of Duly's; its secret is in the keychain. */
+	client_id?: string,
 };
 
 /**  Which account and email template: a company's `[sending]`, a client's `[email]`. */
@@ -2915,7 +2947,10 @@ export type Placeholder = {
 };
 
 /**  A provider's settings, to start an account from. */
-export type Preset = {
+export type Preset = Preset_Serialize | Preset_Deserialize;
+
+/**  A provider's settings, to start an account from. */
+export type Preset_Deserialize = {
 	id: string,
 	label: string,
 	host: string,
@@ -2925,6 +2960,23 @@ export type Preset = {
 	help: string,
 	/**  The provider puts what goes through its SMTP in Sent itself: a copy would be a second one. */
 	saves_sent: boolean,
+	/**  Signed in with this provider instead of a password: `google`, `microsoft`. */
+	provider?: string | null,
+};
+
+/**  A provider's settings, to start an account from. */
+export type Preset_Serialize = {
+	id: string,
+	label: string,
+	host: string,
+	port: number,
+	security: string,
+	/**  Where the password comes from. */
+	help: string,
+	/**  The provider puts what goes through its SMTP in Sent itself: a copy would be a second one. */
+	saves_sent: boolean,
+	/**  Signed in with this provider instead of a password: `google`, `microsoft`. */
+	provider: string | null,
 };
 
 /**  A file in the vault that can't be read. */

@@ -23,16 +23,16 @@ fn copy(from: &Path, to: &Path) {
     }
 }
 
-/// v8-sample with a weekly schedule for Example Technologies, billed up to Friday 4 Sep 2026.
+/// v9-sample with a weekly schedule for Example Technologies, billed up to Friday 4 Sep 2026.
 fn vault(extra: &str) -> (tempfile::TempDir, Vault) {
     let dir = tempfile::tempdir().unwrap();
     copy(
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/vaults/v8-sample"),
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/vaults/v9-sample"),
         dir.path(),
     );
     fs::create_dir_all(dir.path().join("schedules")).unwrap();
     let text = format!(
-        "format_version = 8\nclient = \"example-tech\"\ncadence = \"weekly\"\nperiod_display = \"workweek\"\n\
+        "format_version = 9\nclient = \"example-tech\"\ncadence = \"weekly\"\nperiod_display = \"workweek\"\n\
          starts_on = \"2026-01-05\"\nlast_billed_until = \"2026-09-04\"\n{extra}\n\
          [[lines]]\nservice = \"software-development\"\n"
     );

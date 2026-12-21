@@ -28,7 +28,7 @@ fn watch(dir: &std::path::Path, amount: i64, window: &str) {
     let path = dir.join("identities/acme-studio/identity.toml");
     let text = fs::read_to_string(&path)
         .unwrap()
-        .replace("format_version = 8", "format_version = 3");
+        .replace("format_version = 9", "format_version = 3");
     let text = match text.find("\n[tax_threshold]") {
         Some(i) => text[..i].to_owned() + "\n",
         None => text,
@@ -244,7 +244,7 @@ fn limits(dir: &std::path::Path, toml: &str) {
     let path = dir.join("identities/acme-studio/identity.toml");
     let text = fs::read_to_string(&path)
         .unwrap()
-        .replace("format_version = 3", "format_version = 8");
+        .replace("format_version = 3", "format_version = 9");
     let text = match text.find("\n[tax_threshold]") {
         Some(i) => text[..i].to_owned() + "\n",
         None => text,

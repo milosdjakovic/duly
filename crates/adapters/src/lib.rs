@@ -5,6 +5,7 @@
 pub mod git;
 pub mod imap;
 pub mod keychain;
+pub mod oauth;
 pub mod smtp;
 #[cfg(test)]
 mod testserver;

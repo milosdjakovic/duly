@@ -158,6 +158,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::save_email_account,
             commands::delete_email_account,
             commands::send_test_email,
+            commands::sign_in_email,
+            commands::cancel_email_sign_in,
             commands::invoice_email,
             commands::invoice_email_preview,
             commands::email_templates,

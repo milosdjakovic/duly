@@ -18,6 +18,7 @@ mod v4_to_v5;
 mod v5_to_v6;
 mod v6_to_v7;
 mod v7_to_v8;
+mod v8_to_v9;
 
 /// One migration step: upgrades a document of the given record kind by one version.
 type Migration = fn(kind: &str, doc: &mut DocumentMut) -> std::result::Result<(), String>;
@@ -31,6 +32,7 @@ const MIGRATIONS: &[Migration] = &[
     v5_to_v6::migrate,
     v6_to_v7::migrate,
     v7_to_v8::migrate,
+    v8_to_v9::migrate,
 ];
 
 /// The format version this build reads and writes.

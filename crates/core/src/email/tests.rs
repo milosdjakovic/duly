@@ -161,18 +161,111 @@ fn a_senders_name_never_breaks_the_from_address() {
     );
 }
 
+// scenario: MAIL-20
+#[test]
+fn a_signed_in_account_needs_no_server_or_password_in_the_vault() {
+    let (dir, vault) = sample();
+    let secrets = Memory::default();
+    let google = EmailAccount {
+        name: "Work Gmail".into(),
+        email: " me@gmail.com ".into(),
+        provider: Some("google".into()),
+        // Signed in as: what sign-in found, the From address may be an alias.
+        username: Some("Me@Gmail.com".into()),
+        host: "smtp.gmail.com".into(),
+        port: 587,
+        security: "starttls".into(),
+        save_to_sent: true,
+        ..EmailAccount::default()
+    };
+    // What sign-in keeps, under the account's key.
+    secrets.set("google:me@gmail.com", "refresh-token").unwrap();
+    let r = rev(&vault, &secrets);
+    accounts::save(&vault, &secrets, None, google, None, &r).unwrap();
+    let text = fs::read_to_string(dir.path().join("vault.toml")).unwrap();
+    assert!(text.contains("provider = \"google\""), "{text}");
+    for gone in ["smtp.gmail.com", "starttls", "save_to_sent", "port = 587"] {
+        assert!(!text.contains(gone), "{gone} in\n{text}");
+    }
+    assert!(!vault_text(dir.path()).contains("refresh-token"));
+    let state = accounts::load(&vault, &secrets).unwrap();
+    let view = &state.accounts[0];
+    assert!(view.has_password, "signed in");
+    assert_eq!(view.account.email, "me@gmail.com");
+
+    // Deleting it signs it out on this computer.
+    let r = rev(&vault, &secrets);
+    accounts::delete(&vault, &secrets, &view.account.id, &r).unwrap();
+    assert_eq!(secrets.get("google:me@gmail.com").unwrap(), None);
+}
+
+// scenario: MAIL-20
+#[test]
+fn only_google_and_microsoft_sign_in() {
+    let (_dir, vault) = sample();
+    let secrets = Memory::default();
+    let other = EmailAccount {
+        name: "Yahoo".into(),
+        email: "me@yahoo.com".into(),
+        provider: Some("yahoo".into()),
+        ..EmailAccount::default()
+    };
+    let r = rev(&vault, &secrets);
+    let e = accounts::save(&vault, &secrets, None, other, None, &r).unwrap_err();
+    assert!(e.to_string().contains("Google or Microsoft"), "{e}");
+    let ids: Vec<String> = accounts::presets()
+        .into_iter()
+        .filter_map(|p| p.provider)
+        .collect();
+    assert_eq!(ids, ["google", "microsoft"]);
+}
+
+// scenario: MAIL-23
+#[test]
+fn an_accounts_own_client_secret_is_in_the_keychain() {
+    let (dir, vault) = sample();
+    let secrets = Memory::default();
+    let own = EmailAccount {
+        name: "Mine".into(),
+        email: "me@gmail.com".into(),
+        provider: Some("google".into()),
+        client_id: Some(" 123.apps.googleusercontent.com ".into()),
+        ..EmailAccount::default()
+    };
+    let r = rev(&vault, &secrets);
+    accounts::save(&vault, &secrets, None, own, Some("GOCSPX-secret"), &r).unwrap();
+    let text = fs::read_to_string(dir.path().join("vault.toml")).unwrap();
+    assert!(
+        text.contains("client_id = \"123.apps.googleusercontent.com\""),
+        "{text}"
+    );
+    assert!(!vault_text(dir.path()).contains("GOCSPX"));
+    assert_eq!(
+        secrets
+            .get("client-secret:123.apps.googleusercontent.com")
+            .unwrap()
+            .as_deref(),
+        Some("GOCSPX-secret")
+    );
+}
+
 // scenario: MAIL-19
+// scenario: MAIL-21
 #[test]
 fn gmail_saves_its_own_copy_so_its_preset_says_so() {
     let saves: Vec<(String, bool)> = crate::email::accounts::presets()
         .into_iter()
         .map(|p| (p.id, p.saves_sent))
         .collect();
-    assert!(saves.contains(&("gmail".into(), true)));
+    // Gmail over SMTP, and accounts signed in with Google or Microsoft (MAIL-21).
+    let own = ["gmail", "google", "microsoft"];
+    for id in own {
+        assert!(saves.contains(&(id.into(), true)), "{id}");
+    }
     assert!(
         saves
             .iter()
-            .filter(|(id, _)| id != "gmail")
+            .filter(|(id, _)| !own.contains(&id.as_str()))
             .all(|(_, s)| !s)
     );
 }

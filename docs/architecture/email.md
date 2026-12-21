@@ -2,8 +2,9 @@
 
 ## Sending
 - SMTP via `lettre`, from the user's own account.
-- Presets: Gmail (`smtp.gmail.com:587`, app password, requires 2FA), iCloud (`smtp.mail.me.com:587`,
-  app-specific password), Fastmail, custom host/port/TLS.
+- Presets: Gmail (`smtp.gmail.com:587`, app password, requires 2FA), Google and Microsoft signed
+  in (no password, below), iCloud (`smtp.mail.me.com:587`, app-specific password), Fastmail,
+  custom host/port/TLS.
 - Accounts in `vault.toml` `[[email_accounts]]`; a company's `[sending].account` picks one, a
   client's `[email].account` overrides it; none = the first (decision 0025).
 - `crates/core/src/email/`: `accounts` (load, save, delete, test email), `secrets` (the key an
@@ -23,6 +24,18 @@
   undoes the send: `IssueResult::SentNoCopy`, a batch row's `note`, the reminder's
   `copy_problem`, and the test email's error say why. TLS always, but plain to a server on this
   computer for an account with `security = "none"` (tests, e2e's `ImapSink`).
+- Signed in with Google or Microsoft (#6, MAIL-20 to MAIL-23, decision
+  2026-12-21-1456-sign-in-sending-send-only-provider-apis): an account with `provider` has no
+  password or server. `crates/adapters/src/oauth.rs` signs in in the browser (OAuth 2 with PKCE,
+  answered on a loopback port: `127.0.0.1` for Google, `localhost` for Microsoft), keeps the
+  refresh token in the keychain under `<provider>:<address signed in as>`, gets a fresh access
+  token before each email (keeping Microsoft's rotated refresh token), and sends the message as
+  built, Bcc kept, through the Gmail API (`gmail.send`) or Graph's `sendMail` (`Mail.Send`). Both
+  keep it in Sent, so `save_copy` does nothing for them. Client: the account's `client_id` (its
+  secret in the keychain under `client-secret:<id>`), else the build's `DULY_*` ones
+  (`docs/architecture/release.md`). Commands `sign_in_email` and `cancel_email_sign_in`; the
+  form's "Sign in with Google" (or Microsoft). A debug build with `AGENT_OAUTH=<url>` talks to a
+  fake there and opens no browser (e2e's `OAuthSink`).
 - Privacy: the SMTP greeting is `[127.0.0.1]` and the Message-ID is random at the sender's domain,
   so the computer's name never leaves it. Passwords are stored exactly as typed.
 - A sent invoice, or one changed on disk since it was read, is refused before anything is sent.
@@ -67,8 +80,9 @@
 
 ## Known limits
 - SMTP doesn't save to the Sent folder. Option: "always BCC myself". IMAP APPEND later.
-- Microsoft accounts are dropping password SMTP → need OAuth (later; `lettre` supports XOAUTH2).
-- Gmail OAuth for many users requires Google's app review.
+- Microsoft accounts are dropping password SMTP: they sign in instead (#6).
+- Until Google verifies Duly, its sign-in warns of an unverified app and admits 100 users; an
+  account can use its own client ID meanwhile.
 
 ## Fallback without an account
 "Prepare email" (`prepare_invoice_email`): numbers the invoice, saves its PDF (history

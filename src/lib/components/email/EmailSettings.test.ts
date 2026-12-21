@@ -12,6 +12,8 @@ const api = vi.hoisted(() => ({
 		saveEmailAccount: vi.fn(),
 		deleteEmailAccount: vi.fn(),
 		sendTestEmail: vi.fn(),
+		signInEmail: vi.fn(),
+		cancelEmailSignIn: vi.fn(async () => null),
 	},
 }));
 vi.mock("$lib/api", async (importOriginal) => ({ ...(await importOriginal<object>()), ...api }));
@@ -45,6 +47,26 @@ beforeEach(() => {
 			port: 587,
 			security: "starttls",
 			help: "Use an app password.",
+		},
+		{
+			id: "google",
+			label: "Google, signed in",
+			host: "",
+			port: 0,
+			security: "",
+			help: "Sign in with your Google account.",
+			saves_sent: true,
+			provider: "google",
+		},
+		{
+			id: "microsoft",
+			label: "Microsoft, signed in",
+			host: "",
+			port: 0,
+			security: "",
+			help: "Sign in with your Microsoft account.",
+			saves_sent: true,
+			provider: "microsoft",
 		},
 		{ id: "other", label: "Other", host: "", port: 587, security: "starttls", help: "" },
 	]);
@@ -180,5 +202,100 @@ describe("Email accounts", () => {
 				"aria-checked",
 			),
 		).toBe("false");
+	});
+
+	const provider = async (name: string) => {
+		await fireEvent.click(screen.getByLabelText("Provider"));
+		await fireEvent.pointerUp(await screen.findByRole("option", { name }), { pointerType: "mouse" });
+	};
+
+	// scenario: MAIL-20
+	it("signs in with Google instead of a password, and saves the account", async () => {
+		api.commands.signInEmail.mockResolvedValue("me@gmail.com");
+		show();
+		await fireEvent.click(await screen.findByRole("button", { name: "Add account" }));
+		await provider("Google, signed in");
+		for (const gone of ["Password", "Server", "Port", "Save a copy in my Sent folder"])
+			expect(screen.queryByLabelText(gone)).toBeNull();
+		await fireEvent.click(screen.getByRole("button", { name: "Sign in with Google" }));
+		expect(api.commands.signInEmail).toHaveBeenCalledWith("google", null, null, null);
+		expect(await screen.findByText("Signed in as me@gmail.com.")).toBeTruthy();
+		expect((screen.getByLabelText("Your email address") as HTMLInputElement).value).toBe("me@gmail.com");
+		expect(screen.getByRole("button", { name: "Sign in again with Google" })).toBeTruthy();
+		await fireEvent.click(save());
+		expect(api.commands.saveEmailAccount).toHaveBeenCalledWith(
+			null,
+			expect.objectContaining({
+				name: "Google, signed in",
+				email: "me@gmail.com",
+				provider: "google",
+				username: "me@gmail.com",
+				client_id: null,
+				save_to_sent: false,
+			}),
+			null,
+			"r1",
+		);
+	});
+
+	// scenario: MAIL-20
+	it("says why a sign-in didn't finish", async () => {
+		api.commands.signInEmail.mockRejectedValue("Google sign-in was cancelled: Duly wasn't allowed to send.");
+		show();
+		await fireEvent.click(await screen.findByRole("button", { name: "Add account" }));
+		await provider("Google, signed in");
+		await fireEvent.click(screen.getByRole("button", { name: "Sign in with Google" }));
+		expect((await screen.findByRole("alert")).textContent).toContain("wasn't allowed to send");
+	});
+
+	// scenario: MAIL-23
+	it("signs in through my own client ID, its secret going only to the keychain", async () => {
+		api.commands.signInEmail.mockResolvedValue("me@outlook.com");
+		show();
+		await fireEvent.click(await screen.findByRole("button", { name: "Add account" }));
+		await provider("Microsoft, signed in");
+		await fireEvent.click(screen.getByText("Your own client ID"));
+		await type("Client ID", "abc-123");
+		// Microsoft's clients need no secret.
+		expect(screen.queryByLabelText("Client secret")).toBeNull();
+		await fireEvent.click(screen.getByRole("button", { name: "Sign in with Microsoft" }));
+		expect(api.commands.signInEmail).toHaveBeenCalledWith("microsoft", "abc-123", null, null);
+		await screen.findByText("Signed in as me@outlook.com.");
+		await provider("Google, signed in");
+		await type("Client secret", "GOCSPX-x");
+		await fireEvent.click(save());
+		expect(api.commands.saveEmailAccount).toHaveBeenCalledWith(
+			null,
+			expect.objectContaining({ provider: "google", client_id: "abc-123" }),
+			"GOCSPX-x",
+			"r1",
+		);
+	});
+
+	// scenario: MAIL-21
+	it("lists a signed-in account by its provider, and its test email goes through it", async () => {
+		const signed = {
+			id: "work",
+			name: "Work",
+			email: "me@gmail.com",
+			host: "",
+			port: 0,
+			security: "",
+			provider: "google",
+			username: null,
+		};
+		api.commands.emailAccounts.mockResolvedValue({
+			accounts: [{ account: signed, has_password: true }],
+			revision: "r1",
+		});
+		api.commands.sendTestEmail.mockResolvedValue(null);
+		show();
+		expect(await screen.findByText("me@gmail.com, signed in with Google")).toBeTruthy();
+		await fireEvent.click(screen.getByRole("button", { name: "Edit Work" }));
+		expect(screen.getByText("Signed in as me@gmail.com.")).toBeTruthy();
+		await fireEvent.click(screen.getByRole("button", { name: "Send a test email" }));
+		expect(
+			await screen.findByText("A test email went to me@gmail.com through Gmail, which keeps it in Sent. Check that it arrived."),
+		).toBeTruthy();
 	});
 });

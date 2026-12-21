@@ -289,6 +289,47 @@ def sent_copy(ui):
     ui.check("save_to_sent" not in ui.file("vault.toml"), "off again")
 
 
+@flow
+def signed_in_account(ui):
+    """MAIL-20, MAIL-21: an account signs in with Google instead of a password, and its test email
+    goes through Gmail's API; deleted again after, so the flows that follow send as before."""
+    go(ui, "Settings")
+    # The flow before leaves its account open: back to the list first.
+    ui.js('await click("Email"); await wait(300);'
+          ' const back = document.querySelector("[aria-label=\'Back to email accounts\']"); if (back) await click(back);'
+          ' await until(() => button("Add account")); await click("Add account");'
+          ' await until(() => field("Provider")); await pick("Provider", "Google, signed in");'
+          ' await until(() => button("Sign in with Google")); await fill("Name", "Signed in"); return true')
+    asked = ui.js('return [...document.querySelectorAll("label")].map((l) => l.textContent.trim())'
+                  '.filter((t) => t === "Password" || t === "Server")')
+    ui.check(not asked, f"no password or server asked: {asked}")
+    ui.shot("sign in")
+    ui.js('await click("Sign in with Google"); await until(() => text().includes("Signed in as signed-in@example.com."), 15000);'
+          ' return true')
+    ui.shot("signed in")
+    ui.js('await click("Save"); await until(() => text().includes("Saved.")); return true')
+    settings = ui.file("vault.toml")
+    ui.check('provider = "google"' in settings and 'email = "signed-in@example.com"' in settings, settings)
+    leaked = [p.name for p in ui.vault.rglob("*") if p.is_file() and b"e2e-refresh" in p.read_bytes()]
+    ui.check(not leaked, f"the sign-in is in no vault file, found in {leaked}")
+    ui.check("google:signed-in@example.com" in ui.secrets.read_text() and "e2e-refresh" in ui.secrets.read_text(),
+             "the sign-in is in the (test) keychain")
+    before = len(ui.oauth.sent)
+    ui.js('await click("Send a test email"); await until(() => text().includes("through Gmail"), 15000); return true')
+    ui.check(len(ui.oauth.sent) == before + 1, "the test email went through Gmail's API")
+    sent = ui.oauth.sent[-1] if ui.oauth.sent else {}
+    ui.check(sent.get("auth") == "Bearer e2e-access", f"with a fresh access token: {sent.get('auth')}")
+    ui.check("To: signed-in@example.com" in sent.get("message", ""), "to the account's own address")
+    ui.shot("test email")
+    ui.js('await click("Back to email accounts"); await until(() => text().includes("signed-in@example.com, signed in with Google"));'
+          ' return true')
+    ui.shot("accounts")
+    ui.js('await click("Edit Signed in"); await until(() => button("Delete account")); await click("Delete account");' +
+          in_dialog("Delete") + ' await until(() => !text().includes("signed in with Google")); return true')
+    ui.check("signed-in@example.com" not in ui.file("vault.toml"), "deleted again")
+    ui.check("google:signed-in@example.com" not in ui.secrets.read_text(), "signed out on this computer")
+
+
 def in_dialog(button):
     """JS: clicks a button inside the open dialog (the top bar may have one with the same name),
     once it's enabled (Send waits for the PDF preview)."""

@@ -1,7 +1,9 @@
 <!--
   EmailSettings: Settings → Email, its Accounts section. The accounts invoices are emailed from (decision 0025): add one
   from a preset, change it, send a test email, delete it. Everything but the password is saved in
-  vault.toml; the password goes to the system keychain and never comes back to the screen.
+  vault.toml; the password goes to the system keychain and never comes back to the screen. Google
+  and Microsoft accounts sign in in the browser instead (#6): Rust keeps what lets Duly send in the
+  keychain, and the form only learns the address signed in as.
 -->
 <script lang="ts">
 	import RecordRow from "../record/RecordRow.svelte";
@@ -17,7 +19,7 @@
 		type EmailAccount,
 		type Preset,
 	} from "$lib/api";
-	import { Button, Checkbox, Dialog, Input, Loading, Select } from "$lib/ui";
+	import { Button, Checkbox, Dialog, Disclosure, Input, Loading, Select } from "$lib/ui";
 	import { useShell } from "../shell.svelte";
 
 	/** Told when an editor opens or closes, so Settings → Email can give it the tab. */
@@ -40,6 +42,12 @@
 		imapPort: string;
 		sentFolder: string;
 		hasPassword: boolean;
+		/** `google` or `microsoft`: signed in, no password or server. */
+		provider: string | null;
+		/** The address signed in as. */
+		signedInAs: string;
+		clientId: string;
+		clientSecret: string;
 		extra: EmailAccount;
 	};
 
@@ -53,6 +61,7 @@
 	let snapshot = $state("");
 	let saving = $state(false);
 	let testing = $state(false);
+	let signingIn = $state(false);
 	let confirmDelete = $state(false);
 	let answer = $state<((leave: boolean) => void) | null>(null);
 
@@ -77,6 +86,10 @@
 			f.imapHost,
 			f.imapPort,
 			f.sentFolder,
+			f.provider,
+			f.signedInAs,
+			f.clientId,
+			f.clientSecret,
 		]);
 	const dirty = $derived(editing !== null && snap(editing) !== snapshot);
 	const help = $derived(presets.find((p) => p.id === editing?.preset)?.help ?? "");
@@ -112,8 +125,12 @@
 	});
 
 	function presetFor(a: EmailAccount): string {
+		if (a.provider) return presets.find((p) => p.provider === a.provider)?.id ?? a.provider;
 		return presets.find((p) => p.host && p.host === a.host)?.id ?? "other";
 	}
+	const LABELS: Record<string, string> = { google: "Google", microsoft: "Microsoft" };
+	const SERVICES: Record<string, string> = { google: "Gmail", microsoft: "Outlook" };
+	const providerName = (id: string | null | undefined) => (id ? (LABELS[id] ?? id) : "");
 
 	function open(view: AccountView | null) {
 		const a = view?.account;
@@ -134,6 +151,10 @@
 			imapPort: a?.imap_port ? String(a.imap_port) : "",
 			sentFolder: a?.sent_folder ?? "",
 			hasPassword: view?.has_password ?? false,
+			provider: a?.provider ?? null,
+			signedInAs: a?.provider && view?.has_password ? a.username || a.email : "",
+			clientId: a?.client_id ?? "",
+			clientSecret: "",
 			extra: a ?? ({} as EmailAccount),
 		};
 		editing = f;
@@ -147,6 +168,7 @@
 		const p = presets.find((x) => x.id === id);
 		editing.preset = id;
 		if (!p) return;
+		editing.provider = p.provider ?? null;
 		if (p.host || !editing.host) editing.host = p.host;
 		editing.port = String(p.port);
 		editing.security = p.security;
@@ -185,9 +207,11 @@
 			host: f.host,
 			port: Number(f.port) || 0,
 			security: f.security,
-			username: f.username.trim() || null,
+			username: (f.provider ? f.signedInAs : f.username).trim() || null,
 			bcc_self: f.bccSelf,
-			save_to_sent: f.saveToSent,
+			save_to_sent: f.provider ? false : f.saveToSent,
+			provider: f.provider,
+			client_id: f.provider ? f.clientId.trim() || null : null,
 			imap_host: f.imapHost.trim() || null,
 			imap_port: Number(f.imapPort) || null,
 			sent_folder: f.sentFolder.trim() || null,
@@ -195,7 +219,9 @@
 		saving = true;
 		error = "";
 		try {
-			const password = f.password.trim() ? f.password : null;
+			// A signed-in account has no password: only its own client's secret, if typed.
+			const typed = f.provider ? (f.provider === "google" ? f.clientSecret : "") : f.password;
+			const password = typed.trim() ? typed : null;
 			let r = await commands.saveEmailAccount(f.old, account, password, revision);
 			if (r.result === "changed_on_disk") {
 				await refresh();
@@ -228,7 +254,9 @@
 		error = "";
 		try {
 			await commands.sendTestEmail(id);
-			notice = editing?.saveToSent
+			notice = editing?.provider
+				? `A test email went to ${editing.email} through ${SERVICES[editing.provider] ?? providerName(editing.provider)}, which keeps it in Sent. Check that it arrived.`
+				: editing?.saveToSent
 				? `A test email went to ${editing?.email}, and its copy is in your Sent folder. Check that both arrived.`
 				: `A test email went to ${editing?.email}. Check that it arrived.`;
 		} catch (e) {
@@ -236,6 +264,31 @@
 		} finally {
 			testing = false;
 		}
+	}
+
+	/** Sign-in in the browser; Rust waits for it and keeps the token. */
+	async function signIn() {
+		const f = editing;
+		if (!f?.provider || signingIn) return;
+		signingIn = true;
+		error = "";
+		notice = "";
+		try {
+			const own = f.clientId.trim() || null;
+			const secret = own && f.provider === "google" ? f.clientSecret.trim() || null : null;
+			const email = await commands.signInEmail(f.provider, own, secret, f.signedInAs || null);
+			if (editing !== f) return;
+			f.signedInAs = email;
+			f.hasPassword = true;
+			if (!f.email.trim()) f.email = email;
+		} catch (e) {
+			error = errorText(e);
+		} finally {
+			signingIn = false;
+		}
+	}
+	function cancelSignIn() {
+		commands.cancelEmailSignIn().catch(() => {});
 	}
 
 	async function remove() {
@@ -325,6 +378,24 @@
 				onchange={choose}
 			/>
 			<Input label="Name" bind:value={editing.name} placeholder="Work Gmail" />
+			{#if editing.provider}
+				<div class="flex flex-col gap-2 sm:col-span-2">
+					{#if signingIn}
+						<p role="status" class="text-sm">
+							Waiting for {providerName(editing.provider)} in your browser. Allow Duly there, then come back.
+						</p>
+						<Button variant="secondary" class="w-fit" onclick={cancelSignIn}>Cancel sign-in</Button>
+					{:else if editing.signedInAs}
+						<p class="text-sm">Signed in as {editing.signedInAs}.</p>
+						<Button variant="secondary" class="w-fit" onclick={signIn}>
+							Sign in again with {providerName(editing.provider)}
+						</Button>
+					{:else}
+						<Button class="w-fit" onclick={signIn}>Sign in with {providerName(editing.provider)}</Button>
+					{/if}
+					<p class="text-sm text-muted-foreground">{help}</p>
+				</div>
+			{/if}
 			<Input label="Your email address" type="email" bind:value={editing.email} />
 			<Input
 				label="Sender name"
@@ -332,6 +403,7 @@
 				placeholder="Your company's name"
 				description="Left empty, the company sending the invoice."
 			/>
+			{#if !editing.provider}
 			<div class="sm:col-span-2">
 				<Input
 					label="Password"
@@ -353,12 +425,38 @@
 				placeholder={editing.email || "Your email address"}
 				description="Left empty, your email address."
 			/>
+			{/if}
 			<div class="sm:col-span-2">
 				<Checkbox
 					label="Send me a copy of every invoice email (as Bcc)"
 					bind:checked={editing.bccSelf}
 				/>
 			</div>
+			{#if editing.provider}
+				<div class="sm:col-span-2">
+					<Disclosure summary="Your own client ID">
+						<p class="text-sm text-muted-foreground">
+							Left empty, Duly's own. To sign in through an app you registered with {providerName(
+								editing.provider,
+							)} yourself, give its client ID{editing.provider === "google"
+								? " and secret; the secret is kept in this computer's keychain, never in the vault"
+								: ""}.
+						</p>
+						<div class="grid gap-4 sm:grid-cols-2">
+							<Input label="Client ID" bind:value={editing.clientId} />
+							{#if editing.provider === "google"}
+								<Input
+									label="Client secret"
+									type="password"
+									autocomplete="new-password"
+									bind:value={editing.clientSecret}
+									placeholder={editing.clientId && editing.hasPassword ? "Saved in the keychain" : ""}
+								/>
+							{/if}
+						</div>
+					</Disclosure>
+				</div>
+			{:else}
 			<div class="flex flex-col gap-1 sm:col-span-2">
 				<Checkbox label="Save a copy in my Sent folder" bind:checked={editing.saveToSent} />
 				<p class="text-sm text-muted-foreground">
@@ -390,6 +488,7 @@
 					/>
 				</div>
 			{/if}
+			{/if}
 		</div>
 		{#if editing.old}
 			<section class="flex flex-wrap items-start gap-2 border-t border-border pt-6">
@@ -402,8 +501,9 @@
 	{:else}
 		<div class="flex items-start justify-between gap-3">
 			<p class="max-w-prose text-sm text-muted-foreground">
-				Invoices are emailed from your own account. Its password stays in this computer's keychain;
-				the rest is saved in the vault, so on another computer you only enter the password.
+				Invoices are emailed from your own account. Its password, or its sign-in with Google or
+				Microsoft, stays in this computer's keychain; the rest is saved in the vault, so on another
+				computer you only enter the password or sign in again.
 			</p>
 			<Button variant="secondary" onclick={() => open(null)}><Plus />Add account</Button>
 		</div>
@@ -419,9 +519,15 @@
 						<span class="flex min-w-0 flex-col gap-1">
 							<span class="font-medium">{view.account.name}</span>
 							<span class="text-sm text-muted-foreground">
-								{view.account.email}, {view.account.host}{view.has_password
-									? ""
-									: ". No password on this computer yet"}
+								{#if view.account.provider}
+									{view.account.email}, signed in with {providerName(view.account.provider)}{view.has_password
+										? ""
+										: ". Not signed in on this computer yet"}
+								{:else}
+									{view.account.email}, {view.account.host}{view.has_password
+										? ""
+										: ". No password on this computer yet"}
+								{/if}
 							</span>
 						</span>
 					</RecordRow>
