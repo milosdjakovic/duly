@@ -111,3 +111,69 @@ class ImapSink:
         self.server = Server(("127.0.0.1", 0), Handler)
         self.port = self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+
+class OAuthSink:
+    """A fake Google and Microsoft for accounts that sign in (MAIL-20, #6): `/<provider>/auth`
+    signs in at once as `email` and sends the browser back, `/token` hands out tokens, `/send`
+    takes the email (Gmail's raw, Outlook's base64) and keeps it in `sent`. The app reaches it
+    through AGENT_OAUTH."""
+
+    def __init__(self, email="signed-in@example.com"):
+        import base64
+        import json
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from urllib.parse import parse_qs, urlencode, urlsplit
+
+        self.email = email
+        self.sent = []  # {"provider", "auth", "message"}
+        self.tokens = []  # each token request's form
+        sink = self
+
+        def jwt(email):
+            claims = base64.urlsafe_b64encode(json.dumps({"email": email}).encode()).decode().rstrip("=")
+            return f"e30.{claims}.sig"
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def answer(self, status, body=b"", headers=None):
+                self.send_response(status)
+                for k, v in (headers or {}).items():
+                    self.send_header(k, v)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self):
+                url = urlsplit(self.path)
+                if url.path.endswith("/auth"):
+                    q = {k: v[0] for k, v in parse_qs(url.query).items()}
+                    back = q["redirect_uri"] + "?" + urlencode({"code": "e2e-code", "state": q["state"]})
+                    self.answer(302, headers={"Location": back})
+                else:
+                    self.answer(404)
+
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                provider = self.path.split("/")[1]
+                if self.path.endswith("/token"):
+                    form = {k: v[0] for k, v in parse_qs(body.decode()).items()}
+                    sink.tokens.append(form)
+                    out = {"access_token": "e2e-access", "refresh_token": "e2e-refresh"}
+                    if form.get("grant_type") == "authorization_code":
+                        out["id_token"] = jwt(sink.email)
+                    self.answer(200, json.dumps(out).encode(), {"Content-Type": "application/json"})
+                elif self.path.endswith("/send"):
+                    message = body if provider == "google" else base64.b64decode(body)
+                    sink.sent.append({"provider": provider, "auth": self.headers.get("Authorization"),
+                                      "message": message.decode(errors="replace")})
+                    self.answer(200 if provider == "google" else 202, b"{}")
+                else:
+                    self.answer(404)
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()

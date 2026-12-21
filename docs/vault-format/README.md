@@ -1,7 +1,7 @@
-# Vault format (v8)
+# Vault format (v9)
 
-Status: **v8** (#10: what a client receives in their language). Read and written by `crates/core/src/vault/`;
-samples: `fixtures/vaults/v8-sample/` (current), `v7-sample/`, `v6-sample/`, `v5-sample/`, `v4-sample/`, `v3-sample/`, `v2-sample/` and `v1-sample/` (migrated in tests).
+Status: **v9** (#6: email accounts that sign in with Google or Microsoft). Read and written by `crates/core/src/vault/`;
+samples: `fixtures/vaults/v9-sample/` (current), `v8-sample/`, `v7-sample/`, `v6-sample/`, `v5-sample/`, `v4-sample/`, `v3-sample/`, `v2-sample/` and `v1-sample/` (migrated in tests).
 Record types beyond `vault.toml` are still drafts until their feature lands (F005+). Every change to
 an implemented record needs a `format_version` bump, a migration and a new fixture vault.
 
@@ -30,7 +30,7 @@ attachments/<invoice-number-slug>/…          optional files linked from invoic
 ```
 
 ## General rules for every file
-- TOML, UTF-8, `format_version = 8` at the top. A file without it is read as version 1.
+- TOML, UTF-8, `format_version = 9` at the top. A file without it is read as version 1.
 - Any key Duly doesn't know stays attached to the record or list item it's in, and is written back
   with it, also when the item is renamed, moved or edited (decision 0013). Deleting an item in Duly
   deletes its unknown keys too. Comments are kept by the merge rules in `architecture/storage.md`.
@@ -43,7 +43,7 @@ attachments/<invoice-number-slug>/…          optional files linked from invoic
 
 ## vault.toml
 ```toml
-format_version = 8
+format_version = 9
 name = "My invoices"
 default_identity = "acme-studio"
 date_format = "DD/MM/YYYY"          # default for placeholders; clients can override
@@ -80,6 +80,17 @@ imap_host = "imap.gmail.com"        # optional, v6; none = `host` with smtp. cha
 imap_port = 993                     # optional, v6; none = 993, always over TLS
 sent_folder = "Sent"                # optional, v6; none = the folder the server marks as Sent, else "Sent"
 # The password is never here: it's in the OS keychain (service "Duly SMTP", user <username>@<host>).
+
+[[email_accounts]]                  # v9 (#6): signed in with Google or Microsoft, no password or server
+id = "work"
+name = "Work"
+email = "billing@example.com"       # the From address: the account's, or an alias it may send as
+provider = "google"                 # google | microsoft: sends through the Gmail API or Microsoft Graph
+username = "me@example.com"         # optional; the address signed in as, none = email
+client_id = "123.apps.googleusercontent.com"   # optional; the account's own OAuth client, none = Duly's
+# No host, port, security or IMAP keys: the provider keeps what it sends in Sent. The sign-in is in
+# the keychain (user <provider>:<address signed in as>), an own client's secret under
+# client-secret:<client_id>; never here.
 ```
 
 ## Versions
@@ -111,3 +122,6 @@ sent_folder = "Sent"                # optional, v6; none = the folder the server
   `number_format` it was issued in. A v7 vault reads unchanged, a v7 invoice printing in its
   client's language and formats of now; a hand-typed one of these keys that isn't text is kept as
   `<key>_v7`. Language rules: `product/behaviour/languages.md`.
+- **v9** (#6): an email account may have `provider` (`google` or `microsoft`) and `client_id`, to
+  sign in instead of a password (decision 2026-12-21-1456-sign-in-sending-send-only-provider-apis).
+  A v8 vault reads unchanged; a hand-typed one of these keys that isn't text is kept as `<key>_v8`.

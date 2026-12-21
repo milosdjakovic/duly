@@ -1,7 +1,7 @@
 # clients/<slug>.toml
 
 ```toml
-format_version = 8
+format_version = 9
 name = "EXAMPLE TECHNOLOGIES LTD"
 country = "GB"
 address = ["1 Example Road", "EC1V 0AA London", "United Kingdom"]

@@ -501,8 +501,9 @@
 	{:else}
 		<div class="flex items-start justify-between gap-3">
 			<p class="max-w-prose text-sm text-muted-foreground">
-				Invoices are emailed from your own account. Its password stays in this computer's keychain;
-				the rest is saved in the vault, so on another computer you only enter the password.
+				Invoices are emailed from your own account. Its password, or its sign-in with Google or
+				Microsoft, stays in this computer's keychain; the rest is saved in the vault, so on another
+				computer you only enter the password or sign in again.
 			</p>
 			<Button variant="secondary" onclick={() => open(null)}><Plus />Add account</Button>
 		</div>

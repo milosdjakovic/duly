@@ -47,6 +47,10 @@ drive = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(drive)
 
 
+# A fake Google and Microsoft for accounts that sign in (#6); the app is started pointing at it.
+OAUTH = smtp_sink.OAuthSink()
+
+
 class Failed(Exception):
     pass
 
@@ -59,6 +63,7 @@ class UI:
         self.secrets = vault.parent / "secrets.json"
         self.smtp = smtp_sink.Sink()  # emails the app sends, for flows to check
         self.imap = smtp_sink.ImapSink()  # copies the app saves to Sent
+        self.oauth = OAUTH  # emails sent through a signed-in account
         self.steps = []  # (flow, step, light png, dark png)
         self.flow = ""
         self.no_shots = False
@@ -181,6 +186,7 @@ def start(tmp: Path, background: bool, source: Path | None = None) -> subprocess
     # Passwords go to a file here, never the real keychain.
     env = dict(os.environ, AGENT_DRIVE=str(PORT), AGENT_CONFIG_DIR=str(config),
                AGENT_SECRETS=str(tmp / "secrets.json"),
+               AGENT_OAUTH=OAUTH.base,
                # Agents' settings files and the `duly` command go here, never the real home.
                AGENT_HOME=str(tmp / "home"))
     if background:

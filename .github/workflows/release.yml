@@ -70,6 +70,11 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Duly's own OAuth clients for signing in with Google and Microsoft (#6); empty, the
+          # build asks each account for its own. docs/architecture/release.md, Sign-in clients.
+          DULY_GOOGLE_CLIENT_ID: ${{ secrets.DULY_GOOGLE_CLIENT_ID }}
+          DULY_GOOGLE_CLIENT_SECRET: ${{ secrets.DULY_GOOGLE_CLIENT_SECRET }}
+          DULY_MICROSOFT_CLIENT_ID: ${{ secrets.DULY_MICROSOFT_CLIENT_ID }}
         with:
           args: --target ${{ matrix.target }}
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
@@ -132,6 +137,10 @@ jobs:
           key: cli-${{ matrix.target }}
 
       - name: Build duly
+        env:
+          DULY_GOOGLE_CLIENT_ID: ${{ secrets.DULY_GOOGLE_CLIENT_ID }}
+          DULY_GOOGLE_CLIENT_SECRET: ${{ secrets.DULY_GOOGLE_CLIENT_SECRET }}
+          DULY_MICROSOFT_CLIENT_ID: ${{ secrets.DULY_MICROSOFT_CLIENT_ID }}
         run: cargo build --release --locked -p duly-cli --features standalone --target ${{ matrix.target }}
 
       # On Linux it links only glibc and zlib today; OpenSSL 3 and D-Bus would be acceptable too.

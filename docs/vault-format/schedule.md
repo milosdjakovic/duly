@@ -3,7 +3,7 @@
 Recurring billing. Behavior is described in `architecture/scheduling.md`.
 
 ```toml
-format_version = 8
+format_version = 9
 name = "Example Tech, weekly"      # optional, shown in the app
 client = "example-tech"
 identity = "acme-studio"           # optional, defaults to the client's identity
