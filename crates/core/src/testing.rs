@@ -24,7 +24,7 @@ fn copy(from: &Path, to: &Path) {
 pub fn sample() -> (tempfile::TempDir, Vault) {
     let dir = tempfile::tempdir().unwrap();
     copy(
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/vaults/v8-sample"),
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/vaults/v9-sample"),
         dir.path(),
     );
     // AS-37/2026 gets the series facts a sent invoice has, so the next number is AS-38/2026.

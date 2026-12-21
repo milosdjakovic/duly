@@ -100,6 +100,14 @@ pub struct EmailAccount {
     /// v6: the folder copies go to; none = the one the server marks as Sent, else "Sent".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sent_folder: Option<String>,
+    /// v9: signed in with `google` or `microsoft` (#6) instead of a password: sends through the
+    /// Gmail API or Microsoft Graph; `host`, `port` and `security` aren't used. `username` is the
+    /// address signed in as.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
+    /// v9: the account's own OAuth client ID, instead of Duly's; its secret is in the keychain.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client_id: Option<String>,
     /// Keys the app doesn't know, kept with this item.
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
     pub extra: Extra,

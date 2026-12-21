@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::fail;
 use super::outgoing::{LOCAL_HOSTS, Outgoing, is_address};
-use super::secrets::{Secrets, key};
+use super::secrets::{Secrets, client_secret_key, key};
 use crate::model::{EmailAccount, VaultSettings};
 use crate::records::{revision, word};
 use crate::vault::{Result, Vault, VaultError};
@@ -46,6 +46,8 @@ pub struct Preset {
     pub help: String,
     /// The provider puts what goes through its SMTP in Sent itself: a copy would be a second one.
     pub saves_sent: bool,
+    /// Signed in with this provider instead of a password: `google`, `microsoft`.
+    pub provider: Option<String>,
 }
 
 pub fn presets() -> Vec<Preset> {
@@ -56,7 +58,8 @@ pub fn presets() -> Vec<Preset> {
         port,
         security: security.into(),
         help: help.into(),
-        saves_sent: id == "gmail",
+        saves_sent: matches!(id, "gmail" | "google" | "microsoft"),
+        provider: None,
     };
     vec![
         p(
@@ -83,6 +86,28 @@ pub fn presets() -> Vec<Preset> {
             "tls",
             "Use an app password from Fastmail's Settings, Privacy & Security, Manage app passwords.",
         ),
+        Preset {
+            provider: Some("google".into()),
+            ..p(
+                "google",
+                "Google, signed in",
+                "",
+                0,
+                "",
+                "Sign in with your Google account: Duly may only send email for you, never read it. Gmail keeps what it sends in Sent.",
+            )
+        },
+        Preset {
+            provider: Some("microsoft".into()),
+            ..p(
+                "microsoft",
+                "Microsoft, signed in",
+                "",
+                0,
+                "",
+                "Sign in with your Microsoft account (Outlook.com, Hotmail, Microsoft 365): Duly may only send email for you, never read it. Outlook keeps what it sends in Sent.",
+            )
+        },
         p(
             "other",
             "Other",
@@ -138,6 +163,9 @@ fn invalid(message: impl Into<String>) -> VaultError {
     }
 }
 
+/// The providers an account can sign in with (#6).
+pub const PROVIDERS: [&str; 2] = ["google", "microsoft"];
+
 /// Cleaned and checked, or why not.
 fn clean(mut a: EmailAccount) -> Result<EmailAccount> {
     a.name = a.name.trim().to_owned();
@@ -158,6 +186,27 @@ fn clean(mut a: EmailAccount) -> Result<EmailAccount> {
     if a.email.is_empty() || !is_address(&a.email) {
         return Err(invalid(format!("\"{}\" isn't an email address.", a.email)));
     }
+    a.client_id = a
+        .client_id
+        .map(|c| c.trim().to_owned())
+        .filter(|c| !c.is_empty());
+    if let Some(provider) = a.provider.as_deref() {
+        if !PROVIDERS.contains(&provider) {
+            return Err(invalid(format!(
+                "\"{provider}\" can't sign in: an account signs in with Google or Microsoft, or uses a password."
+            )));
+        }
+        // Sent through the provider's API, which keeps its own copy in Sent.
+        a.host = String::new();
+        a.port = 0;
+        a.security = String::new();
+        a.save_to_sent = false;
+        a.imap_host = None;
+        a.imap_port = None;
+        a.sent_folder = None;
+        return Ok(a);
+    }
+    a.client_id = None;
     if a.host.is_empty() || a.host.contains(char::is_whitespace) {
         return Err(invalid("Add the server's name, like smtp.gmail.com."));
     }
@@ -178,7 +227,8 @@ fn clean(mut a: EmailAccount) -> Result<EmailAccount> {
 }
 
 /// Adds an account (`old` none) or changes account `old`. A given password goes to the keychain
-/// only; without one, a saved password follows the account if its sign-in changed.
+/// only; without one, a saved password follows the account if its sign-in changed. For an account
+/// signed in with Google or Microsoft, `password` is its own client's secret, if any.
 pub fn save(
     vault: &Vault,
     secrets: &dyn Secrets,
@@ -216,6 +266,17 @@ pub fn save(
     }
 
     // The keychain first: if it refuses, the vault is unchanged.
+    if account.provider.is_some() {
+        // A signed-in account has no password: what is given is its own client's secret, and
+        // sign-in keeps its token itself.
+        if let (Some(client), Some(secret)) = (
+            account.client_id.as_deref(),
+            password.map(str::trim).filter(|p| !p.is_empty()),
+        ) {
+            secrets.set(&client_secret_key(client), secret)?;
+        }
+    }
+    let password = password.filter(|_| account.provider.is_none());
     let new_key = key(&account);
     let old_key = at.map(|i| key(&s.email_accounts[i]));
     // Kept exactly as typed: only an empty field means "keep the saved one".
@@ -263,6 +324,14 @@ pub fn delete(vault: &Vault, secrets: &dyn Secrets, id: &str, base: &str) -> Res
     // The password first: if the keychain refuses, the account is still there to try again.
     if !s.email_accounts.iter().any(|a| key(a) == key(&gone)) {
         secrets.delete(&key(&gone))?;
+    }
+    if let Some(client) = gone.client_id.as_deref()
+        && !s
+            .email_accounts
+            .iter()
+            .any(|a| a.client_id.as_deref() == Some(client))
+    {
+        secrets.delete(&client_secret_key(client))?;
     }
     vault.save(&VaultSettings::path(), &s)?;
     Ok(AccountChange::Done {

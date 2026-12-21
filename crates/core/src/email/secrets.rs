@@ -16,13 +16,22 @@ pub const SERVICE: &str = "Duly SMTP";
 pub use crate::ports::Secrets;
 
 /// The keychain user an account's password is stored under: `<username>@<host>`, so the same
-/// account on a second machine finds its own entry.
+/// account on a second machine finds its own entry. A signed-in account's refresh token is under
+/// `<provider>:<address signed in as>`.
 pub fn key(account: &EmailAccount) -> String {
-    format!(
-        "{}@{}",
-        account.username(),
-        account.host.trim().to_lowercase()
-    )
+    match account.provider.as_deref() {
+        Some(provider) => format!("{provider}:{}", account.username().trim().to_lowercase()),
+        None => format!(
+            "{}@{}",
+            account.username(),
+            account.host.trim().to_lowercase()
+        ),
+    }
+}
+
+/// Where an account's own OAuth client secret is kept (Google's; Microsoft's need none).
+pub fn client_secret_key(client_id: &str) -> String {
+    format!("client-secret:{}", client_id.trim())
 }
 
 /// Held in memory, for tests.
