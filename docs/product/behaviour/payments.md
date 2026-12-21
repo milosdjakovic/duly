@@ -130,3 +130,23 @@ owed records what is owed and says how much more arrived
 Given EX-04/26 owes 1,000.00 EUR, and an RSD account's statement with 117.250,00 saying EX-04/26
 When I import and record it
 Then EX-04/26 is Paid, its payment 1,000.00 EUR with 117,250.00 RSD received
+
+### PAY-23 One payment that names several invoices pays them all · auto
+Given EX-02/26 owes 300.00 EUR and EX-03/26 owes 450.00 EUR, and a statement row of 800,00 saying
+"EX-02/26, EX-03/26"
+When I import the statement
+Then the row pays 300.00 EUR on EX-02/26 and 450.00 EUR on EX-03/26, found by their numbers, and
+says 50.00 EUR more than owed arrived; recording records a payment on each, with the statement as
+proof, and importing it again says it's already recorded on EX-02/26 and EX-03/26
+
+### PAY-24 One payment of what a client owes on several invoices pays them · auto
+Given Example Tech owes 300.00 EUR on EX-02/26 and 450.00 EUR on EX-03/26, and nobody else owes
+750.00 EUR on one invoice or several
+When a row of 750,00 from Example Tech with no number is imported
+Then it pays both, found by its amount; when two sets of their invoices add up to it, it pays none
+
+### PAY-25 I set a payment to pay more invoices · auto
+Given a row paying EX-02/26
+When I choose Also pays and pick EX-03/26
+Then the row pays both, each up to what it owes, and Remove takes one off again; money in another
+currency set to several invoices says it pays one invoice only
