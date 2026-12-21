@@ -31,10 +31,8 @@ const row = (over: object) => ({
 	currency: "EUR",
 	payer: "Example Technologies Ltd",
 	text: "Faktura EX 02 26",
-	invoice: "invoices/acme/2026/ex-02-26.toml",
-	number: "EX-02/26",
+	parts: [{ invoice: "invoices/acme/2026/ex-02-26.toml", number: "EX-02/26", pays: 30000 }],
 	how: "number",
-	pays: 30000,
 	pays_currency: "EUR",
 	received: null,
 	received_currency: null,
@@ -43,6 +41,12 @@ const row = (over: object) => ({
 	problem: null,
 	...over,
 });
+const EX2 = "invoices/acme/2026/ex-02-26.toml";
+const EX3 = "invoices/acme/2026/ex-03-26.toml";
+const BOTH = [
+	{ invoice: EX2, number: "EX-02/26", pays: 30000 },
+	{ invoice: EX3, number: "EX-03/26", pays: 45000 },
+];
 const STATEMENT = {
 	name: "Statement-Dec.csv",
 	headers: ["Datum", "Nalogodavac", "Svrha plaćanja", "Duguje", "Potražuje"],
@@ -54,10 +58,8 @@ const STATEMENT = {
 			date: "2026-12-06",
 			amount: 45000,
 			text: "Payment December",
-			invoice: "invoices/acme/2026/ex-03-26.toml",
-			number: "EX-03/26",
+			parts: [{ invoice: "invoices/acme/2026/ex-03-26.toml", number: "EX-03/26", pays: 45000 }],
 			how: "amount",
-			pays: 45000,
 		}),
 	],
 	open: [
@@ -135,14 +137,14 @@ describe("Payments from a bank statement", () => {
 		await choose();
 		api.commands.readBankStatement.mockResolvedValueOnce({
 			...STATEMENT,
-			rows: [STATEMENT.rows[0], { ...STATEMENT.rows[1], invoice: null, number: null, how: null, pays: 0 }],
+			rows: [STATEMENT.rows[0], { ...STATEMENT.rows[1], parts: [], how: null }],
 		});
 		await pick("Line 4 pays", "No invoice");
 		await waitFor(() =>
 			expect(api.commands.readBankStatement).toHaveBeenLastCalledWith(
 				"/Users/me/Statement-Dec.csv",
 				COLUMNS,
-				{ 4: "" },
+				{ 4: [] },
 			),
 		);
 		const record = await screen.findByRole("button", { name: "Record 1 payment" });
@@ -150,7 +152,7 @@ describe("Payments from a bank statement", () => {
 		expect(api.commands.recordBankStatement).toHaveBeenCalledWith(
 			"/Users/me/Statement-Dec.csv",
 			COLUMNS,
-			{ 4: "" },
+			{ 4: [] },
 		);
 		await waitFor(() =>
 			expect(onrecorded).toHaveBeenCalledWith(
@@ -163,7 +165,7 @@ describe("Payments from a bank statement", () => {
 	it("says a row is recorded already, and doesn't count it", async () => {
 		api.commands.readBankStatement.mockResolvedValue({
 			...STATEMENT,
-			rows: [row({ already: "EX-02/26", pays: 0 })],
+			rows: [row({ already: "EX-02/26", parts: [{ invoice: "invoices/acme/2026/ex-02-26.toml", number: "EX-02/26", pays: 0 }] })],
 		});
 		show();
 		const list = await choose();
@@ -178,13 +180,71 @@ describe("Payments from a bank statement", () => {
 		api.commands.readBankStatement.mockResolvedValue({
 			...STATEMENT,
 			rows: [
-				row({ amount: 11725000, currency: "RSD", pays: 100000, received: 11725000, received_currency: "RSD" }),
+				row({
+					amount: 11725000,
+					currency: "RSD",
+					parts: [{ invoice: "invoices/acme/2026/ex-04-26.toml", number: "EX-04/26", pays: 100000 }],
+					received: 11725000,
+					received_currency: "RSD",
+				}),
 			],
 		});
 		show();
 		const list = await choose();
 		expect(within(list).getByText("Pays 1,000.00 EUR in full, found by its number")).toBeTruthy();
 		expect(within(list).getByText("117,250.00 RSD arrived")).toBeTruthy();
+	});
+
+	// scenario: PAY-23
+	it("shows one payment paying several invoices, and counts each", async () => {
+		api.commands.readBankStatement.mockResolvedValue({
+			...STATEMENT,
+			rows: [row({ amount: 80000, text: "EX-02/26, EX-03/26", parts: BOTH, note: "50.00 EUR more than owed arrived; 750.00 EUR is recorded." })],
+		});
+		show();
+		const list = await choose();
+		expect(
+			within(list).getByText("Pays 300.00 EUR on EX-02/26 and 450.00 EUR on EX-03/26, found by their numbers"),
+		).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Record 2 payments" })).toBeTruthy();
+	});
+
+	// scenario: PAY-24
+	it("says several invoices were found by the amount", async () => {
+		api.commands.readBankStatement.mockResolvedValue({
+			...STATEMENT,
+			rows: [row({ amount: 75000, text: "December", how: "amount", parts: BOTH })],
+		});
+		show();
+		const list = await choose();
+		expect(
+			within(list).getByText("Pays 300.00 EUR on EX-02/26 and 450.00 EUR on EX-03/26, found by their amount"),
+		).toBeTruthy();
+	});
+
+	// scenario: PAY-25
+	it("lets me set a payment to pay another invoice, and take it off again", async () => {
+		api.commands.readBankStatement.mockResolvedValue({ ...STATEMENT, rows: [row({})] });
+		show();
+		await choose();
+		api.commands.readBankStatement.mockResolvedValue({
+			...STATEMENT,
+			rows: [row({ how: "chosen", parts: [BOTH[0], { ...BOTH[1], pays: 0 }] })],
+		});
+		await pick("Line 3 also pays", "EX-03/26 · Example Tech · 450.00 EUR owed");
+		await waitFor(() =>
+			expect(api.commands.readBankStatement).toHaveBeenLastCalledWith("/Users/me/Statement-Dec.csv", COLUMNS, {
+				3: [EX2, EX3],
+			}),
+		);
+		const list = screen.getByRole("list", { name: "Payments in" });
+		expect(within(list).getByText("Pays 300.00 EUR on EX-02/26 and nothing on EX-03/26, chosen")).toBeTruthy();
+		await fireEvent.click(await screen.findByRole("button", { name: "Remove EX-03/26 from line 3" }));
+		await waitFor(() =>
+			expect(api.commands.readBankStatement).toHaveBeenLastCalledWith("/Users/me/Statement-Dec.csv", COLUMNS, {
+				3: [EX2],
+			}),
+		);
 	});
 });
 

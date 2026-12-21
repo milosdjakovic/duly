@@ -1,8 +1,8 @@
 <!--
   BankImportDialog: payments from a bank statement (#8). Picks the CSV the bank exports and shows
-  each payment in with the invoice it pays, found by Rust (by its number, else its amount). Any
-  row can be set to another invoice or none, and the columns changed when they weren't found;
-  Rust reads the file again each time. Record records them all, keeping the statement as proof.
+  each payment in with the invoices it pays, found by Rust (by their numbers, else the amount). Any
+  row can be set to another invoice or none, made to pay more invoices (#18), and the columns
+  changed when they weren't found; Rust reads the file again each time. Record records them all, keeping the statement as proof.
   <BankImportDialog bind:open onrecorded={(text) => (notice = text)} />
 -->
 <script lang="ts">
@@ -26,15 +26,19 @@
 	let file = $state<string | null>(null);
 	let statement = $state<BankStatement | null>(null);
 	let columns = $state<BankColumns | null>(null);
-	let choices = $state<Record<number, string>>({});
+	let choices = $state<Record<number, string[]>>({});
 	let busy = $state(false);
 	let error = $state("");
 	let asked = 0;
 
 	const NONE = "none";
 	const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-	const ready = (r: BankRow) => r.invoice && !r.already && !r.problem && (r.pays ?? 0) > 0;
-	const toRecord = $derived((statement?.rows ?? []).filter(ready));
+	const ready = (r: BankRow) => !r.already && !r.problem;
+	/** The payments recording makes: one on each invoice a row pays something on. */
+	const toRecord = $derived(
+		(statement?.rows ?? []).filter(ready).flatMap((r) => r.parts.filter((p) => (p.pays ?? 0) > 0)),
+	);
+	const paths = (r: BankRow) => r.parts.map((p) => p.invoice);
 
 	const columnItems = $derived([
 		{ value: NONE, label: "None" },
@@ -45,31 +49,43 @@
 		{ value: "mdy", label: "Month first, 12/31/2026" },
 	];
 
+	const openItems = () =>
+		(statement?.open ?? []).map((o) => ({
+			value: o.path,
+			label: `${o.number} · ${o.client} · ${formatMoney(o.owed ?? 0, o.currency)} owed`,
+		}));
+
+	/** The invoices the first select offers: any open one, or none. */
 	function invoiceItems(row: BankRow) {
-		const items = [{ value: NONE, label: "No invoice" }];
-		const open = statement?.open ?? [];
-		for (const o of open) {
-			items.push({
-				value: o.path,
-				label: `${o.number} · ${o.client} · ${formatMoney(o.owed ?? 0, o.currency)} owed`,
-			});
-		}
-		if (row.invoice && !open.some((o) => o.path === row.invoice)) {
-			items.push({ value: row.invoice, label: row.number ?? row.invoice });
+		const items = [{ value: NONE, label: "No invoice" }, ...openItems()];
+		const first = row.parts[0];
+		if (first && !items.some((i) => i.value === first.invoice)) {
+			items.push({ value: first.invoice, label: first.number });
 		}
 		return items;
 	}
+	/** The open invoices a row can also pay: those it doesn't pay yet. */
+	const moreItems = (row: BankRow) => openItems().filter((i) => !paths(row).includes(i.value));
 
 	function how(row: BankRow): string {
 		if (row.already) return `Already recorded on ${row.already}`;
-		if (!row.invoice) return "Not recorded";
-		const amount = formatMoney(row.pays ?? 0, row.pays_currency);
-		const pays = row.received != null ? `Pays ${amount} in full` : `Pays ${amount}`;
+		if (row.parts.length === 0) return "Not recorded";
+		const several = row.parts.length > 1;
+		const amounts = row.parts.map((p) => formatMoney(p.pays ?? 0, row.pays_currency));
+		const pays = several
+			? `Pays ${row.parts.map((p, i) => `${p.pays ? amounts[i] : "nothing"} on ${p.number}`).join(" and ")}`
+			: row.received != null
+				? `Pays ${amounts[0]} in full`
+				: `Pays ${amounts[0]}`;
 		const by =
 			row.how === "number"
-				? "found by its number"
+				? several
+					? "found by their numbers"
+					: "found by its number"
 				: row.how === "amount"
-					? "found by its amount"
+					? several
+						? "found by their amount"
+						: "found by its amount"
 					: "chosen";
 		return `${pays}, ${by}`;
 	}
@@ -118,10 +134,18 @@
 		columns = { ...columns, ...change };
 		load();
 	}
-	function pick(row: BankRow, value: string) {
-		choices = { ...choices, [row.line]: value === NONE ? "" : value };
+	function setPaths(row: BankRow, list: string[]) {
+		choices = { ...choices, [row.line]: list };
 		load();
 	}
+	/** The first select: one invoice, or none. */
+	const pick = (row: BankRow, value: string) => setPaths(row, value === NONE ? [] : [value]);
+	const also = (row: BankRow, value: string) => setPaths(row, [...paths(row), value]);
+	const remove = (row: BankRow, path: string) =>
+		setPaths(
+			row,
+			paths(row).filter((p) => p !== path),
+		);
 
 	async function record() {
 		if (!file || busy) return;
@@ -159,7 +183,7 @@
 	onclose={reset}
 	class="sm:max-w-5xl"
 	title="Payments from a bank statement"
-	description="Choose the CSV your bank exports. Each payment in is matched to the invoice it pays, by its number, else its amount. Check them, then record them all; the statement is kept in the vault as their proof."
+	description="Choose the CSV your bank exports. Each payment in is matched to the invoices it pays, by their numbers, else its amount; one payment can pay several. Check them, then record them all; the statement is kept in the vault as their proof."
 >
 	{#if statement && columns}
 		<Disclosure summary="Columns" open={statement.problem !== null}>
@@ -242,10 +266,35 @@
 							<Select
 								label="Line {r.line} pays"
 								items={invoiceItems(r)}
-								value={r.invoice ?? NONE}
+								value={r.parts[0]?.invoice ?? NONE}
 								onchange={(v) => pick(r, v)}
 								disabled={busy}
 							/>
+							{#each r.parts.slice(1) as p (p.invoice)}
+								<span class="flex items-center justify-between gap-3">
+									<span>and {p.number}</span>
+									<Button
+										variant="tertiary"
+										onclick={() => remove(r, p.invoice)}
+										disabled={busy}
+										aria-label="Remove {p.number} from line {r.line}"
+									>
+										Remove
+									</Button>
+								</span>
+							{/each}
+							{#if r.parts.length > 0 && !r.already && moreItems(r).length > 0}
+								{#key paths(r).join()}
+									<Select
+										label="Line {r.line} also pays"
+										placeholder="Another invoice"
+										items={moreItems(r)}
+										value=""
+										onchange={(v) => also(r, v)}
+										disabled={busy}
+									/>
+								{/key}
+							{/if}
 							<span class="text-muted-foreground">{how(r)}</span>
 							{#if r.received != null}
 								<span class="text-muted-foreground">

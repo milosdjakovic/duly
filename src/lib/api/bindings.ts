@@ -157,11 +157,11 @@ export const commands = {
 	formatExample: (language: string, dateFormat: string, numberFormat: string, options?: InvokeOptions) => __TAURI_INVOKE<Example_Serialize>("format_example", { language, dateFormat, numberFormat }, options),
 	/**
 	 *  A bank statement's money in, each row matched to the invoice it pays (#8). `columns`: as
-	 *  chosen, else found by name; `choices`: a row's line to the invoice it pays, empty for none.
+	 *  chosen, else found by name; `choices`: a row's line to the invoices it pays, empty for none.
 	 */
-	readBankStatement: (file: string, columns: Columns_Deserialize | null, choices: { [key in number]: string }, options?: InvokeOptions) => __TAURI_INVOKE<Statement_Serialize>("read_bank_statement", { file, columns, choices }, options),
+	readBankStatement: (file: string, columns: Columns_Deserialize | null, choices: { [key in number]: string[] }, options?: InvokeOptions) => __TAURI_INVOKE<Statement_Serialize>("read_bank_statement", { file, columns, choices }, options),
 	/**  Records the payments `read_bank_statement` shows, keeping the statement in the vault. */
-	recordBankStatement: (file: string, columns: Columns_Deserialize | null, choices: { [key in number]: string }, options?: InvokeOptions) => __TAURI_INVOKE<Recorded>("record_bank_statement", { file, columns, choices }, options),
+	recordBankStatement: (file: string, columns: Columns_Deserialize | null, choices: { [key in number]: string[] }, options?: InvokeOptions) => __TAURI_INVOKE<Recorded>("record_bank_statement", { file, columns, choices }, options),
 	/**  Shows a payment's proof, a file in the vault, in the file manager. */
 	revealProof: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("reveal_proof", { path }, options),
 	/**  The vault's language, date format and number format, for Settings → Languages (#17). */
@@ -471,10 +471,10 @@ export type BackgroundConfig_Serialize = {
 	notified_on?: string,
 };
 
-/**  One payment in, and the invoice it pays. */
+/**  One payment in, and the invoices it pays. */
 export type BankRow = BankRow_Serialize | BankRow_Deserialize;
 
-/**  One payment in, and the invoice it pays. */
+/**  One payment in, and the invoices it pays. */
 export type BankRow_Deserialize = {
 	/**  Its line in the file. */
 	line: number,
@@ -485,27 +485,24 @@ export type BankRow_Deserialize = {
 	currency: string,
 	payer: string,
 	text: string,
-	/**  The invoice's path. */
-	invoice?: string | null,
-	number?: string | null,
+	/**  The invoices it pays, in order; none when it pays nothing. */
+	parts: Part[],
 	/**  `number`, `amount`, or `chosen` by hand. */
 	how?: string | null,
-	/**  What is recorded on the invoice, in its currency. */
-	pays: number | null,
-	/**  The invoice's currency, which `pays` is in. */
+	/**  The invoices' currency, which each part's `pays` is in. */
 	pays_currency?: string | null,
 	/**  What arrived, when the invoice is in another currency. */
 	received?: number | null,
 	received_currency?: string | null,
 	/**  Said of the match: more arrived than was owed. */
 	note?: string | null,
-	/**  Recorded on this invoice already (its number): not recorded again. */
+	/**  Recorded on these invoices already (their numbers): not recorded again. */
 	already?: string | null,
 	/**  Why it can't be recorded as it is. */
 	problem?: string | null,
 };
 
-/**  One payment in, and the invoice it pays. */
+/**  One payment in, and the invoices it pays. */
 export type BankRow_Serialize = {
 	/**  Its line in the file. */
 	line: number,
@@ -516,21 +513,18 @@ export type BankRow_Serialize = {
 	currency: string,
 	payer: string,
 	text: string,
-	/**  The invoice's path. */
-	invoice: string | null,
-	number: string | null,
+	/**  The invoices it pays, in order; none when it pays nothing. */
+	parts: Part[],
 	/**  `number`, `amount`, or `chosen` by hand. */
 	how: string | null,
-	/**  What is recorded on the invoice, in its currency. */
-	pays: number | null,
-	/**  The invoice's currency, which `pays` is in. */
+	/**  The invoices' currency, which each part's `pays` is in. */
 	pays_currency: string | null,
 	/**  What arrived, when the invoice is in another currency. */
 	received: number | null,
 	received_currency: string | null,
 	/**  Said of the match: more arrived than was owed. */
 	note: string | null,
-	/**  Recorded on this invoice already (its number): not recorded again. */
+	/**  Recorded on these invoices already (their numbers): not recorded again. */
 	already: string | null,
 	/**  Why it can't be recorded as it is. */
 	problem: string | null,
@@ -2753,6 +2747,15 @@ export type Outcome_Serialize =
 { result: "ready"; name: string; problems: Problem_Serialize[] } | 
 /**  Nothing was written; the folder is in this state (the UI explains and offers the next step). */
 { result: "refused"; state: FolderState_Serialize };
+
+/**  One invoice a row pays, and what is recorded on it. */
+export type Part = {
+	/**  The invoice's path. */
+	invoice: string,
+	number: string,
+	/**  What is recorded on it, in its currency; 0 when nothing is left for it. */
+	pays: number | null,
+};
 
 /**  One side of the invoice, as printed. */
 export type Party = Party_Serialize | Party_Deserialize;

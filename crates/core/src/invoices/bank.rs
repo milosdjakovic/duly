@@ -60,7 +60,7 @@ pub struct Statement {
     pub problem: Option<String>,
 }
 
-/// One payment in, and the invoice it pays.
+/// One payment in, and the invoices it pays.
 #[derive(Debug, Clone, PartialEq, Serialize, specta::Type)]
 pub struct BankRow {
     /// Its line in the file.
@@ -73,15 +73,11 @@ pub struct BankRow {
     pub currency: String,
     pub payer: String,
     pub text: String,
-    /// The invoice's path.
-    pub invoice: Option<String>,
-    pub number: Option<String>,
+    /// The invoices it pays, in order; none when it pays nothing.
+    pub parts: Vec<Part>,
     /// `number`, `amount`, or `chosen` by hand.
     pub how: Option<String>,
-    /// What is recorded on the invoice, in its currency.
-    #[specta(type = f64)]
-    pub pays: i64,
-    /// The invoice's currency, which `pays` is in.
+    /// The invoices' currency, which each part's `pays` is in.
     pub pays_currency: Option<String>,
     /// What arrived, when the invoice is in another currency.
     #[specta(type = Option<f64>)]
@@ -89,10 +85,44 @@ pub struct BankRow {
     pub received_currency: Option<String>,
     /// Said of the match: more arrived than was owed.
     pub note: Option<String>,
-    /// Recorded on this invoice already (its number): not recorded again.
+    /// Recorded on these invoices already (their numbers): not recorded again.
     pub already: Option<String>,
     /// Why it can't be recorded as it is.
     pub problem: Option<String>,
+}
+
+/// One invoice a row pays, and what is recorded on it.
+#[derive(Debug, Clone, PartialEq, Serialize, specta::Type)]
+pub struct Part {
+    /// The invoice's path.
+    pub invoice: String,
+    pub number: String,
+    /// What is recorded on it, in its currency; 0 when nothing is left for it.
+    #[specta(type = f64)]
+    pub pays: i64,
+}
+
+impl BankRow {
+    /// The first invoice it pays.
+    pub fn invoice(&self) -> Option<&str> {
+        self.parts.first().map(|p| p.invoice.as_str())
+    }
+    /// What it records, on all its invoices.
+    pub fn pays(&self) -> i64 {
+        self.parts.iter().map(|p| p.pays).sum()
+    }
+    /// Recorded as it is: an invoice to pay, nothing in the way.
+    fn ready(&self) -> bool {
+        self.already.is_none() && self.problem.is_none() && self.pays() > 0
+    }
+    /// The note its payments carry: what the payer wrote, else who paid.
+    fn note(&self) -> &str {
+        if self.text.is_empty() {
+            &self.payer
+        } else {
+            &self.text
+        }
+    }
 }
 
 /// An invoice that is owed.
@@ -418,12 +448,18 @@ fn candidates(vault: &Vault) -> Result<Vec<Candidate>> {
     Ok(out)
 }
 
-/// A payment `c` has for this row already: that day, that amount (or that much received).
+/// A payment `c` has for this row already: that day, that amount (or that much received), or a
+/// share of it recorded from a statement, with the row's note.
 fn recorded(c: &Candidate, row: &BankRow) -> bool {
     c.payments.iter().any(|p| {
         p.date == row.date
             && if c.currency == row.currency {
                 p.amount == row.amount
+                    // A share of the row, recorded from a statement.
+                    || (p.proof.is_some()
+                        && p.method.as_deref() == Some("bank")
+                        && p.note.as_deref() == Some(row.note())
+                        && p.amount < row.amount)
             } else {
                 p.received == Some(row.amount)
                     && p.received_currency.as_deref() == Some(row.currency.as_str())
@@ -432,13 +468,13 @@ fn recorded(c: &Candidate, row: &BankRow) -> bool {
 }
 
 /// Reads `bytes`, a bank's CSV, and matches its money in to invoices. `columns`: as chosen, else
-/// found by name; `choices`: a row's line to the invoice path it pays as chosen, empty for none.
+/// found by name; `choices`: a row's line to the invoice paths it pays as chosen, empty for none.
 pub fn read(
     vault: &Vault,
     bytes: &[u8],
     name: &str,
     columns: Option<Columns>,
-    choices: &BTreeMap<u32, String>,
+    choices: &BTreeMap<u32, Vec<String>>,
     _today: NaiveDate,
 ) -> Result<Statement> {
     let text = decode(bytes);
@@ -538,10 +574,8 @@ pub fn read(
                 .filter(|t| !t.is_empty())
                 .collect::<Vec<_>>()
                 .join(" "),
-            invoice: None,
-            number: None,
+            parts: Vec::new(),
             how: None,
-            pays: 0,
             pays_currency: None,
             received: None,
             received_currency: None,
@@ -571,113 +605,187 @@ pub fn read(
     Ok(statement)
 }
 
-/// Picks the invoice `row` pays, and what is recorded on it.
+/// The one set of two or more of a client's invoices, owed in `currency`, that adds up to
+/// `amount`, the payer being that client; none when there are none or several.
+fn owed_together(cands: &[Candidate], row: &BankRow) -> Option<Vec<usize>> {
+    /// Past this many open invoices of one client, sets aren't tried.
+    const MOST: usize = 12;
+    let mut clients: Vec<&str> = cands.iter().map(|c| c.client.as_str()).collect();
+    clients.sort_unstable();
+    clients.dedup();
+    let mut found: Option<Vec<usize>> = None;
+    for client in clients {
+        if !same_party(&row.payer, client) {
+            continue;
+        }
+        let theirs: Vec<usize> = (0..cands.len())
+            .filter(|&i| {
+                let c = &cands[i];
+                c.client == client && c.currency == row.currency && c.owed > 0
+            })
+            .collect();
+        if theirs.len() < 2 || theirs.len() > MOST {
+            continue;
+        }
+        for mask in 1u32..(1 << theirs.len()) {
+            if mask.count_ones() < 2 {
+                continue;
+            }
+            let set: Vec<usize> = (0..theirs.len())
+                .filter(|b| mask & (1 << b) != 0)
+                .map(|b| theirs[b])
+                .collect();
+            if set.iter().map(|&i| cands[i].owed).sum::<i64>() == row.amount {
+                if found.is_some() {
+                    return None;
+                }
+                found = Some(set);
+            }
+        }
+    }
+    found
+}
+
+/// The invoices `row` pays when nothing is chosen: those its text names, else those it is
+/// recorded on already, else the one owing its amount, else the one set of a client's.
+fn find(row: &mut BankRow, cands: &[Candidate]) -> Vec<usize> {
+    let words = tokens(&row.text);
+    let by_number: Vec<usize> = (0..cands.len())
+        .filter(|&i| names(&words, &cands[i].number))
+        .collect();
+    if !by_number.is_empty() {
+        row.how = Some("number".into());
+        return by_number;
+    }
+    let done: Vec<usize> = (0..cands.len())
+        .filter(|&i| recorded(&cands[i], row))
+        .collect();
+    if !done.is_empty() {
+        row.how = Some("amount".into());
+        return done;
+    }
+    let same: Vec<usize> = (0..cands.len())
+        .filter(|&i| cands[i].currency == row.currency && cands[i].owed == row.amount)
+        .collect();
+    let one = match same[..] {
+        [i] => Some(vec![i]),
+        [] => owed_together(cands, row),
+        _ => {
+            let theirs: Vec<usize> = same
+                .iter()
+                .copied()
+                .filter(|&i| same_party(&row.payer, &cands[i].client))
+                .collect();
+            (theirs.len() == 1).then_some(theirs)
+        }
+    };
+    match one {
+        Some(found) => {
+            row.how = Some("amount".into());
+            found
+        }
+        None => Vec::new(),
+    }
+}
+
+/// Picks the invoices `row` pays, and what is recorded on each: each in turn takes up to what it
+/// owes. Money in another currency pays one invoice in full.
 fn settle(
     row: &mut BankRow,
     cands: &mut [Candidate],
-    choice: Option<&String>,
+    choice: Option<&Vec<String>>,
     paid_by: &mut HashMap<String, u32>,
 ) {
-    let words = tokens(&row.text);
-    let chosen = choice.is_some();
-    let index = match choice {
-        Some(path) if path.is_empty() => return,
-        Some(path) => cands.iter().position(|c| &c.path == path),
-        None => {
-            let by_number: Vec<usize> = (0..cands.len())
-                .filter(|&i| names(&words, &cands[i].number))
-                .collect();
-            match by_number[..] {
-                [i] => {
-                    row.how = Some("number".into());
-                    Some(i)
-                }
-                [_, _, ..] => {
-                    let list: Vec<_> = by_number
-                        .iter()
-                        .map(|&i| cands[i].number.as_str())
-                        .collect();
-                    row.problem = Some(format!("Names {}: choose one.", list.join(" and ")));
-                    return;
-                }
-                [] => {
-                    if let Some(i) = (0..cands.len()).find(|&i| recorded(&cands[i], row)) {
-                        Some(i)
-                    } else {
-                        let same: Vec<usize> = (0..cands.len())
-                            .filter(|&i| {
-                                cands[i].currency == row.currency && cands[i].owed == row.amount
-                            })
-                            .collect();
-                        let one = match same[..] {
-                            [i] => Some(i),
-                            [] => None,
-                            _ => {
-                                let theirs: Vec<usize> = same
-                                    .iter()
-                                    .copied()
-                                    .filter(|&i| same_party(&row.payer, &cands[i].client))
-                                    .collect();
-                                (theirs.len() == 1).then(|| theirs[0])
-                            }
-                        };
-                        if one.is_some() {
-                            row.how = Some("amount".into());
-                        }
-                        one
-                    }
+    let picked: Vec<usize> = match choice {
+        Some(paths) => {
+            let mut picked: Vec<usize> = Vec::new();
+            for path in paths {
+                if let Some(i) = cands.iter().position(|c| &c.path == path)
+                    && !picked.contains(&i)
+                {
+                    picked.push(i);
                 }
             }
+            if !picked.is_empty() {
+                row.how = Some("chosen".into());
+            }
+            picked
         }
+        None => find(row, cands),
     };
-    let Some(i) = index else {
-        return;
-    };
-    if chosen {
-        row.how = Some("chosen".into());
-    }
-    let c = &mut cands[i];
-    if recorded(c, row) {
-        row.invoice = Some(c.path.clone());
-        row.number = Some(c.number.clone());
-        row.already = Some(c.number.clone());
-        row.how = row.how.take().or(Some("amount".into()));
+    if picked.is_empty() {
         return;
     }
-    if c.owed == 0 {
-        row.problem = Some(match paid_by.get(&c.path) {
+    let chosen = choice.is_some();
+    let part = |c: &Candidate, pays| Part {
+        invoice: c.path.clone(),
+        number: c.number.clone(),
+        pays,
+    };
+    let numbers = |list: &[usize]| {
+        list.iter()
+            .map(|&i| cands[i].number.as_str())
+            .collect::<Vec<_>>()
+            .join(" and ")
+    };
+
+    let done: Vec<usize> = picked
+        .iter()
+        .copied()
+        .filter(|&i| recorded(&cands[i], row))
+        .collect();
+    if !done.is_empty() {
+        row.already = Some(numbers(&done));
+        row.parts = picked.iter().map(|&i| part(&cands[i], 0)).collect();
+        return;
+    }
+    let mut problem = None;
+    if picked.len() > 1 && picked.iter().any(|&i| cands[i].currency != row.currency) {
+        problem = Some("Money in another currency pays one invoice only: choose one.".into());
+    } else if let Some(&i) = picked.iter().find(|&&i| cands[i].owed == 0) {
+        let c = &cands[i];
+        problem = Some(match paid_by.get(&c.path) {
             Some(line) => format!("Line {line} pays {} in full already.", c.number),
             None => format!("{} is paid already.", c.number),
         });
+    }
+    if let Some(problem) = problem {
+        row.problem = Some(problem);
         if chosen {
-            row.invoice = Some(c.path.clone());
-            row.number = Some(c.number.clone());
+            row.parts = picked.iter().map(|&i| part(&cands[i], 0)).collect();
         } else {
             row.how = None;
         }
         return;
     }
-    row.invoice = Some(c.path.clone());
-    row.number = Some(c.number.clone());
-    row.pays_currency = Some(c.currency.clone());
-    if c.currency == row.currency {
-        row.pays = row.amount.min(c.owed);
-        if row.amount > c.owed {
-            row.note = Some(format!(
-                "{} {cur} more than owed arrived; {} {cur} is recorded.",
-                money(row.amount - c.owed, &c.currency),
-                money(c.owed, &c.currency),
-                cur = c.currency
-            ));
+
+    let currency = cands[picked[0]].currency.clone();
+    row.pays_currency = Some(currency.clone());
+    let mut left = row.amount;
+    for &i in &picked {
+        let c = &mut cands[i];
+        let pays = if c.currency == row.currency {
+            left.min(c.owed)
+        } else {
+            row.received = Some(row.amount);
+            row.received_currency = Some(row.currency.clone());
+            left = 0;
+            c.owed
+        };
+        left -= pays.min(left);
+        row.parts.push(part(c, pays));
+        c.owed -= pays;
+        if c.owed == 0 {
+            paid_by.insert(c.path.clone(), row.line);
         }
-    } else {
-        row.pays = c.owed;
-        row.received = Some(row.amount);
-        row.received_currency = Some(row.currency.clone());
     }
-    c.owed -= row.pays;
-    if c.owed == 0 {
-        paid_by.insert(c.path.clone(), row.line);
+    if left > 0 {
+        row.note = Some(format!(
+            "{} {cur} more than owed arrived; {} {cur} is recorded.",
+            money(left, &currency),
+            money(row.amount - left, &currency),
+            cur = currency
+        ));
     }
 }
 
@@ -718,7 +826,7 @@ pub fn record(
     bytes: &[u8],
     name: &str,
     columns: Option<Columns>,
-    choices: &BTreeMap<u32, String>,
+    choices: &BTreeMap<u32, Vec<String>>,
     now: &str,
     today: NaiveDate,
 ) -> Result<Recorded> {
@@ -729,11 +837,7 @@ pub fn record(
             message: problem,
         });
     }
-    let to_record: Vec<&BankRow> = statement
-        .rows
-        .iter()
-        .filter(|r| r.invoice.is_some() && r.already.is_none() && r.problem.is_none() && r.pays > 0)
-        .collect();
+    let to_record: Vec<&BankRow> = statement.rows.iter().filter(|r| r.ready()).collect();
     let mut done = Recorded {
         recorded: 0,
         proof: String::new(),
@@ -750,36 +854,36 @@ pub fn record(
         .unwrap_or(today.year());
     done.proof = keep(vault, bytes, name, year)?;
     for row in to_record {
-        let path = row.invoice.clone().unwrap_or_default();
-        let base = vault
-            .store()
-            .read(&VaultPath::new(&path)?)?
-            .map(|t| revision(&t))
-            .unwrap_or_default();
-        let note = if row.text.is_empty() {
-            &row.payer
-        } else {
-            &row.text
-        };
-        let payment = NewPayment {
-            date: row.date.clone(),
-            amount: Some(row.pays),
-            method: Some("bank".into()),
-            note: Some(note.clone()),
-            received: row.received,
-            received_currency: row.received_currency.clone(),
-            proof: Some(done.proof.clone()),
-        };
-        match payments::record(vault, &path, &base, payment, now, today) {
-            Ok(InvoiceSave::Saved { .. }) => done.recorded += 1,
-            Ok(InvoiceSave::ChangedOnDisk) => done.failed.push(RowFailure {
-                line: row.line,
-                message: "The invoice changed while recording. Import the statement again.".into(),
-            }),
-            Err(e) => done.failed.push(RowFailure {
-                line: row.line,
-                message: e.to_string(),
-            }),
+        for part in row.parts.iter().filter(|p| p.pays > 0) {
+            let path = &part.invoice;
+            let base = vault
+                .store()
+                .read(&VaultPath::new(path)?)?
+                .map(|t| revision(&t))
+                .unwrap_or_default();
+            let payment = NewPayment {
+                date: row.date.clone(),
+                amount: Some(part.pays),
+                method: Some("bank".into()),
+                note: Some(row.note().to_owned()),
+                received: row.received,
+                received_currency: row.received_currency.clone(),
+                proof: Some(done.proof.clone()),
+            };
+            match payments::record(vault, path, &base, payment, now, today) {
+                Ok(InvoiceSave::Saved { .. }) => done.recorded += 1,
+                Ok(InvoiceSave::ChangedOnDisk) => done.failed.push(RowFailure {
+                    line: row.line,
+                    message: format!(
+                        "{} changed while recording. Import the statement again.",
+                        part.number
+                    ),
+                }),
+                Err(e) => done.failed.push(RowFailure {
+                    line: row.line,
+                    message: format!("{}: {e}", part.number),
+                }),
+            }
         }
     }
     Ok(done)
