@@ -44,6 +44,12 @@ fn content_type(text: &str) -> Result<ContentType> {
 
 /// The email and its Message-ID.
 pub fn build(o: &Outgoing) -> Result<(Message, String)> {
+    build_as(o, false)
+}
+
+/// The email and its Message-ID; with `keep_bcc`, its Bcc header stays in, for a provider's API
+/// that takes the message alone, with no separate envelope (#6).
+pub fn build_as(o: &Outgoing, keep_bcc: bool) -> Result<(Message, String)> {
     let from = mailbox(&o.from)?;
     // Random, at the sender's domain: never this computer's name.
     let id = format!(
@@ -55,6 +61,9 @@ pub fn build(o: &Outgoing) -> Result<(Message, String)> {
         .from(from)
         .subject(one_line(&o.subject))
         .message_id(Some(id));
+    if keep_bcc {
+        b = b.keep_bcc();
+    }
     if o.to.iter().all(|t| t.trim().is_empty()) {
         return Err(fail("Add who the email goes to."));
     }
@@ -104,13 +113,33 @@ pub struct SmtpMailer {
 
 impl Mailer for SmtpMailer {
     fn send(&self, account: &EmailAccount, email: &Outgoing) -> Result<Sent> {
+        if account.provider.is_some() {
+            return deliver_signed_in(account, self.secrets.as_ref(), email);
+        }
         deliver(account, self.secrets.as_ref(), email)
     }
 
     fn save_copy(&self, account: &EmailAccount, message: &[u8]) -> Result<()> {
+        if account.provider.is_some() {
+            // Gmail and Outlook keep what they send in Sent themselves.
+            return Ok(());
+        }
         let password = self.secrets.get(&duly_core::email::secrets::key(account))?;
         crate::imap::save_copy(account, password.as_deref(), message)
     }
+}
+
+/// Builds `email` and sends it as `account`, signed in with Google or Microsoft (#6): its
+/// Message-ID, and the message as it went.
+pub fn deliver_signed_in(
+    account: &EmailAccount,
+    secrets: &dyn Secrets,
+    email: &Outgoing,
+) -> Result<Sent> {
+    let (message, id) = build_as(email, true)?;
+    let bytes = message.formatted();
+    crate::oauth::send(account, secrets, &bytes)?;
+    Ok(Sent { id, message: bytes })
 }
 
 /// Builds `email` and sends it through `account` with its saved password: its Message-ID, and
