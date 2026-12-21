@@ -15,7 +15,7 @@ The data is a folder of plain files the user owns and can sync with any service.
 - Email it from the user's own account with per-client templates, logo and signature.
 - Track payments, due dates and overdue invoices; send reminders.
 - Dashboard: to bill, drafts, overdue, awaiting payment, coming up, totals.
-- Export: CSV, backup zip, PDFs for a date range. Import existing PDF invoices once.
+- Export: CSV, backup zip, PDFs for a date range. Import past invoices once, from a CSV.
 
 ## Typical user (the first one)
 - Company outside the EU billing clients in the EU, UK and USA (and later Canada, UAE…),
@@ -23,7 +23,7 @@ The data is a folder of plain files the user owns and can sync with any service.
 - One weekly client with a fixed amount per week, plus one-off invoices for other clients.
 - Often falls behind and generates several weeks of invoices at once.
 - Has dated invoices on the last day of the period; the app issues them on the day they are made
-  and prints the period as the date of supply instead (decision 0018), with backdating as an option.
+  and prints the period as the date of supply instead (decision 0018); backdating is planned as an option.
   Terms are e.g. net 21 days.
 
 ## Non-goals
@@ -42,10 +42,19 @@ Done when the first user can run their invoicing in it for real, installed like 
   invoices from any source with a checked CSV, each step in the history (F045).
 - An installable macOS app, built by CI for macOS, Windows and Linux (F020).
 
-Not in the first version: PDF import (F015; CSV import covers it), reports beyond Overview and
-the CSV export (F018), tray and notifications (F019), exchange rates for the VAT limit (F032
-step 5), issue-date rules (F013 later); automatic sending only ever on a vault server (decision 0031), and the list below.
+Left out for good: PDF import (F015; the CSV import covers it) and exchange rates for the VAT
+limit (F032 step 5; a payment in another currency records what arrived instead, decision 0029).
 
-## Later (planned, not first version)
-OAuth email (Gmail, Microsoft), quotes, bank statement matching, payment links, other languages,
-e-invoicing formats (Peppol, Factur-X), remote database backend.
+## Since the first version
+- Reports: income, unpaid invoices by age, tax per rate, as CSV (0.2.0).
+- Quotes that turn into invoices; client statement PDFs; a client's language, date and number
+  format, with Settings → Languages; US Letter paper; a copy of sent mail in the Sent folder;
+  a menu bar icon, opening at login and a daily notification of what is due (0.3.0).
+- Payments from a bank statement CSV, one payment paying several invoices, the statement kept as
+  proof (0.4.0).
+
+## Planned
+The backlog is the GitHub issues labelled `next`, `later` and `maybe`: among them Gmail and
+Microsoft sign-in for sending, e-invoicing formats (Peppol, Factur-X), PDF themes, payment links,
+schedule issue-date rules, signed builds with updates, and the vault server (decision 0031), which
+alone may ever send by itself.
