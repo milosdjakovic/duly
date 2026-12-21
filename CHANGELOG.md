@@ -2,6 +2,13 @@
 
 What changed in each release of Duly.
 
+## 0.4.0, 2026-12-21
+
+### Added
+
+- Invoices → Bank statement reads the CSV your bank exports, matches each payment in to the invoice it pays (by its number, else its amount; money in another currency pays an invoice in full), and records them all once you've checked them. The statement is kept in the vault, payments/<year>/, and each payment opens it as its proof.
+- Bank statement import pays several invoices from one payment: a payment naming several invoice numbers pays them all in turn, one matching what a client owes on a set of invoices pays that set, and any payment can be set to also pay another invoice. Each invoice gets its own payment, and importing the statement again records nothing twice.
+
 ## 0.3.0, 2026-12-20
 
 ### Added

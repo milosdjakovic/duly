@@ -1,1 +1,0 @@
-Added: Bank statement import pays several invoices from one payment: a payment naming several invoice numbers pays them all in turn, one matching what a client owes on a set of invoices pays that set, and any payment can be set to also pay another invoice. Each invoice gets its own payment, and importing the statement again records nothing twice.
